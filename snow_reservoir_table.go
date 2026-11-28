@@ -8,6 +8,7 @@ import (
 // Compact client-facing polar table. Detailed original sampled points remain
 // in Excel; nonzero values here are selected from the actual calculation grid.
 func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
+	s = snowCaseCalc(s, c)
 	out := [][]string{}
 	if s.Shape == "sphere_cone" && len(c.Polar) > 0 {
 		// Full engineering table: NO thinning. User-selected beta step and
@@ -17,12 +18,12 @@ func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
 			if p.Zone > 0 {
 				zone = fmt.Sprint(p.Zone)
 			}
-			out = append(out, []string{decimalInput(p.Beta, 3), decimalInput(s.Span/2-p.Radius, 3), zone, decimalInput(p.Mu, 5), decimalInput(s.Q(p.Mu), 5), decimalInput(s.QDesign(p.Mu), 5), snowReducedCell(s, p.Mu)})
+			out = append(out, []string{decimalInput(p.Beta, 3), decimalInput(s.Span/2-p.Radius, 3), zone, decimalInput(p.Mu, 5), snowWordLoad(s.Q(p.Mu)), snowWordLoad(s.QDesign(p.Mu)), snowReducedCell(s, p.Mu)})
 		}
 		return out
 	}
 	appendRow := func(radius, sector string, mu float64) {
-		out = append(out, []string{radius, sector, decimalInput(mu, 4), decimalInput(s.Q(mu), 4), decimalInput(s.QDesign(mu), 4), snowReducedCell(s, mu)})
+		out = append(out, []string{radius, sector, decimalInput(mu, 4), snowWordLoad(s.Q(mu)), snowWordLoad(s.QDesign(mu)), snowReducedCell(s, mu)})
 	}
 	if len(c.Polar) == 0 {
 		// Axisymmetric loading: no angular dependence; show characteristic radii.
@@ -30,9 +31,13 @@ func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
 			appendRow(fmt.Sprintf("0…%s", decimalInput(s.Span/2, 2)), "0…360", c.Intervals[0].Mu)
 			return out
 		}
-		R := s.Span / 2
-		for _, f := range []float64{0, .25, .5, .75, 1} {
-			r := R * f
+		_, D, _ := snowCaseBounds(c)
+		R := D / 2
+		curvature := 0.
+		if s.Shape == "dome" && s.Rise > 0 {
+			curvature = s.Span*s.Span/(8*s.Rise) + s.Rise/2
+		}
+		for _, r := range snowRoundTableRadii(R, curvature, 4) {
 			m := snowMuAt(c, R+r)
 			appendRow(decimalInput(r, 3), "0…360", m)
 		}
@@ -44,8 +49,11 @@ func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
 			rmax = p.Radius
 		}
 	}
-	for _, f := range []float64{0, .25, .5, .75, 1} {
-		r := f * rmax
+	curvature := 0.
+	if s.Shape == "dome" && s.Rise > 0 {
+		curvature = s.Span*s.Span/(8*s.Rise) + s.Rise/2
+	}
+	for _, r := range snowRoundTableRadii(rmax, curvature, 4) {
 		subset := []SnowPolarPoint{}
 		minDist := math.MaxFloat64
 		for _, p := range c.Polar {
@@ -75,6 +83,14 @@ func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
 			continue
 		}
 		betaSamples := []float64{0, 30, 60, 90, 120, 150, 180}
+		if s.Shape == "cone" && c.Sector == nil {
+			if _, _, ok := snowPartialSectorBounds(c); ok {
+				betaSamples = []float64{0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360}
+			}
+		}
+		if c.Sector != nil {
+			betaSamples = []float64{0, 30, 44, 45, 60, 90, 120, 135, 136, 150, 180, 195, 360}
+		}
 		if s.Shape == "sphere_cone" {
 			betaSamples = []float64{0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330}
 		}

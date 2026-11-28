@@ -39,7 +39,7 @@ var (
 	pGetOpen     = c32.NewProc("GetOpenFileNameW")
 )
 
-const ebalaVersion = "0.64"
+const ebalaVersion = "0.65.19"
 const ebalaTitle = "Ebala " + ebalaVersion + " (бета)"
 
 const (
@@ -357,12 +357,14 @@ func chooseSave(ext, pattern, initial string, open bool) string {
 // Never overwrite an earlier report without explicit file-management action.
 
 func switchPage(next string) {
+	defer devTestRefreshAll()
 	if next == activePage {
 		return
 	}
 	if editingReportBlockID > 0 && (activePage == "weight" || activePage == "temp_sp20" || activePage == "temp_sp35" || activePage == "temp_cranes") {
 		persistReportBlockEdit()
 	}
+	snowAssemblyStoreDraft()
 	if activePage == "site" && next != "site" {
 		if s, err := readSiteManual(); err == nil {
 			project.SetSite(s)
@@ -414,6 +416,12 @@ func switchPage(next string) {
 	pUpdate.Call(hwnd)
 }
 func runAction(id int) {
+	if helpAction(id) {
+		return
+	}
+	if devTestAction(id) {
+		return
+	}
 	if iceAction(id) {
 		return
 	}
@@ -471,8 +479,8 @@ func runAction(id int) {
 			project.SetSite(site)
 			project.Weight = &WeightCalc{Rows: []WeightRow{}}
 			tempSections.Sections = nil
-			snowDraft = defaultSnowCalc()
-			iceDraft = defaultIceLoad()
+			snowDraft = snowBlankDraft()
+			iceDraft = iceBlankDraft()
 			snowCurrentBlockID = 0
 			iceCurrentBlockID = 0
 			weightCurrentBlockID = 0
@@ -691,15 +699,16 @@ func runAction(id int) {
 				windUnit = "kgf"
 			}
 		} else {
-			windDraft = windDefaultInput(p.Site.WindZone)
+			windDraft = windBlankDraft(p.Site.WindZone)
 		}
 		windCurrentBlockID = 0
 		windCurrentResult = nil
 		refresh()
 		message("Проект открыт", false)
-	case 304:
+	case 304, 305:
+		mode := wordReportModeFor(id, 304)
 		if activePage == "wind" {
-			windExportSelected(false)
+			windExportSelected(mode)
 			return
 		}
 		if activePage == "site" {
@@ -711,9 +720,9 @@ func runAction(id int) {
 			if !confirmSiteReport(s) {
 				return
 			}
-			path := chooseSave("xlsx", "Excel XLSX", "Характеристики местности.xlsx", false)
+			path := chooseSave("docx", "Word DOCX", mode.filename("Характеристики местности"), false)
 			if path != "" {
-				saveAndNotify(path, func(file string) error { return ExportSiteExcel(s, file) })
+				saveAndNotify(path, func(file string) error { return ExportSiteWordMode(s, file, mode) })
 			}
 			return
 		}
@@ -721,44 +730,11 @@ func runAction(id int) {
 			message(err.Error(), true)
 			return
 		}
-		path := chooseSave("xlsx", "Файлы Excel (XLSX)", "Нагрузки расчёт.xlsx", false)
+		path := chooseSave("docx", "Документы Word (DOCX)", mode.filename("Нагрузки отчёт"), false)
 		if path == "" {
 			return
 		}
-		// User exports always use the independent formula-based load ledger.
-		// No fallback to the historical demonstration workbook with copied Go results.
-		saveAndNotify(path, func(file string) error {
-			return exportTempExcel(project.selectedReport(), file)
-		})
-	case 305:
-		if activePage == "wind" {
-			windExportSelected(true)
-			return
-		}
-		if activePage == "site" {
-			s, err := currentSiteForReport()
-			if err != nil {
-				message(err.Error(), true)
-				return
-			}
-			if !confirmSiteReport(s) {
-				return
-			}
-			path := chooseSave("docx", "Word DOCX", "Характеристики местности.docx", false)
-			if path != "" {
-				saveAndNotify(path, func(file string) error { return ExportSiteWord(s, file) })
-			}
-			return
-		}
-		if err := syncWind(); err != nil {
-			message(err.Error(), true)
-			return
-		}
-		path := chooseSave("docx", "Документы Word (DOCX)", "Нагрузки отчёт.docx", false)
-		if path == "" {
-			return
-		}
-		saveAndNotify(path, func(file string) error { return exportTempWord(project.selectedReport(), file) })
+		saveAndNotify(path, func(file string) error { return exportTempWordMode(project.selectedReport(), file, mode) })
 	}
 }
 func wndProc(w, m, wp, lp uintptr) uintptr {
@@ -766,8 +742,15 @@ func wndProc(w, m, wp, lp uintptr) uintptr {
 	case WM_APP_ELEVATION:
 		finishElevationLookup()
 		return 0
+	case 0x114: // WM_HSCROLL
+		if snowAssemblyScroll(wp, lp) {
+			return 0
+		}
 	case WM_COMMAND:
 		id, code := int(wp&0xffff), int((wp>>16)&0xffff)
+		if devTestNotify(id, code) {
+			return 0
+		}
 		if windCommand(id) {
 			return 0
 		}
@@ -802,6 +785,9 @@ func wndProc(w, m, wp, lp uintptr) uintptr {
 				siteSaveSelectionSilently()
 			}
 		} else if code == EN_CHANGE {
+			if activePage == "snow" && (id == snowSpan || id == snowWidth || id == snowStep) && controls[snowSketch] != 0 {
+				invalidateSnow.Call(controls[snowSketch], 0, 1)
+			}
 			if windManualPressureEdited(id, code) {
 				return 0
 			}
@@ -839,6 +825,7 @@ func wndProc(w, m, wp, lp uintptr) uintptr {
 		tempResize()
 		snowResize()
 		windResize()
+		helpResize()
 		return 0
 	case WM_NOTIFY:
 		if tempTableNotify(lp) {
@@ -848,6 +835,9 @@ func wndProc(w, m, wp, lp uintptr) uintptr {
 			return 0
 		}
 	case WM_MEASUREITEM:
+		if devTestMeasure(wp, lp) {
+			return 1
+		}
 		if wp == 902 {
 			m := (*measureItemStruct)(unsafe.Pointer(lp))
 			m.ItemHeight = 24
@@ -859,6 +849,12 @@ func wndProc(w, m, wp, lp uintptr) uintptr {
 			return 1
 		}
 	case WM_DRAWITEM:
+		if helpDraw(wp, lp) {
+			return 1
+		}
+		if devTestDraw(wp, lp) {
+			return 1
+		}
 		if snowPaintSphereWarning(wp, lp) {
 			return 1
 		}
@@ -904,12 +900,12 @@ func wndProc(w, m, wp, lp uintptr) uintptr {
 	return r
 }
 func footer() {
-	button(304, "Расчёт Excel", 429, 649, 199, 39)
-	button(305, "Отчёт Word", 640, 649, 193, 39)
+	button(304, "Word кратко", 429, 649, 199, 39)
+	button(305, "Word полный", 640, 649, 193, 39)
 }
 func footerSite() {
-	button(304, "Местность → Excel", 662, 784, 203, 39)
-	button(305, "Местность → Word", 876, 784, 203, 39)
+	button(304, "Word кратко", 662, 784, 203, 39)
+	button(305, "Word полный", 876, 784, 203, 39)
 }
 func navigation(title, desc string) {
 	backLabel := "←  На главную"
@@ -920,14 +916,15 @@ func navigation(title, desc string) {
 	if buildingPage == "site" {
 		siteBackButton = h
 	}
-	heading(title, 198, 15, 880, 37)
+	heading(title, 198, 15, 850, 37)
 	label(desc, 198, 57, 920, 23)
+	helpNavigation()
 }
 func buildHome() {
 	buildingPage = "home"
 	heading(ebalaTitle, 26, 19, 850, 43)
 	label("Помогатор для поверочных расчётов", 28, 61, 900, 28)
-	button(508, "?", 1051, 18, 56, 48)
+	button(508, "О программе", 933, 18, 174, 48)
 	label("ВЫБЕРИТЕ РАЗДЕЛ", 28, 112, 900, 27)
 	menuButton(501, "01   ХАРАКТЕРИСТИКИ МЕСТНОСТИ\r\nПоиск по климату и СП 14.13330.2018", 26, 148, true)
 	menuButton(502, "02   СОБСТВЕННЫЙ ВЕС\r\nСправочник материалов и расчёт пирога", 573, 148, true)
@@ -955,6 +952,7 @@ func buildAbout() {
 	buildingPage = "about"
 	navigation("О программе", "")
 	label(ebalaTitle+" — помогатор для поверочных расчётов", 28, 111, 1060, 33)
+	button(helpMainID, "Открыть справочную систему", 28, 154, 360, 36)
 	heading("Об авторе", 28, 204, 1000, 32)
 	aboutAvatar(30, 250)
 	heading("Романов Михаил", 191, 250, 900, 35)
@@ -963,8 +961,7 @@ func buildAbout() {
 	label("Третья планета от Солнца, там уже спросите - подскажут.", 193, 353, 880, 27)
 	heading("Немного о технологии", 28, 408, 1050, 34)
 	label("Программа написана per rectum силами GPT.", 30, 450, 1060, 26)
-	label("Экселевские таблицы в выводе программы нужны для проверки формул", 30, 479, 1060, 26)
-	label("(никогда не доверяйте GPT и рекламе средств для похудения).", 30, 507, 1060, 26)
+	label("Никогда не доверяйте GPT и рекламе средств для похудения.", 30, 479, 1060, 26)
 	heading("Музыка, донаты и обратная связь", 28, 558, 1050, 32)
 	button(510, "Слушайте группу «Башкирские снегири» на всех площадках", 30, 600, 675, 32)
 	editReadOnlyLink(15010, "https://band.link/UylkI", 724, 603, 350, 25)
@@ -1025,6 +1022,10 @@ func main() {
 		r, _, _ := pGetMessage.Call(uintptr(unsafe.Pointer(&m)), 0, 0, 0)
 		if int32(r) <= 0 {
 			break
+		}
+		if m.Message == 0x100 && m.WParam == 0x70 {
+			helpOpen(activePage)
+			continue
 		}
 		pTranslate.Call(uintptr(unsafe.Pointer(&m)))
 		pDispatch.Call(uintptr(unsafe.Pointer(&m)))

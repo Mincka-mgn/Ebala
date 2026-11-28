@@ -34,11 +34,11 @@ func Test038SnowPartialSegmentsAndExcel(t *testing.T) {
 				if v.Mu > 0 && (f == "=0" || strings.Contains(f, "2*ABS(2*MOD")) {
 					t.Errorf("%s / %s, interval %v: nonzero got %q", sh, c.Title, v, f)
 				}
-				if sh == "vault" && v.Mu > 0 {
+				if sh == "vault" && v.maxMu() > 0 {
 					mid := (v.X1 + v.X2) / 2
 					want := math.Max(0, math.Cos(1.5*snowVaultAngle(s.Span, s.Rise, mid)*math.Pi/180))
-					if math.Abs(want-v.Mu) > 1e-12 {
-						t.Errorf("vault interval %v: got %g want %g", v, v.Mu, want)
+					if math.Abs(want-v.muAt(mid)) > snowVaultMuTolerance+1e-12 {
+						t.Errorf("vault interval %v: got %g want %g", v, v.muAt(mid), want)
 					}
 				}
 			}
@@ -64,9 +64,9 @@ func Test038MultiGableNormativePatterns(t *testing.T) {
 			}
 			all := 0
 			pairs := 0
-			mu := snowRoofMu(angle)
+			mu := 1.0
 			for _, c := range got.Cases {
-				if !strings.HasPrefix(c.Title, "Частичная") {
+				if !strings.HasPrefix(c.Title, "Частичная") || strings.Contains(c.Title, "исходный вариант") {
 					continue
 				}
 				if len(c.Intervals) != 2*n {

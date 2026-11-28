@@ -21,7 +21,7 @@ const (
 	iceCalculateButton   = 819
 	iceAddButton         = 820
 	iceWordButton        = 821
-	iceExcelButton       = 822
+	iceWordFullButton    = 822
 	iceCalcStatus        = 823
 	iceRemoveButton      = 824
 	iceWindZone          = 825
@@ -55,7 +55,7 @@ const (
 	iceExtraDensityReset = 853
 )
 
-var iceDraft = defaultIceLoad()
+var iceDraft = iceBlankDraft()
 var iceCurrentBlockID int
 var iceChartBitmap uintptr
 var iceManualDrag bool
@@ -114,6 +114,9 @@ func iceReadPanel() (IceLoadCalc, error) {
 		return parseNumber(v)
 	}
 	var e error
+	if s.Region == "" {
+		return s, fmt.Errorf("Выберите гололёдный район")
+	}
 	if s.BaseMM, e = val(802); e != nil {
 		return s, e
 	}
@@ -163,7 +166,7 @@ func iceReadPanel() (IceLoadCalc, error) {
 	return s, nil
 }
 func icePageEntered() {
-	s := defaultIceLoad()
+	s := iceBlankDraft()
 	if iceReturnFromSite {
 		s = iceDraft
 		zone, b, _ := project.IceInputs()
@@ -192,21 +195,11 @@ func icePageEntered() {
 		zone, b, _ := project.IceInputs()
 		s.Region, s.BaseMM = zone, b
 	}
-	// A missing database region is not zero millimetres of ice.
-	if s.Region == "" || s.BaseMM <= 0 {
-		// Preserve a valid prior manual/stored region; otherwise use the
-		// safe initial editable default rather than an invalid zero.
-		if s.Region == "" {
-			s.Region = "IV"
-		}
-		if z, ok := iceForZone(s.Region); ok && z > 0 {
-			s.BaseMM = z
-		} else {
-			s.Region, s.BaseMM = "IV", 15
-		}
-	}
+	iceFillDraft(s)
+}
+func iceFillDraft(s IceLoadCalc) {
 	iceDraft = s
-	if project.IceLoad == nil {
+	if project.IceLoad == nil && s.HeightEnd <= 0 {
 		if s.Wind.Zone == "" {
 			s.Wind.Zone = project.Site.WindZone
 		}
@@ -214,6 +207,8 @@ func icePageEntered() {
 			s.Wind.Terrain = "A"
 		}
 	}
+	snowSetSel(801, -1)
+	set(802, "")
 	if s.Region != "" {
 		for i, z := range iceOptions {
 			if z == s.Region {
@@ -235,6 +230,14 @@ func icePageEntered() {
 	set(iceHeightFrom, decimalInput(s.HeightStart, 2))
 	set(iceHeightTo, decimalInput(s.HeightEnd, 2))
 	set(iceHeightStep, decimalInput(s.HeightStep, 2))
+	if s.HeightEnd <= 0 {
+		for _, id := range []int{iceDiameter, iceHeightFrom, iceHeightTo, iceHeightStep, iceMuTwo} {
+			set(id, "")
+		}
+	}
+	if s.Shape == "surface_study" && s.Mu2 > 0 {
+		set(iceMuTwo, decimalInput(s.Mu2, 3))
+	}
 	snowSetSel(iceWindZone, 0) // no wind is an explicit, selectable state
 	for i, z := range windOptions[:len(windOptions)-1] {
 		if romanZone(z) == romanZone(s.Wind.Zone) && s.Wind.Zone != "" {
@@ -345,7 +348,7 @@ func iceAction(id int) bool {
 		iceCurrentBlockID = 0
 		editingReportBlockID = 0
 		project.IceLoad = nil
-		iceDraft = defaultIceLoad()
+		iceDraft = iceBlankDraft()
 		icePageEntered()
 		projectHomeOverview()
 		return true
@@ -354,28 +357,23 @@ func iceAction(id int) bool {
 		iceCurrentBlockID = 0
 		editingReportBlockID = 0
 		project.IceLoad = nil
-		iceDraft = defaultIceLoad()
+		iceDraft = iceBlankDraft()
 		icePageEntered()
 		projectHomeOverview()
 		return true
 
-	case iceWordButton, iceExcelButton:
+	case iceWordButton, iceWordFullButton:
 		if !iceRecalculate() {
 			return true
 		}
-		ext, name := "docx", "Гололёдная нагрузка.docx"
-		if id == iceExcelButton {
-			ext, name = "xlsx", "Гололёдная нагрузка.xlsx"
-		}
+		mode := wordReportModeFor(id, iceWordButton)
+		ext, name := "docx", mode.filename("Гололёдная нагрузка")
 		path := chooseSave(ext, strings.ToUpper(ext), name, false)
 		if path == "" {
 			return true
 		}
 		saveAndNotify(path, func(file string) error {
-			if id == iceWordButton {
-				return ExportIceWord(iceDraft, file)
-			}
-			return ExportIceExcel(iceDraft, file)
+			return ExportIceWordMode(iceDraft, file, mode)
 		})
 		return true
 	}
@@ -485,6 +483,7 @@ func iceAdvancedStore() bool {
 }
 
 func iceUpdateContext() {
+	defer devTestRefreshLabel(devIceTest)
 	if activePage != "ice" {
 		return
 	}

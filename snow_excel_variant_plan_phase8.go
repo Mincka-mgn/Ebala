@@ -129,6 +129,9 @@ func snowExcelVariantCondition(s SnowCalc, c SnowCase) string {
 			return fmt.Sprintf(`=IF(AND(%s>24,ABS(%s)<15,'Исходные данные'!$B$15>0,'Исходные данные'!$B$15>='Исходные данные'!$B$3*'Коэффициенты'!$B$21/2),"Да","Нет")`, b, a)
 		}
 	case "parapet":
+		if strings.HasPrefix(title, "3. Дополнительная проверка") {
+			return fmt.Sprintf(`=IF(AND(OR(%s$B$11>24,%s$B$15>1.2),%s$B$15>=%s$B$3/2),"Да","Нет")`, src, src, src, src)
+		}
 		if strings.HasPrefix(title, "2. Местная нагрузка") {
 			return fmt.Sprintf(`=IF(%s$B$15>%s$B$3/2,"Да","Нет")`, src, src)
 		}

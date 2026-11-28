@@ -483,8 +483,15 @@ func snowExcelMuFormula(s SnowCalc, c SnowCase, v SnowInterval, row int) (string
 	case "flat", "mono", "gable":
 		factor := "1"
 		if strings.Contains(c.Title, "0,9/1,1") {
+			if s.Shape == "gable" {
+				a, b := .9, 1.1
+				if strings.Contains(c.Title, "зеркальная") {
+					a, b = b, a
+				}
+				return fmt.Sprintf("=IF(%s<%s$B$11/2,%g,%g)", mid, src, a, b), "Б.1, примечание 1: непосредственно μ=0,9/1,1"
+			}
 			factor = fmt.Sprintf("IF(%s<%s$B$11/2,0.9,1.1)", mid, src)
-		} else if strings.Contains(c.Title, "Неравномерная") && s.Shape == "gable" {
+		} else if strings.Contains(strings.ToLower(c.Title), "неравномерная") && s.Shape == "gable" {
 			if strings.Contains(c.Title, "зеркальная") {
 				factor = fmt.Sprintf("IF(%s<%s$B$11/2,1.25,0.75)", mid, src)
 			} else {
@@ -495,6 +502,9 @@ func snowExcelMuFormula(s SnowCalc, c SnowCase, v SnowInterval, row int) (string
 		} else if strings.Contains(c.Title, "правого ската") {
 			factor = fmt.Sprintf("IF(%s>=%s$B$11/2,1,0)", mid, src)
 		} else if strings.Contains(c.Title, "Накопление у конька") {
+			if strings.Contains(c.Title, "зеркальная") {
+				return fmt.Sprintf("=IF(AND(%s>=%s$B$11/4,%s<%s$B$11/2),1.4,0.6)", mid, src, mid, src), "Б.1 вариант 3: зеркальное направление"
+			}
 			return fmt.Sprintf("=IF(%s<%s$B$11/2,0.6,IF(%s<3*%s$B$11/4,1.4,0.6))", mid, src, mid, src), "Б.1 вариант 3: коэффициент по текущему участку"
 		}
 		return "=" + cx + "$B$22*(" + factor + ")", "Б.1: μ(α) с динамическим выбором ветвей и коэффициента варианта"
@@ -513,7 +523,15 @@ func snowExcelMuFormula(s SnowCalc, c SnowCase, v SnowInterval, row int) (string
 			mu := fmt.Sprintf("MIN(3,2*%s/%s)", h, sg)
 			return fmt.Sprintf("=IF(A%d<2*%s,%s+(1-%s)*A%d/(2*%s),1)", row, h, mu, mu, row, h), "Б.13: верхняя оценка линейной эпюры на каждом расчётном участке; μmax точно у парапета"
 		}
-		return "=IF(A" + strconv.Itoa(row) + "<2*" + src + "$B$15,MIN(3,2*" + src + "$B$15/" + src + "$B$3),1)", "Б.13(в): коэффициент по высоте парапета"
+		// Reproduce the current independent B.8 wall model used by the core.
+		h := "MIN(8," + src + "$B$15)"
+		d := src + "$B$11"
+		sg := src + "$B$3"
+		m := "IF(" + d + "<21,MAX(0.1,0.5*SQRT(" + d + "/21)),0.4)"
+		peak := "MAX(1,MIN(1+" + m + "*MIN(" + d + ",3*" + src + "$B$12)/" + h + ",2*" + h + "/" + sg + ",IF(" + d + ">48,4+2*MIN(1,(" + d + "-48)/24),4)))"
+		bg := "MAX(0,1-2*" + m + ")"
+		b := "MIN(2*" + h + ",16)"
+		return fmt.Sprintf("=MIN(3*%s$B$15/%s,IF(A%d<%s,%s+(%s-%s)*A%d/%s,%s))", src, sg, row, b, peak, bg, peak, row, b, bg), "Б.13(в), Б.8: линейный занос по модели перепада"
 	case "skylight":
 		// B.3: partial left/right fields remain editable after export.
 		b := cx + "$B$24"
@@ -773,6 +791,23 @@ func snowExcelVariantDataWithStatus(s SnowCalc, c SnowCase, index int, applicabi
 	for j := 0; j < samples; j++ {
 		row := j + 5
 		x1, x2 := snowExcelSampleInterval(s, j, samples)
+		if s.Shape == "parapet" {
+			// Use the exact boundary for the selected variant, with the same
+			// 16 conservative ramp intervals as the core. The constant tail
+			// is subdivided only to keep the existing Excel chart capacity.
+			cut := "'Границы зон'!$B$5"
+			if strings.Contains(c.Title, "Дополнительная проверка") {
+				cut = "'Границы зон'!$B$4"
+			}
+			end := "'Границы зон'!$B$6"
+			pos := func(k int) string {
+				if k <= snowDriftSamples {
+					return fmt.Sprintf("=%s*%d/%d", cut, k, snowDriftSamples)
+				}
+				return fmt.Sprintf("=%s+(%s-%s)*%d/%d", cut, end, cut, k-snowDriftSamples, samples-snowDriftSamples)
+			}
+			x1, x2 = pos(j), pos(j+1)
+		}
 		f, desc := snowExcelMuFormula(s, c, SnowInterval{}, row)
 		// An inactive variant has BLANK mu and loads, never a fabricated zero.
 		f = fmt.Sprintf(`=IF(AND($B$3="Да",ISNUMBER(A%d),ISNUMBER(B%d)),%s,"")`, row, row, strings.TrimPrefix(f, "="))

@@ -6,8 +6,7 @@ import (
 )
 
 // The normative B.13 drift is a straight segment from the parapet peak to
-// the ordinary snow cover, not a stepped histogram. This is only the visual
-// profile; conservative discrete intervals remain available for audit.
+// the ordinary snow cover, not a stepped histogram.
 func snowParapetLocalCase(s SnowCalc, c SnowCase) bool {
 	return s.Shape == "parapet" && strings.Contains(c.Title, "Местная нагрузка у парапета") && s.H > 0 && s.Ground > 0
 }
@@ -50,15 +49,22 @@ func snowEpureStartCoordinates(c SnowCase) []float64 {
 	return out
 }
 
-// snowParapetProfile reconstructs the *display* polyline of both normative
-// parapet alternatives. The numeric conservative interval table is preserved
-// for the calculation/audit. It must not be mistaken for a stepped epure.
+// snowParapetProfile uses exact linear intervals for new results and
+// retains the legacy display path for saved sampled cases.
 type snowProfilePoint struct{ X, Mu float64 }
 
 func snowParapetProfile(s SnowCalc, c SnowCase) ([]snowProfilePoint, bool) {
-	if s.Shape != "parapet" || len(c.Intervals) == 0 {
+	if len(c.Intervals) == 0 {
 		return nil, false
 	}
+	// Exact linear segments are common to B.2, B.9 and B.13.
+	if points, ok := snowExactProfile(c); ok {
+		return points, true
+	}
+	if s.Shape != "parapet" {
+		return nil, false
+	}
+	// Legacy saved results retain their existing presentation until recalculation.
 	minX := c.Intervals[0].X1
 	maxX := c.Intervals[len(c.Intervals)-1].X2
 	if snowParapetLocalCase(s, c) {
@@ -72,27 +78,25 @@ func snowParapetProfile(s SnowCalc, c SnowCase) ([]snowProfilePoint, bool) {
 	if !strings.Contains(c.Title, "Дополнительная проверка снегозаноса") {
 		return nil, false
 	}
-	// This B.8 alternative has a linear descent from the local maximum to
-	// the far-field background and then a constant tail. Its 30 samples were
-	// generated at each segment's LEFT endpoint in snowCases(). Therefore the
-	// true slope is obtained from the first two samples, not by connecting
-	// their horizontal step edges.
+	// Use the physical drift end, not the last sampled ordinate as a
+	// guessed background. This also covers a roof shorter than the drift.
 	peak := c.Intervals[0].Mu
-	background := c.Intervals[len(c.Intervals)-1].Mu
+	cut := math.Min(maxX, minX+math.Min(2*s.H, 16))
 	points := []snowProfilePoint{{minX, peak}}
-	if len(c.Intervals) > 1 {
+	if len(c.Intervals) > 1 && cut > minX {
 		step := c.Intervals[1].X1 - minX
 		if step > 0 {
 			slope := (c.Intervals[1].Mu - peak) / step
-			if slope < -1e-12 && peak > background+1e-10 {
-				cut := minX + (background-peak)/slope
-				if cut > minX && cut < maxX {
-					points = append(points, snowProfilePoint{cut, background})
-				}
+			muEnd := math.Max(0, peak+slope*(cut-minX))
+			points = append(points, snowProfilePoint{cut, muEnd})
+			if cut < maxX {
+				points = append(points, snowProfilePoint{maxX, muEnd})
 			}
 		}
 	}
-	points = append(points, snowProfilePoint{maxX, background})
+	if len(points) == 1 {
+		points = append(points, snowProfilePoint{maxX, peak})
+	}
 	return points, true
 }
 

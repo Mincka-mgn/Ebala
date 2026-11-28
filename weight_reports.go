@@ -79,6 +79,10 @@ func ExportWeightExcel(w WeightCalc, path string) error {
 }
 
 func ExportWeightWord(w WeightCalc, path string) error {
+	return ExportWeightWordMode(w, path, wordReportFull)
+}
+
+func ExportWeightWordMode(w WeightCalc, path string, mode wordReportMode) error {
 	if err := w.Validate(); err != nil {
 		return err
 	}

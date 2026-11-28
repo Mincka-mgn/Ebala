@@ -36,7 +36,7 @@ const (
 	snowSave              = 14022
 	snowRemove            = 14023
 	snowExportWord        = 14024
-	snowExportExcel       = 14025
+	snowExportWordFull    = 14025
 	snowGamma             = 14026
 	snowLowerShape        = 14027
 	snowStatus            = 705
@@ -86,6 +86,10 @@ const (
 	snowSphereDomeTitle   = 14272
 	snowSphereStrict      = 14273
 	snowSphereWarning     = 14274
+	snowZonePlanCaption   = 14290
+	snowLanternRise       = 14291
+	snowRightLanternRise  = 14292
+	snowRightGap          = 14293
 )
 
 // СТАТУС СХЕМЫ "ПЕРЕПАД ВЫСОТ" (shape="step"): ЗАГЛУШКА / ЭКСПЕРИМЕНТ.
@@ -94,9 +98,9 @@ const (
 // в том числе для внутренней проверки двух соседних пролётов.
 // Не путать с самостоятельной схемой "Покрытие с парапетом" (shape="parapet", Б.13):
 // её скрывать нельзя. При аудите НЕ считать код "step" готовым функционалом.
-var snowKinds = []string{"Плоская", "Односкатная", "Двускатная", "Сводчатая", "С фонарём", "Резервуар: коническая", "Резервуар: сферическая", "Многопролётная двускатная (одинаковые)", "Многопролётная сводчатая (одинаковые)", "Шедовое покрытие", "Покрытие с парапетом"}
-var snowKindKeys = []string{"flat", "mono", "gable", "vault", "skylight", "cone", "dome", "multi_gable", "multi_vault", "shed", "parapet"}
-var snowDraft = defaultSnowCalc()
+var snowKinds = []string{"Плоская", "Односкатная", "Двускатная", "Сводчатая", "С фонарём", "Резервуар: коническая", "Резервуар: сферическая", "Многопролётная двускатная (одинаковые)", "Многопролётная сводчатая (одинаковые)", "Шедовое покрытие", "Покрытие с парапетом", "Два перепада высот (Б.9)", "Висячее цилиндрическое (Б.10)", "Надстройки и шахты (Б.14)", "Сползание снега (10.13)"}
+var snowKindKeys = []string{"flat", "mono", "gable", "vault", "skylight", "cone", "dome", "multi_gable", "multi_vault", "shed", "parapet", "double_step", "hanging", "superstructure", "snow_slide"}
+var snowDraft = snowBlankDraft()
 var snowCurrentBlockID int
 var snowReturnFromMountain bool
 var snowBeforeMountainSite Site
@@ -311,6 +315,12 @@ func snowReadRoofPart(shapeCtrl, spanCtrl, modeCtrl, valueCtrl, heightCtrl int) 
 	if p.Shape == "skylight" {
 		p.SkylightWidth, _ = snowNumber(snowRightA)
 		p.LanternHeight, _ = snowNumber(snowRightHF)
+		if strings.TrimSpace(get(snowRightLanternRise)) != "" {
+			p.LanternRise, err = snowNumber(snowRightLanternRise)
+			if err != nil || p.LanternRise < 0 {
+				return p, fmt.Errorf("подъём покрытия фонаря f должен быть неотрицательным")
+			}
+		}
 		run := (p.Span - p.SkylightWidth) / 2
 		if run <= 0 || p.LanternHeight <= 0 {
 			return p, fmt.Errorf("фонарь: требуются 0 < a < L и hf > 0")
@@ -387,6 +397,7 @@ func snowEnableArg(v bool) uintptr {
 // Unified geometry layout. No radio buttons and no shared geometry controls
 // stacked on top of independent roof inputs.
 func snowLayout() {
+	defer devTestRefreshLabel(devSnowTest)
 	i := snowSel(snowShape)
 	shape := snowDraft.Shape
 	if i >= 0 && i < len(snowKindKeys) {
@@ -418,12 +429,18 @@ func snowLayout() {
 	// Only relevant parameters are visible: each roof gets its own lantern.
 	snowShow(snowSkylightA, shape == "skylight" || shape == "sphere_cone")
 	snowShow(snowFieldLabel(snowSkylightA), shape == "skylight" || shape == "sphere_cone")
-	snowShow(snowStep, shape == "skylight" || shape == "parapet" || shape == "sphere_cone")
-	snowShow(snowFieldLabel(snowStep), shape == "skylight" || shape == "parapet" || shape == "sphere_cone")
+	snowShow(snowStep, shape == "skylight" || shape == "parapet" || shape == "sphere_cone" || shape == "hanging")
+	snowShow(snowFieldLabel(snowStep), shape == "skylight" || shape == "parapet" || shape == "sphere_cone" || shape == "hanging")
 	snowShow(snowRightA, rightShape == "skylight")
 	snowShow(snowFieldLabel(snowRightA), rightShape == "skylight")
 	snowShow(snowRightHF, rightShape == "skylight")
 	snowShow(snowFieldLabel(snowRightHF), rightShape == "skylight")
+	snowShow(snowLanternRise, shape == "skylight")
+	snowShow(snowFieldLabel(snowLanternRise), shape == "skylight")
+	snowShow(snowRightLanternRise, rightShape == "skylight")
+	snowShow(snowFieldLabel(snowRightLanternRise), rightShape == "skylight")
+	snowShow(snowRightGap, rightOn)
+	snowShow(snowFieldLabel(snowRightGap), rightOn)
 	snowShow(snowDomeObstacles, shape == "dome")
 	if controls[snowZonePlan] != 0 {
 		invalidateSnow.Call(controls[snowZonePlan], 0, 1)
@@ -439,7 +456,7 @@ func snowLayout() {
 	enable.Call(controls[snowSlopeMode], snowEnableArg(!isFlat && !isVault))
 	enable.Call(controls[snowSlopeValue], snowEnableArg(!isFlat))
 	for _, id := range []int{snowSlopeMainLabel, snowSlopeMode, snowSlopeValue} {
-		snowShow(id, shape != "parapet" && shape != "shed")
+		snowShow(id, shape != "parapet" && shape != "shed" && shape != "hanging")
 	}
 
 	if rightShape == "vault" {
@@ -463,7 +480,7 @@ func snowLayout() {
 		set(snowFieldLabel(snowStep), "f от стенки, м")
 	} else if shape == "skylight" {
 		set(snowFieldLabel(snowSkylightA), "a фонаря, м")
-		set(snowFieldLabel(snowStep), "hf, м")
+		set(snowFieldLabel(snowStep), "h1, м")
 	} else if shape == "parapet" {
 		set(snowFieldLabel(snowStep), "h парапета, м")
 	}
@@ -518,6 +535,44 @@ func snowLayout() {
 			snowShow(id, true)
 		}
 	}
+	// The parapet has only one flat roof; its height above ground is not used.
+	parapet := shape == "parapet"
+	snowShow(snowRoofHeight, !parapet)
+	snowShow(snowFieldLabel(snowRoofHeight), !parapet)
+	snowShow(snowZonePlanCaption, !parapet)
+	snowShow(snowZonePlan, !parapet)
+	snowShow(snowExposed, !parapet)
+	if parapet {
+		set(snowLeftRoofCaption, "Покрытие")
+		set(snowFieldLabel(snowSpan), "L, м")
+		set(snowFieldLabel(snowWidth), "B, м")
+		set(snowFieldLabel(snowStep), "h, м")
+		for _, id := range []int{snowRightRoofCaption, snowRoofLShape, snowRoofLLevel, snowRoofLSpan, snowUpper, snowRoofLMode, snowRoofLValue, snowRoofLModeLabel, snowFieldLabel(snowRoofLLevel), snowFieldLabel(snowRoofLSpan), snowFieldLabel(snowUpper), snowRightA, snowRightHF, snowFieldLabel(snowRightA), snowFieldLabel(snowRightHF), snowRightWarm, snowWarm} {
+			snowShow(id, false)
+		}
+		for _, item := range []struct{ id, y int }{{snowSpan, 412}, {snowWidth, 443}, {snowStep, 474}} {
+			tempMove(snowFieldLabel(item.id), 24, item.y, 111, 22)
+			tempMove(item.id, 137, item.y-3, 122, 26)
+		}
+	} else {
+		set(snowFieldLabel(snowWidth), "B, м (длина)")
+	}
+	if shape == "hanging" {
+		set(snowLeftRoofCaption, "ВИСЯЧЕЕ ПОКРЫТИЕ")
+		set(snowFieldLabel(snowSpan), "l, м (пролёт)")
+		set(snowFieldLabel(snowStep), "b, м (до 20°)")
+		for _, id := range []int{snowRoofHeight, snowFieldLabel(snowRoofHeight), snowRightRoofCaption, snowRoofLShape, snowRoofLLevel, snowRoofLSpan, snowUpper, snowRoofLMode, snowRoofLValue, snowRoofLModeLabel, snowFieldLabel(snowRoofLLevel), snowFieldLabel(snowRoofLSpan), snowFieldLabel(snowUpper), snowRightWarm, snowWarm, snowExposed, snowZonePlan, snowZonePlanCaption} {
+			snowShow(id, false)
+		}
+		for _, item := range []struct{ id, y int }{{snowSpan, 412}, {snowWidth, 443}, {snowStep, 474}} {
+			tempMove(snowFieldLabel(item.id), 24, item.y, 111, 22)
+			tempMove(item.id, 137, item.y-3, 122, 26)
+		}
+	}
+	snowB8Show(rightOn && shape != "double_step")
+	snowB9Show(shape == "double_step")
+	snowSpecialShow(shape)
+	snowAssemblyUILayout()
 	if controls[snowSketch] != 0 {
 		invalidateSnow.Call(controls[snowSketch], 0, 1)
 	}
@@ -583,9 +638,14 @@ func snowResize() {
 	tempMove(snowSave, chartX, btnTop, btnW, 38)
 	tempMove(snowRemove, chartX+btnW+12, btnTop, chartW-btnW-12, 38)
 	tempMove(snowExportWord, chartX, btnTop+46, btnW, 36)
-	tempMove(snowExportExcel, chartX+btnW+12, btnTop+46, chartW-btnW-12, 36)
+	tempMove(snowExportWordFull, chartX+btnW+12, btnTop+46, chartW-btnW-12, 36)
 	// The calculation button is fixed at the bottom on the inputs tab.
-	tempMove(snowCalcButton, 24, h-69, 495, 40)
+	if devTestEnabled {
+		devTestMove(devSnowTest, 24, h-69, 150, 52)
+		tempMove(snowCalcButton, 184, h-69, 335, 40)
+	} else {
+		tempMove(snowCalcButton, 24, h-69, 495, 40)
+	}
 	// The geometry panels on the inputs tab consume free horizontal space.
 	tempMove(snowSketch, 547, 164, w-571, 260)
 	tempMove(snowZonePlan, 547, 480, w-571, tempMax(150, h-560))
@@ -634,6 +694,7 @@ func buildSnowUI() {
 	create("STATIC", "Горный район: НЕТ", WS_CHILD|WS_VISIBLE, 405, 116, 114, 22, snowMountainState)
 	button(snowMountainButton, "Горные районы", 405, 139, 114, 29)
 	label("Тип местности (п. 11.1.6 СП 20.13330.2016)", 24, 174, 491, 18)
+	button(helpSnowTerrainID, "?", 490, 166, 29, 24)
 	combo(snowTerrain, []string{"А — открытые побережья, степи, тундра", "В — города и леса, препятствия выше 10 м", "С — плотная застройка, здания выше 25 м"}, 24, 192, 495)
 	button(14038, "Температура и ветер по СП", 24, 230, 194, 28)
 	label("T января, °C", 228, 215, 130, 18)
@@ -645,6 +706,7 @@ func buildSnowUI() {
 	button(snowGammaReset, "Сброс до нормы 1,4", 343, 269, 176, 27)
 	create("STATIC", "", WS_CHILD, 24, 300, 0, 0, snowStatus)
 	create("BUTTON", "Крыша защищена от прямого ветра", WS_CHILD|WS_VISIBLE|0x00000003, 24, 301, 247, 18, snowExposed)
+	button(helpSnowExposureID, "?", 278, 298, 30, 24)
 	// Additional uneven snow-loading variants are produced automatically; no checkbox.
 	label("ГЕОМЕТРИЯ КРОВЛИ", 24, 321, 495, 23)
 	create("STATIC", "ЛЕВАЯ КРОВЛЯ", WS_CHILD|WS_VISIBLE, 24, 345, 237, 22, snowLeftRoofCaption)
@@ -671,7 +733,10 @@ func buildSnowUI() {
 	field(snowSkylightA, "a фонаря, м", 24, 541, 235)
 	field(snowRightA, "a фонаря, м", 271, 541, 248)
 	field(snowStep, "hf фонаря, м", 24, 572, 235)
-	field(snowRightHF, "hf фонаря, м", 271, 572, 248)
+	field(snowRightHF, "h1 фонаря, м", 271, 572, 248)
+	field(snowLanternRise, "f фонаря, м", 24, 650, 235)
+	field(snowRightLanternRise, "f фонаря, м", 271, 650, 248)
+	field(snowRightGap, "Разрыв δ, м", 271, 688, 248)
 	create("BUTTON", "Неутеплённая с повышенным тепловыделением", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 24, 607, 237, 38, snowWarm)
 	create("BUTTON", "Неутеплённая с повышенным тепловыделением", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 271, 607, 248, 38, snowRightWarm)
 	create("BUTTON", "Купол: препятствия, шероховатость, защита от ветра", WS_CHILD|WS_VISIBLE|0x00000003, 24, 647, 495, 25, snowDomeObstacles)
@@ -680,7 +745,7 @@ func buildSnowUI() {
 	edit(snowCount, "2", 156, 645, 101, 26)
 	label("ОБОЗНАЧЕНИЯ РАЗМЕРОВ", 547, 136, 560, 22)
 	create("STATIC", "", WS_CHILD|WS_VISIBLE|0x0000000D, 547, 164, 560, 260, snowSketch)
-	label("ПЛАН РАСПОЛОЖЕНИЯ ЗОН (ПРИ НАЛИЧИИ)", 547, 453, 560, 22)
+	create("STATIC", "ПЛАН РАСПОЛОЖЕНИЯ ЗОН (ПРИ НАЛИЧИИ)", WS_CHILD|WS_VISIBLE, 547, 453, 560, 22, snowZonePlanCaption)
 	create("STATIC", "", WS_CHILD|WS_VISIBLE|0x0000000D, 547, 480, 560, 250, snowZonePlan)
 	create("STATIC", "ГАБАРИТЫ", WS_CHILD|WS_VISIBLE, 24, 400, 330, 22, snowSphereBoundsTitle)
 	create("STATIC", "КОНИЧЕСКАЯ ЧАСТЬ", WS_CHILD|WS_VISIBLE, 24, 498, 330, 22, snowSphereConeTitle)
@@ -691,7 +756,12 @@ func buildSnowUI() {
 	edit(snowSphereBetaStep, "15", 240, 694, 94, 26)
 	create("BUTTON", "Считать строго по формуле", WS_CHILD|WS_VISIBLE|0x00000003, 24, 727, 480, 24, snowSphereStrict)
 	create("STATIC", "", WS_CHILD|WS_VISIBLE|0x0000000D, 24, 755, 495, 78, snowSphereWarning)
+	snowB9Create()
+	snowB8Create()
+	snowSpecialCreate()
+	snowAssemblyCreate()
 	button(snowCalcButton, "РАССЧИТАТЬ", 24, 850, 495, 40)
+	devTestButton(devSnowTest, 24, 850, 95, 40)
 	snowInputHandles = append([]uintptr(nil), pageControls["snow"][startInput:]...)
 	startResult := len(pageControls["snow"])
 	label("СХЕМА И ЭПЮРА СНЕГОВЫХ НАГРУЗОК", 24, 121, 720, 24)
@@ -704,8 +774,8 @@ func buildSnowUI() {
 	create("EDIT", "", WS_CHILD|WS_VISIBLE|WS_BORDER|ES_MULTILINE|ES_READONLY|WS_VSCROLL, 802, 660, 305, 101, snowDetail)
 	button(snowSave, "Сохранить в ведомость и новый расчёт", 547, 758, 349, 39)
 	button(snowRemove, "Сбросить нагрузки", 906, 758, 201, 39)
-	button(snowExportWord, "Отчёт Word", 547, 805, 270, 36)
-	button(snowExportExcel, "Отчёт Excel", 832, 805, 275, 36)
+	button(snowExportWord, "Word кратко", 547, 805, 270, 36)
+	button(snowExportWordFull, "Word полный", 832, 805, 275, 36)
 	snowResultHandles = append([]uintptr(nil), pageControls["snow"][startResult:]...)
 	button(snowTabInputs, "ИСХОДНЫЕ ДАННЫЕ", 547, 91, 269, 33)
 	button(snowTabResults, "РЕЗУЛЬТАТЫ РАСЧЁТА", 828, 91, 279, 33)
@@ -719,8 +789,9 @@ func snowFill(s SnowCalc) {
 	}
 	snowBox(snowRidge, s.RidgeEquipment)
 	snowSetSel(snowShape, snowIndex(s.Shape))
+	snowSetSel(snowRegion, -1)
 	zone := s.Region
-	if !s.GroundLocal && project.Snow.Enabled {
+	if !s.GroundLocal && s.Ground > 0 && project.Snow.Enabled {
 		zone, _, _ = project.SnowInputs()
 	}
 	for i, name := range snowOptions {
@@ -734,6 +805,11 @@ func snowFill(s SnowCalc) {
 		unit = "kgf"
 	}
 	snowSetGroundKpa(s.Ground, unit)
+	if s.Ground <= 0 {
+		set(snowGround, "")
+		snowGroundFieldLast = ""
+		snowGroundFieldKpa = 0
+	}
 	snowGroundUpdateUnitLabel(unit)
 	set(snowRoofHeight, decimalInput(s.RoofHeight, 3))
 	set(snowSpan, decimalInput(s.Span, 3))
@@ -741,7 +817,12 @@ func snowFill(s SnowCalc) {
 	set(snowGamma, decimalInput(s.Gamma, 3))
 	set(snowCount, fmt.Sprint(s.Count))
 	set(snowSkylightA, decimalInput(s.SkylightWidth, 3))
-	set(snowStep, decimalInput(s.H, 3))
+	if s.Shape == "hanging" {
+		set(snowStep, decimalInput(s.HangingWidth, 3))
+	} else {
+		set(snowStep, decimalInput(s.H, 3))
+	}
+	set(snowLanternRise, decimalInput(s.LanternRise, 3))
 	if s.BetaStep <= 0 {
 		s.BetaStep = 15
 	}
@@ -812,6 +893,8 @@ func snowFill(s SnowCalc) {
 		set(snowUpper, decimalInput(s.RightRoof.Width, 3))
 		set(snowRightA, decimalInput(s.RightRoof.SkylightWidth, 3))
 		set(snowRightHF, decimalInput(s.RightRoof.LanternHeight, 3))
+		set(snowRightLanternRise, decimalInput(s.RightRoof.LanternRise, 3))
+		set(snowRightGap, decimalInput(s.StepGap, 3))
 		snowBox(snowRightWarm, s.RightRoof.WarmRoof)
 		snowPrevRightSlopeMode = snowSel(snowRoofLMode)
 	} else {
@@ -824,8 +907,20 @@ func snowFill(s SnowCalc) {
 		set(snowRoofLValue, "0")
 		set(snowRightA, "0")
 		set(snowRightHF, "0")
+		set(snowRightLanternRise, "0")
+		set(snowRightGap, "0")
 		snowBox(snowRightWarm, false)
 	}
+
+	snowB9Fill(s)
+	snowB8Fill(s)
+	snowSpecialFill(s)
+	if s.Span <= 0 {
+		for _, id := range []int{snowRoofHeight, snowSpan, snowWidth, snowCount, snowSkylightA, snowStep, snowSlopeValue, snowRoofLSpan, snowRoofLLevel, snowUpper, snowRoofLValue, snowRightA, snowRightHF, snowLanternRise, snowRightLanternRise} {
+			set(id, "")
+		}
+	}
+	snowAssemblyUIFill(s)
 	snowLayout()
 	snowUpdateStatus()
 }
@@ -857,9 +952,6 @@ func snowPageEntered() {
 	if !s.GroundLocal && sg > 0 {
 		s.Region, s.Ground = zone, sg
 	}
-	if s.Ground == 0 && s.Region == "" && zone == "" && project.Site.Region == "" && project.Site.Place == "" {
-		s.Region = "VIII"
-	}
 	if s.Ground == 0 && s.Region != "" {
 		if v, ok := snowForZone(s.Region); ok {
 			s.Ground = v
@@ -870,8 +962,9 @@ func snowPageEntered() {
 		s.InheritClimate(project.Site)
 	}
 	snowFill(s)
+	snowAssemblyRestoreDraft(project.SnowDraft)
 	snowBringSelectorsForward()
-	snowCalculate(false)
+	snowRefreshCases()
 	snowSetTab(0)
 }
 func snowUpdateStatus() {
@@ -899,13 +992,27 @@ func snowUpdateStatus() {
 	set(snowStatus, name)
 }
 func snowRead() (SnowCalc, error) {
+	if snowAssemblyUseModel() {
+		return snowAssemblyRead(snowDraft)
+	}
 	s := snowDraft
+	s.RoofAssembly = nil
+	s.StepGap = 0
 	if i := snowSel(snowShape); i >= 0 && i < len(snowKindKeys) {
 		s.Shape = snowKindKeys[i]
 	}
 	if i := snowSel(snowRegion); i >= 0 && i < len(snowOptions) {
 		s.Region = snowOptions[i]
 	}
+	if snowSpecialShape(s.Shape) {
+		return snowSpecialRead(s)
+	}
+	if s.Shape == "double_step" {
+		return snowB9Read(s)
+	}
+	s.DoubleStep = nil
+	s.LeftTransport = nil
+	s.LowerCanopy = false
 	var err error
 	fields := []struct {
 		id   int
@@ -914,11 +1021,18 @@ func snowRead() (SnowCalc, error) {
 	}{
 		{snowGamma, &s.Gamma, "γf"},
 		{snowRoofHeight, &s.RoofHeight, "H конька левой кровли"},
-		{snowSpan, &s.Span, "L левой кровли"}, {snowWidth, &s.Width, "B левой кровли"},
+		{snowSpan, &s.Span, "L"}, {snowWidth, &s.Width, "B"},
 	}
 	for _, f := range fields {
 		// У круглого покрытия Б.15а нет отдельной длины B.
 		// Не считывать и не проверять скрытое поле прямоугольной кровли.
+		if (s.Shape == "parapet" || s.Shape == "hanging") && f.id == snowRoofHeight {
+			// Retain a valid hidden input for switching roof types; it has no effect here.
+			if !num(s.RoofHeight) || s.RoofHeight < 0 {
+				s.RoofHeight = 0
+			}
+			continue
+		}
 		if s.Shape == "sphere_cone" && f.id == snowWidth {
 			continue
 		}
@@ -929,14 +1043,17 @@ func snowRead() (SnowCalc, error) {
 	if s.Ground, err = snowReadGroundKpa(); err != nil {
 		return s, fmt.Errorf("Sg: %w", err)
 	}
-	if s.RoofHeight <= 0 {
+	if s.Ground <= 0 {
+		return s, fmt.Errorf("Укажите Sg или снеговой район")
+	}
+	if s.Shape != "parapet" && s.Shape != "hanging" && s.RoofHeight <= 0 {
 		return s, fmt.Errorf("H конька левой кровли должна быть больше нуля")
 	}
 	if s.Shape == "sphere_cone" {
 		s.Width = s.Span
 	}
 	if s.Span <= 0 || s.Width <= 0 {
-		return s, fmt.Errorf("Размеры L и B левой кровли должны быть положительными")
+		return s, fmt.Errorf("Размеры L и B должны быть положительными")
 	}
 	if s.Shape == "multi_gable" || s.Shape == "multi_vault" || s.Shape == "shed" {
 		c, e := snowNumber(snowCount)
@@ -954,7 +1071,13 @@ func snowRead() (SnowCalc, error) {
 	if snowSel(snowSlopeMode) == 1 || s.Shape == "vault" || s.Shape == "dome" || s.Shape == "multi_vault" {
 		s.SlopeMode = "height"
 	}
-	v, e := snowNumber(snowSlopeValue)
+	v, e := 0.0, error(nil)
+	if s.Shape != "parapet" && s.Shape != "flat" && s.Shape != "shed" && s.Shape != "hanging" {
+		if strings.TrimSpace(get(snowSlopeValue)) == "" {
+			return s, fmt.Errorf("Укажите уклон или подъём покрытия")
+		}
+		v, e = snowNumber(snowSlopeValue)
+	}
 	if e != nil {
 		return s, fmt.Errorf("Уклон/подъём левой кровли: %w", e)
 	}
@@ -981,7 +1104,25 @@ func snowRead() (SnowCalc, error) {
 			s.Angle = math.Atan2(s.Rise, s.SkylightWidth) * 180 / math.Pi
 		}
 	}
+	if s.Shape == "hanging" {
+		s.HangingWidth, e = snowNumber(snowStep)
+		if e != nil || s.HangingWidth <= 0 || s.HangingWidth > s.Span {
+			return s, fmt.Errorf("Ширина центральной зоны b: 0 < b ≤ l")
+		}
+		s.Angle, s.Rise = 0, 0
+		s.SlopeMode = "angle"
+		s.RightRoof = nil
+	} else {
+		s.HangingWidth = 0
+	}
 	if s.Shape == "parapet" {
+		// The existing UI is a flat roof; hidden slope values from another shape are irrelevant.
+		s.Angle, s.Rise = 0, 0
+		s.SlopeMode = "angle"
+		s.RightRoof = nil
+		if strings.TrimSpace(get(snowStep)) == "" {
+			return s, fmt.Errorf("Укажите высоту парапета")
+		}
 		s.H, e = snowNumber(snowStep)
 		if e != nil {
 			return s, fmt.Errorf("Высота парапета: %w", e)
@@ -994,37 +1135,25 @@ func snowRead() (SnowCalc, error) {
 		}
 		s.H, e = snowNumber(snowStep)
 		if e != nil {
-			return s, fmt.Errorf("Высота фонаря hf: %w", e)
+			return s, fmt.Errorf("Высота фонаря h1: %w", e)
+		}
+		s.LanternRise = 0
+		if strings.TrimSpace(get(snowLanternRise)) != "" {
+			s.LanternRise, e = snowNumber(snowLanternRise)
+			if e != nil || s.LanternRise < 0 {
+				return s, fmt.Errorf("Подъём покрытия фонаря f должен быть неотрицательным")
+			}
 		}
 	}
 	if s.Shape == "cone" || s.Shape == "dome" || s.Shape == "sphere_cone" {
 		s.RightRoof = nil
 	}
 	s.DomeObstacles = snowIsChecked(snowDomeObstacles)
-	s.Exposed = !snowIsChecked(snowExposed)
 	s.WarmRoof = snowIsChecked(snowWarm)
-	s.Units = "kpa"
-	if snowSel(snowUnits) == 1 {
-		s.Units = "kgf"
-	}
 	s.RidgeEquipment = s.Shape == "gable" && (snowSel(snowRoofLShape) <= 0) && snowIsChecked(snowRidge)
-	s.RoofSensitive = false // automatic optional variants; no user checkbox
-	s.JanuarySet = strings.TrimSpace(get(snowJanuary)) != ""
-	if s.JanuarySet {
-		if s.JanuaryTemp, err = snowNumber(snowJanuary); err != nil {
-			return s, fmt.Errorf("Температура января: %w", err)
-		}
-	}
-	s.WinterWindSet = strings.TrimSpace(get(snowWinterWind)) != ""
-	if s.WinterWindSet {
-		if s.WinterWind, err = snowNumber(snowWinterWind); err != nil {
-			return s, fmt.Errorf("Скорость ветра: %w", err)
-		}
-	}
-	if s.JanuarySet != snowDraft.JanuarySet || s.JanuarySet && s.JanuaryTemp != snowDraft.JanuaryTemp || s.WinterWindSet != snowDraft.WinterWindSet || s.WinterWindSet && s.WinterWind != snowDraft.WinterWind {
-		s.ClimateOrigin = "manual"
-		s.ClimateReferencePlace = ""
-		s.ClimateReferenceRegion = ""
+	s.RoofSensitive = false
+	if err := snowReadClimateControls(&s); err != nil {
+		return s, err
 	}
 	if snowSel(snowRoofLShape) > 0 && (s.Shape == "flat" || s.Shape == "mono" || s.Shape == "gable" || s.Shape == "vault" || s.Shape == "skylight" || s.Shape == "step") {
 		r, e := snowReadRoofPart(snowRoofLShape, snowRoofLSpan, snowRoofLMode, snowRoofLValue, snowRoofLLevel)
@@ -1036,6 +1165,23 @@ func snowRead() (SnowCalc, error) {
 		}
 		if r.Width <= 0 {
 			return s, fmt.Errorf("B правой кровли должно быть больше нуля")
+		}
+		left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Width: s.Width, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, LanternRise: s.LanternRise}
+		s.LeftTransport, e = snowB8ReadTransport(left, 0)
+		if e != nil {
+			return s, e
+		}
+		r.Transport, e = snowB8ReadTransport(r, 1)
+		if e != nil {
+			return s, e
+		}
+		s.LowerCanopy = snowIsChecked(snowB8Canopy)
+		s.StepGap = 0
+		if strings.TrimSpace(get(snowRightGap)) != "" {
+			s.StepGap, e = snowNumber(snowRightGap)
+			if e != nil || s.StepGap < 0 {
+				return s, fmt.Errorf("Разрыв между покрытиями должен быть неотрицательным")
+			}
 		}
 		if s.Shape == "step" {
 			upper := SnowRoofPart{Shape: "flat", Span: s.Span, RoofHeight: s.RoofHeight, EdgeLevel: s.RoofHeight, Width: s.Width}
@@ -1088,7 +1234,10 @@ func snowRefreshCases() {
 	send(snowCasesList, LB_RESETCONTENT, 0, 0)
 	for i, v := range snowPresentations(snowDraft) {
 		_, unit := snowUIUnits()
-		name := fmt.Sprintf("%s   ·   μmax = %s   ·   Sр = %s %s", v.Title, decimalInput(v.MaxMu(), 3), snowUILoad(snowDraft.QDesign(v.MaxMu())), unit)
+		name := fmt.Sprintf("%s   ·   μmax = %s   ·   Sр = %s %s", v.Title, decimalInput(v.MaxMu(), 3), snowUILoad(snowCaseCalc(snowDraft, v.Cases[0]).QDesign(v.MaxMu())), unit)
+		if snowDraft.Shape == "snow_slide" && snowDraft.SlideResult != nil {
+			name = v.Title + " · Tр = " + decimalInput(snowDraft.SlideResult.Design, 3) + " кН/м"
+		}
 		pSend.Call(controls[snowCasesList], LB_ADDSTRING, 0, uintptr(unsafe.Pointer(ptr(name))))
 		_ = i
 	}
@@ -1102,6 +1251,13 @@ func snowRefreshCases() {
 	snowShowCase()
 }
 func snowShowCase() {
+	if snowSpecialShape(snowDraft.Shape) {
+		set(snowDetail, strings.Join(snowSpecialNotes(snowDraft), "\r\n"))
+		if controls[snowDiagram] != 0 {
+			invalidateSnow.Call(controls[snowDiagram], 0, 1)
+		}
+		return
+	}
 	views := snowPresentations(snowDraft)
 	if len(views) == 0 {
 		set(snowDetail, "Выберите исходные данные и нажмите «Рассчитать».")
@@ -1115,6 +1271,12 @@ func snowShowCase() {
 		}
 		v := views[snowShownView]
 		note := v.Note
+		if v.RoofGroup != "" {
+			note = v.RoofGroup + "\r\n" + snowStepRule(snowDraft) + "\r\n" + note
+		}
+		if status := snowParapetStatus(snowDraft); status != "" {
+			note = status + "\r\n" + note
+		}
 		if note != "" {
 			note += "\r\n"
 		}
@@ -1124,9 +1286,24 @@ func snowShowCase() {
 				zone = "Зона " + v.Zones[j] + ": "
 			}
 			m := snowDraft.MaxMu(c)
-			note += fmt.Sprintf("%sμmax=%s; Sн=%s; Sр=%s\r\n", zone, decimalInput(m, 3), snowUILoad(snowDraft.Q(m)), snowUILoad(snowDraft.QDesign(m)))
+			local := snowCaseCalc(snowDraft, c)
+			note += fmt.Sprintf("%sμmax=%s; Sн=%s; Sр=%s\r\n", zone, decimalInput(m, 3), snowUILoad(local.Q(m)), snowUILoad(local.QDesign(m)))
+			if c.Sector != nil || c.StepDrift {
+				note += c.Note + "\r\n"
+			}
 		}
-		note += fmt.Sprintf("ce=%s; ct=%s; γf=%s.", decimalInput(snowDraft.CE, 3), decimalInput(snowDraft.CT, 3), decimalInput(snowDraft.Gamma, 3))
+		note += fmt.Sprintf("ce=%s; ct=%s; γf=%s.", decimalInput(snowCaseCalc(snowDraft, v.Cases[0]).CE, 3), decimalInput(snowDraft.CT, 3), decimalInput(snowDraft.Gamma, 3))
+		if snowDraft.Shape == "parapet" {
+			for _, c := range v.Cases {
+				if strings.Contains(c.Title, "Дополнительная проверка") {
+					note += "\r\n" + c.Note
+					if p := snowParapetB8(snowDraft); p.widthMethod == "nonpositive" && p.issue == "" {
+						note += "\r\nD ≤ 0: принята предельная длина по согласованной инженерной трактовке."
+					}
+				}
+			}
+			note += "\r\n\r\nСправочная информация:\r\n" + strings.Join(snowParapetMethodNotes(), "\r\n")
+		}
 		set(snowDetail, note)
 	}
 	if controls[snowDiagram] != 0 {
@@ -1151,6 +1328,13 @@ func snowCalculate(showError bool) bool {
 	}
 	snowRefreshCases()
 	if showError {
+		if s.RoofAssembly != nil {
+			snowAssemblyStoreDraft()
+		}
+		if warning := snowLargeRoofWarning(s); warning != "" {
+			message(warning, false)
+		}
+
 		snowSetTab(1)
 	}
 	if showError {
@@ -1161,6 +1345,13 @@ func snowCalculate(showError bool) bool {
 	return true
 }
 func snowAction(id int) bool {
+	if snowAssemblyUIAction(id) {
+		return true
+	}
+	if snowAssemblyUseModel() && id == snowTabResults && snowCurrentTab == 0 {
+		snowCalculate(true)
+		return true
+	}
 	switch id {
 	case snowTabInputs:
 		snowSetTab(0)
@@ -1186,6 +1377,7 @@ func snowAction(id int) bool {
 		switchPage("site")
 		return true
 	case snowRestore:
+		snowAssemblyStoreDraft()
 		if project.Site.SnowZone == "" || project.Site.EffectiveSnow() <= 0 {
 			if draft, er := snowRead(); er == nil {
 				snowDraft = draft
@@ -1200,6 +1392,10 @@ func snowAction(id int) bool {
 		snowDraft.Region = zone
 		snowDraft.Ground = sg
 		snowFill(snowDraft)
+		if d := project.SnowDraft; d.valid() {
+			d.Ground, d.Region = get(snowGround), snowSel(snowRegion)
+			snowAssemblyRestoreDraft(d)
+		}
 		snowCalculate(false)
 		refreshClimateUI()
 		return true
@@ -1241,44 +1437,41 @@ func snowAction(id int) bool {
 			return true
 		}
 		project.renameBlock(snowCurrentBlockID, name)
-		snowDraft = defaultSnowCalc()
+		project.SnowDraft = nil
+		snowDraft = snowBlankDraft()
 		project.SnowCalc = nil
 		snowCurrentBlockID = 0
 		editingReportBlockID = 0
-		snowFill(snowDraft)
+		snowPageEntered()
 		snowUpdateStatus()
 		snowSetTab(0)
 		projectHomeOverview()
 		return true
 	case snowRemove:
 		// Only clear the working draft; never delete a saved block here.
+		project.SnowDraft = nil
 		snowCurrentBlockID = 0
 		editingReportBlockID = 0
 		project.SnowCalc = nil
-		snowDraft = defaultSnowCalc()
-		snowFill(snowDraft)
+		snowDraft = snowBlankDraft()
+		snowPageEntered()
 		snowUpdateStatus()
 		snowSetTab(0)
 		projectHomeOverview()
 		return true
 
-	case snowExportWord, snowExportExcel:
+	case snowExportWord, snowExportWordFull:
 		if !snowCalculate(true) {
 			return true
 		}
-		ext, name := "docx", "Снеговая нагрузка.docx"
-		if id == snowExportExcel {
-			ext, name = "xlsx", "Снеговая нагрузка.xlsx"
-		}
+		mode := wordReportModeFor(id, snowExportWord)
+		ext, name := "docx", mode.filename("Снеговая нагрузка")
 		path := chooseSave(ext, strings.ToUpper(ext), name, false)
 		if path == "" {
 			return true
 		}
 		saveAndNotify(path, func(file string) error {
-			if id == snowExportWord {
-				return ExportSnowWord(snowDraft, file)
-			}
-			return ExportSnowExcel(snowDraft, file)
+			return ExportSnowWordMode(snowDraft, file, mode)
 		})
 		return true
 	}
@@ -1348,7 +1541,11 @@ func snowSphereRefreshGeometry(lastEdited int) {
 			return
 		}
 		s.H = sphereConeRiseForAngle1(s, a1)
-		set(snowStep, decimalInput(s.H, 3))
+		if s.Shape == "hanging" {
+			set(snowStep, decimalInput(s.HangingWidth, 3))
+		} else {
+			set(snowStep, decimalInput(s.H, 3))
+		}
 	}
 	old, newD, changed := sphereConeExpandDiameter(&s)
 	if changed {
@@ -1382,20 +1579,32 @@ func snowNotification(id, code int) bool {
 	if activePage != "snow" {
 		return false
 	}
+	if snowAssemblyUINotify(id, code) {
+		return true
+	}
+	if id == snowB8PanelButton && code == 0 {
+		snowB8PanelOpen = !snowB8PanelOpen
+		snowLayout()
+		return true
+	}
+	if code == CBN_SELCHANGE && (id == snowB9ID(0, 1) || id == snowB9ID(1, 1) || id == snowB9ID(2, 1)) {
+		snowLayout()
+		return true
+	}
 	if (id == snowShape || id == snowRoofLShape) && code == CBN_SELCHANGE {
 		if id == snowShape {
 			j := snowSel(snowShape)
 			if j >= 0 && j < len(snowKindKeys) {
 				sh := snowKindKeys[j]
 				if sh == "vault" || sh == "dome" || sh == "multi_vault" {
-					set(snowSlopeValue, "1,5")
+					set(snowSlopeValue, "")
 					snowSetSel(snowSlopeMode, 1)
 					snowPrevSlopeMode = 1
 				}
 				if sh == "sphere_cone" {
 					set(snowRoofHeight, "12")
 					set(snowSpan, "18")
-					set(snowSkylightA, "6")
+					set(snowSkylightA, "")
 					set(snowStep, "6")
 					set(snowSlopeValue, "18")
 					set(snowSphereBetaStep, "15")
@@ -1405,26 +1614,26 @@ func snowNotification(id, code int) bool {
 				}
 				if sh == "skylight" {
 					if v, _ := snowNumber(snowSkylightA); v <= 0 {
-						set(snowSkylightA, "6")
+						set(snowSkylightA, "")
 					}
 					if v, _ := snowNumber(snowStep); v <= 0 {
-						set(snowStep, "2")
+						set(snowStep, "")
 					}
 				}
 			}
 		} else {
 			j := snowSel(snowRoofLShape)
 			if j == 4 {
-				set(snowRoofLValue, "1,5")
+				set(snowRoofLValue, "")
 				snowSetSel(snowRoofLMode, 1)
 				snowPrevRightSlopeMode = 1
 			}
 			if j == 5 {
 				if v, _ := snowNumber(snowRightA); v <= 0 {
-					set(snowRightA, "6")
+					set(snowRightA, "")
 				}
 				if v, _ := snowNumber(snowRightHF); v <= 0 {
-					set(snowRightHF, "2")
+					set(snowRightHF, "")
 				}
 			}
 		}
@@ -1603,6 +1812,31 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 		snowShownView = 0
 	}
 	view := views[snowShownView]
+	if snowSpecialShape(snowDraft.Shape) {
+		data, e := snowSpecialFigure(snowDraft)
+		return e == nil && snowPaintPNG(dc, ox, oy, w, plotHeight, data)
+	}
+	if snowDraft.Shape == "hanging" && len(view.Cases) > 0 {
+		factor, unit := snowUIUnits()
+		data, e := snowHangingCaseImage(snowDraft, view.Cases[0], factor, unit)
+		if e == nil {
+			return snowPaintPNG(dc, ox, oy, w, plotHeight, data)
+		}
+	}
+	if snowDraft.Shape == "dome" && len(view.Cases) > 0 && view.Cases[0].Sector != nil {
+		factor, unit := snowUIUnits()
+		data, e := snowDomeSectorImageUnits(snowCaseCalc(snowDraft, view.Cases[0]), view.Cases[0], factor, unit)
+		if e == nil {
+			return snowPaintPNG(dc, ox, oy, w, plotHeight, data)
+		}
+	}
+	if snowDraft.Shape == "parapet" && len(view.Cases) > 0 {
+		factor, unit := snowUIUnits()
+		data, err := snowParapetEpureImage(snowDraft, view.Cases[0], factor, unit)
+		if err == nil {
+			return snowPaintPNG(dc, ox, oy, w, plotHeight, data)
+		}
+	}
 	if len(view.Zones) > 0 {
 		// Each A/C/B epure has the same numbered ordinates, vertical load
 		// lines and characteristic coordinates as the ordinary roof charts.
@@ -1617,11 +1851,23 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 		if rowH < 83 {
 			rowH = 83
 		}
-		length := snowDraft.Span
+		local := snowCaseCalc(snowDraft, view.Cases[0])
+		length := local.Span
+		if local.RightRoof != nil && local.RightRoof.Shape != "none" {
+			length += local.RightRoof.Span
+		}
 		if length <= 0 {
 			length = 1
 		}
 		xp := func(x float64) int { return x1 + int(x/length*float64(x2-x1)) }
+		if a := snowDraft.RoofAssembly; a != nil {
+			x := 0.
+			for i, sp := range a.Spans {
+				center := xp(x + sp.Roof.Span/2)
+				drawText(center-15, oy+28, fmt.Sprint(i+1), 0x555555)
+				x += sp.Roof.Span
+			}
+		}
 		for j, c := range view.Cases {
 			base := oy + 46 + (j+1)*rowH - 21
 			label := ""
@@ -1638,16 +1884,21 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 				xA, xB := xp(seg.X1), xp(seg.X2)
 				v := seg.Mu
 				y := base - int(46*v/maxMu)
-				drawLine(xA, y, xB, y, 0xAA4422)
+				yEnd := base - int(46*seg.endMu()/maxMu)
+				drawLine(xA, y, xB, yEnd, 0xAA4422)
 				if v > 0 {
 					step := 31
 					for x := xA; x <= xB; x += step {
-						drawLine(x, y, x, base, 0xD5A78A)
+						xm := seg.X1
+						if xB > xA {
+							xm += float64(x-xA) / float64(xB-xA) * (seg.X2 - seg.X1)
+						}
+						drawLine(x, base-int(46*seg.muAt(xm)/maxMu), x, base, 0xD5A78A)
 					}
 				}
 				drawLine(xA, y, xA, base, 0xAA4422)
 				if i == len(c.Intervals)-1 {
-					drawLine(xB, y, xB, base, 0xAA4422)
+					drawLine(xB, yEnd, xB, base, 0xAA4422)
 				}
 				if xB-xA >= 42 && xA >= lastTextRight+8 {
 					caption := snowUILoad(snowDraft.Q(v)) + " (" + snowUILoad(snowDraft.QDesign(v)) + ")"
@@ -1658,7 +1909,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 					drawText(xx, y-17, caption, 0x333333)
 					lastTextRight = xx + len([]rune(caption))*7
 				}
-				if i > 0 && math.Abs(c.Intervals[i-1].Mu-v) > 1e-9 {
+				if i > 0 && math.Abs(c.Intervals[i-1].endMu()-v) > 1e-9 {
 					drawText(xA-16, base+3, decimalInput(seg.X1, 1), 0x444444)
 				}
 			}
@@ -1669,7 +1920,8 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	}
 
 	c := view.Cases[0]
-	if snowDraft.Shape == "sphere_cone" && len(c.Cross) > 0 {
+	localDraft := snowCaseCalc(snowDraft, c)
+	if localDraft.Shape == "sphere_cone" && len(c.Cross) > 0 {
 		// Two characteristic diametral cuts of the same spatial load case.
 		drawText(ox+15, oy+15, "Пространственное загружение Б.15а, зоны 1–6", 0x222222)
 		plot := func(items []SnowInterval, top int, name string) {
@@ -1704,7 +1956,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			}
 			// Characteristic boundaries of two spherical shoulders and the cone.
 			// The chain contains both consecutive dimensions and their coordinates.
-			D, r := snowDraft.Span, snowDraft.SkylightWidth
+			D, r := localDraft.Span, localDraft.SkylightWidth
 			points := []float64{0, D/2 - r, D / 2, D/2 + r, D}
 			for i, value := range points {
 				x := px(value)
@@ -1727,7 +1979,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 					drawText(mid-len([]rune(length))*4, base+44, length, 0x555555)
 				}
 			}
-			drawText(x1+3, base-92, "μmax="+decimalInput(maxMu, 3)+"; Sн,max="+snowUILoad(snowDraft.Q(maxMu)), 0x333333)
+			drawText(x1+3, base-92, "μmax="+decimalInput(maxMu, 3)+"; Sн,max="+snowUILoad(localDraft.Q(maxMu)), 0x333333)
 		}
 		plot(c.Intervals, 29, "Сечение по зонам 6–1")
 		plot(c.Cross, 213, "Сечение по зонам 2–4–4–2")
@@ -1737,7 +1989,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	for _, v := range c.Intervals {
 		minX = math.Min(minX, v.X1)
 		maxX = math.Max(maxX, v.X2)
-		maxMu = math.Max(maxMu, v.Mu)
+		maxMu = math.Max(maxMu, v.maxMu())
 	}
 	L := maxX - minX
 	if L <= 0 {
@@ -1748,10 +2000,10 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	plotW := xRight - xLeft
 	pos := func(x float64) int { return xLeft + int((x-minX)/L*float64(plotW)) }
 	roofY := oy + 104
-	drawText(xLeft, oy+12, snowShapeTitle(snowDraft.Shape), 0x222222)
+	drawText(xLeft, oy+12, snowShapeTitle(localDraft.Shape), 0x222222)
 	drawLine(xLeft, roofY, xRight, roofY, 0x888888)
-	if snowDraft.RightRoof != nil && snowDraft.RightRoof.Shape != "none" {
-		leftLength := snowDraft.Span
+	if localDraft.RightRoof != nil && localDraft.RightRoof.Shape != "none" {
+		leftLength := localDraft.Span
 		drawRoof := func(shape string, x1, x2 int) {
 			mid := (x1 + x2) / 2
 			switch shape {
@@ -1780,14 +2032,14 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			}
 		}
 		sep := pos(leftLength)
-		drawRoof(snowDraft.Shape, xLeft, sep)
-		drawRoof(snowDraft.RightRoof.Shape, sep, xRight)
+		drawRoof(localDraft.Shape, xLeft, sep)
+		drawRoof(localDraft.RightRoof.Shape, sep, xRight)
 	} else {
-		switch snowDraft.Shape {
+		switch localDraft.Shape {
 		case "gable", "multi_gable":
 			n := 1
-			if snowDraft.Shape == "multi_gable" {
-				n = snowDraft.Count
+			if localDraft.Shape == "multi_gable" {
+				n = localDraft.Count
 			}
 			for i := 0; i < n; i++ {
 				x1 := pos(float64(i) * L / float64(n))
@@ -1797,15 +2049,15 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 				drawLine(xm, roofY-37, x2, roofY, 0x222222)
 			}
 		case "mono":
-			if snowDraft.Angle < 0 || snowDraft.Rise < 0 {
+			if localDraft.Angle < 0 || localDraft.Rise < 0 {
 				drawLine(xLeft, roofY-35, xRight, roofY, 0x222222)
 			} else {
 				drawLine(xLeft, roofY, xRight, roofY-35, 0x222222)
 			}
 		case "vault", "multi_vault", "dome":
 			n := 1
-			if snowDraft.Shape == "multi_vault" {
-				n = snowDraft.Count
+			if localDraft.Shape == "multi_vault" {
+				n = localDraft.Count
 				if n < 2 {
 					n = 2
 				}
@@ -1824,21 +2076,21 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			drawLine(xLeft, roofY-42, xLeft, roofY, 0x222222)
 			drawLine(xLeft, roofY, xRight, roofY, 0x222222)
 		case "shed":
-			n := snowDraft.Count
+			n := localDraft.Count
 			if n < 2 {
 				n = 2
 			}
 			for j := 0; j < n; j++ {
-				a := pos(float64(j) * snowDraft.Span)
-				b := pos(float64(j+1) * snowDraft.Span)
+				a := pos(float64(j) * localDraft.Span)
+				b := pos(float64(j+1) * localDraft.Span)
 				drawLine(a, roofY, a+int(float64(b-a)*.95), roofY-35, 0x222222)
 				drawLine(a+int(float64(b-a)*.95), roofY-35, b, roofY, 0x222222)
 			}
 		case "wall", "step":
 			st := pos(0)
 			drawLine(st, roofY-48, st, roofY, 0x222222)
-			if snowDraft.Shape == "step" {
-				upper, _ := snowDraft.stepRoofs()
+			if localDraft.Shape == "step" {
+				upper, _ := localDraft.stepRoofs()
 				switch upper.Shape {
 				case "gable":
 					mid := (xLeft + st) / 2
@@ -1850,7 +2102,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 					drawLine(xLeft, roofY-48, st, roofY-48, 0x222222)
 				}
 			}
-			_, lower := snowDraft.stepRoofs()
+			_, lower := localDraft.stepRoofs()
 			if lower.Shape == "gable" {
 				mid := (st + xRight) / 2
 				drawLine(st, roofY, mid, roofY-25, 0x222222)
@@ -1869,9 +2121,9 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 				}
 			}
 		case "skylight":
-			a := snowDraft.SkylightWidth
-			left := pos((snowDraft.Span - a) / 2)
-			right := pos((snowDraft.Span + a) / 2)
+			a := localDraft.SkylightWidth
+			left := pos((localDraft.Span - a) / 2)
+			right := pos((localDraft.Span + a) / 2)
 			drawLine(xLeft, roofY, left, roofY-18, 0x222222)
 			drawLine(left, roofY-18, left, roofY-52, 0x222222)
 			drawLine(left, roofY-52, (left+right)/2, roofY-68, 0x222222)
@@ -1907,7 +2159,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	// Both B.13 local load and the independent B.8 parapet check are
 	// continuous profiles. The conservative numeric intervals are NOT the
 	// draw instructions (otherwise the extra check appears as a staircase).
-	profile, continuous := snowParapetProfile(snowDraft, c)
+	profile, continuous := snowParapetProfile(localDraft, c)
 	if continuous {
 		for i := 1; i < len(profile); i++ {
 			a, b := profile[i-1], profile[i]
@@ -1936,7 +2188,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	// Distances and numeric labels accompany the epure, not just the text box.
 	drawText(xLeft, zero+8, decimalInput(minX, 2)+" м", 0x444444)
 	drawText(xRight-72, zero+8, decimalInput(maxX, 2)+" м", 0x444444)
-	if snowDraft.Shape == "step" {
+	if localDraft.Shape == "step" {
 		drawText(pos(0)+4, zero+8, "0 / перепад", 0x444444)
 	}
 	// Show true computed boundaries, not a guessed centre of the roof.
@@ -1947,7 +2199,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			drawText(x-19, zero+9, decimalInput(edge, 2)+" м", 0x444444)
 		}
 	}
-	if len(c.Intervals) <= 10 {
+	if !continuous && len(c.Intervals) <= 10 {
 		last := 0
 		for last < len(c.Intervals) {
 			j := last
@@ -1957,7 +2209,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			a, b := pos(c.Intervals[last].X1), pos(c.Intervals[j].X2)
 			if b-a > 105 {
 				val := c.Intervals[last].Mu
-				label := snowUILoad(snowDraft.Q(val)) + " (" + snowUILoad(snowDraft.QDesign(val)) + ")"
+				label := snowUILoad(localDraft.Q(val)) + " (" + snowUILoad(localDraft.QDesign(val)) + ")"
 				x := (a+b)/2 - 35
 				y := zero - int(110*val/maxMu) - 23
 				if y < oy+149 {
@@ -1970,13 +2222,13 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	}
 	labelLoad := func(mu float64) string {
 		red := "—"
-		if snowDraft.ReducedApplicable() {
-			red = snowUILoad(snowDraft.QReduced(mu))
+		if localDraft.ReducedApplicable() {
+			red = snowUILoad(localDraft.QReduced(mu))
 		}
 		if red == "—" {
-			return fmt.Sprintf("%s (%s)", snowUILoad(snowDraft.Q(mu)), snowUILoad(snowDraft.QDesign(mu)))
+			return fmt.Sprintf("%s (%s)", snowUILoad(localDraft.Q(mu)), snowUILoad(localDraft.QDesign(mu)))
 		}
-		return fmt.Sprintf("%s (%s/%s)", snowUILoad(snowDraft.Q(mu)), snowUILoad(snowDraft.QDesign(mu)), red)
+		return fmt.Sprintf("%s (%s/%s)", snowUILoad(localDraft.Q(mu)), snowUILoad(localDraft.QDesign(mu)), red)
 	}
 	type pnt struct{ x, mu float64 }
 	pts := []pnt{}
@@ -1990,11 +2242,11 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 		}
 	}
 	if len(c.Intervals) > 20 {
-		pts = []pnt{{minX, c.Intervals[0].Mu}, {maxX, c.Intervals[len(c.Intervals)-1].Mu}, {(minX + maxX) / 2, snowDraft.MaxMu(c)}}
+		pts = []pnt{{minX, c.Intervals[0].Mu}, {maxX, c.Intervals[len(c.Intervals)-1].Mu}, {(minX + maxX) / 2, localDraft.MaxMu(c)}}
 	}
 	if continuous {
 		pts = pts[:0]
-		for _, p := range profile {
+		for _, p := range snowVaultLabelPoints(localDraft, c, profile) {
 			pts = append(pts, pnt{p.X, p.Mu})
 		}
 	}
@@ -2012,12 +2264,12 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 		lastX = pt.x
 	}
 	low := "не рассчитывается"
-	if snowDraft.ReducedApplicable() {
-		low = snowUILoad(snowDraft.QReduced(snowDraft.MaxMu(c)))
+	if localDraft.ReducedApplicable() {
+		low = snowUILoad(localDraft.QReduced(localDraft.MaxMu(c)))
 	}
 	_, unit := snowUIUnits()
 	drawText(xRight-116, oy+348, "Нагрузка, "+unit, 0x222222)
-	drawText(xLeft, oy+330, fmt.Sprintf("Sн,max = %s %s    Sр,max = %s %s    Sпониж = %s", snowUILoad(snowDraft.Q(snowDraft.MaxMu(c))), unit, snowUILoad(snowDraft.QDesign(snowDraft.MaxMu(c))), unit, low), 0x222222)
+	drawText(xLeft, oy+330, fmt.Sprintf("Sн,max = %s %s    Sр,max = %s %s    Sпониж = %s", snowUILoad(localDraft.Q(localDraft.MaxMu(c))), unit, snowUILoad(localDraft.QDesign(localDraft.MaxMu(c))), unit, low), 0x222222)
 	return true
 }
 
@@ -2065,6 +2317,45 @@ func snowPaintSketch(wp, lp uintptr) bool {
 	white, _, _ := g32.NewProc("CreateSolidBrush").Call(0xffffff)
 	u32.NewProc("FillRect").Call(d.HDC, uintptr(unsafe.Pointer(&d.Rect)), white)
 	g32.NewProc("DeleteObject").Call(white)
+	if snowAssemblyPaint(d.HDC, left, top, w, h) {
+		return true
+	}
+	if snowSpecialShape(shape) {
+		s := snowDraft
+		s.Shape = shape
+		if v, e := snowSpecialRead(s); e == nil {
+			if v, e = SnowCompute(v); e == nil {
+				s = v
+			}
+		}
+		data, e := snowSpecialFigure(s)
+		return e == nil && snowPaintPNG(d.HDC, left, top, w, h, data)
+	}
+	if shape == "double_step" {
+		g, e := snowB9ReadGeometry()
+		if e != nil {
+			g = SnowDoubleStep{Left: SnowRoofPart{Shape: "flat", Span: 18, EdgeLevel: 12}, Middle: SnowRoofPart{Shape: "flat", Span: 18, EdgeLevel: 6}, Right: SnowRoofPart{Shape: "flat", Span: 18, EdgeLevel: 15}}
+		}
+		data, e := snowDoubleStepImage(g)
+		return e == nil && snowPaintPNG(d.HDC, left, top, w, h, data)
+	}
+	if shape == "hanging" {
+		s := snowDraft
+		s.Shape = shape
+		s.Span, _ = snowNumber(snowSpan)
+		s.HangingWidth, _ = snowNumber(snowStep)
+		data, e := snowHangingGeometryImage(s)
+		return e == nil && snowPaintPNG(d.HDC, left, top, w, h, data)
+	}
+	if shape == "parapet" {
+		s := snowDraft
+		s.Shape = shape
+		s.Span, _ = snowNumber(snowSpan)
+		s.Width, _ = snowNumber(snowWidth)
+		s.H, _ = snowNumber(snowStep)
+		data, err := snowParapetGeometryImage(s)
+		return err == nil && snowPaintPNG(d.HDC, left, top, w, h, data)
+	}
 	if j := snowSel(snowRoofLShape); j > 0 && (shape == "flat" || shape == "mono" || shape == "gable" || shape == "vault" || shape == "skylight" || shape == "step") {
 		rshapes := []string{"none", "flat", "mono", "gable", "vault", "skylight"}
 		if j < len(rshapes) {
@@ -2112,6 +2403,11 @@ func snowPaintNormDiagram(wp, lp uintptr) bool {
 	g32.NewProc("DeleteObject").Call(b)
 	x, y := int(d.Rect.Left), int(d.Rect.Top)
 	w, h := int(d.Rect.Right-d.Rect.Left), int(d.Rect.Bottom-d.Rect.Top)
+	if snowDraft.RoofAssembly != nil {
+		if data, err := snowAssemblyGeometryImage(*snowDraft.RoofAssembly, -1); err == nil {
+			return snowPaintPNG(dc, x, y, w, h, data)
+		}
+	}
 	write := func(x, y int, s string) {
 		u := syscall.StringToUTF16(s)
 		g32.NewProc("SetBkMode").Call(dc, 1)
@@ -2119,6 +2415,36 @@ func snowPaintNormDiagram(wp, lp uintptr) bool {
 		g32.NewProc("TextOutW").Call(dc, uintptr(x), uintptr(y), uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1))
 	}
 	shape := snowDraft.Shape
+	if snowSpecialShape(shape) || shape == "hanging" {
+		write(x+10, y+6, "Геометрическая схема")
+		var data []byte
+		var e error
+		if shape == "hanging" {
+			data, e = snowHangingGeometryImage(snowDraft)
+		} else {
+			data, e = snowSpecialFigure(snowDraft)
+		}
+		if e == nil {
+			snowPaintPNG(dc, x+4, y+30, w-8, h-34, data)
+		}
+		return true
+	}
+	if shape == "double_step" && snowDraft.DoubleStep != nil {
+		write(x+10, y+6, "Геометрическая схема Б.9")
+		data, e := snowDoubleStepImage(*snowDraft.DoubleStep)
+		if e == nil {
+			snowPaintPNG(dc, x+4, y+30, w-8, h-34, data)
+		}
+		return true
+	}
+	if shape == "parapet" {
+		write(x+10, y+6, "Геометрия покрытия")
+		data, err := snowParapetGeometryImage(snowDraft)
+		if err == nil {
+			snowPaintPNG(dc, x+4, y+30, w-8, h-34, data)
+		}
+		return true
+	}
 	if shape == "cone" || shape == "dome" || shape == "sphere_cone" {
 		write(x+10, y+6, "Схема-пояснение из СП")
 		snowPaintNormativeAsset(dc, x+4, y+31, w-8, h-36, shape)

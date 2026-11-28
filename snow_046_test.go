@@ -57,13 +57,13 @@ func Test046ParapetGeometryAndDrift(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(got.Cases) != 3 {
-		t.Fatalf("expected basic, B.13, and B.8 check; got %d", len(got.Cases))
+	if len(got.Cases) != 2 {
+		t.Fatalf("expected B.13 and B.8 checks; got %d", len(got.Cases))
 	}
-	if math.Abs(got.MaxMu(got.Cases[1])-2) > 1e-12 {
-		t.Fatalf("μmax at parapet: got %g", got.MaxMu(got.Cases[1]))
+	if math.Abs(got.MaxMu(got.Cases[0])-2) > 1e-12 {
+		t.Fatalf("μmax at parapet: got %g", got.MaxMu(got.Cases[0]))
 	}
-	if got.Cases[1].Intervals[len(got.Cases[1].Intervals)-1].Mu != 1 {
+	if got.Cases[0].Intervals[len(got.Cases[0].Intervals)-1].Mu != 1 {
 		t.Fatal("far field must have μ=1")
 	}
 	s.H = .8

@@ -33,6 +33,10 @@ func tempTableHeaderRow(values []string, widths []int) string {
 }
 
 func exportTempWord(r TempReport, path string) error {
+	return exportTempWordMode(r, path, wordReportFull)
+}
+
+func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 	if e := validateTempReport(r); e != nil {
 		return e
 	}
@@ -77,6 +81,9 @@ func exportTempWord(r TempReport, path string) error {
 	if r.Project != "" {
 		b.WriteString(pText("Объект: " + r.Project))
 	}
+	if r.Snow != nil || len(r.Snows) > 0 {
+		b.WriteString(pText("Приведённые в отчёте эпюры снеговых нагрузок предназначены для расчёта несущих конструкций здания. При локальных проверках прогонов покрытия на равномерно распределённую снеговую нагрузку, значения эпюр следует дополнительно умножать на коэффициент 1,1, учитывающий местную неравномерность снегоотложений (требование примечания 4 к п. 10.4 СП 20.13330.2016)."))
+	}
 	if len(r.SiteLines) > 0 {
 		b.WriteString(pBold("Характеристики местности"))
 		for _, line := range r.SiteLines {
@@ -101,14 +108,14 @@ func exportTempWord(r TempReport, path string) error {
 		}
 	}
 	if r.Snow != nil {
-		section, err := snowWordAppend(*r.Snow, &imageCount, &rel, entries)
+		section, err := snowWordAppend(*r.Snow, &imageCount, &rel, entries, mode)
 		if err != nil {
 			return err
 		}
 		b.WriteString(section)
 	}
 	if r.Ice != nil {
-		section, err := iceWordAppend(*r.Ice, &imageCount, &rel, entries)
+		section, err := iceWordAppend(*r.Ice, &imageCount, &rel, entries, mode)
 		if err != nil {
 			return err
 		}
@@ -119,7 +126,7 @@ func exportTempWord(r TempReport, path string) error {
 			if i < len(r.SnowTitles) {
 				b.WriteString(pBold("Расчёт: " + r.SnowTitles[i]))
 			}
-			section, err := snowWordAppend(snow, &imageCount, &rel, entries)
+			section, err := snowWordAppend(snow, &imageCount, &rel, entries, mode)
 			if err != nil {
 				return err
 			}
@@ -131,7 +138,7 @@ func exportTempWord(r TempReport, path string) error {
 			if i < len(r.IceTitles) {
 				b.WriteString(pBold("Расчёт: " + r.IceTitles[i]))
 			}
-			section, err := iceWordAppend(ice, &imageCount, &rel, entries)
+			section, err := iceWordAppend(ice, &imageCount, &rel, entries, mode)
 			if err != nil {
 				return err
 			}
@@ -143,7 +150,7 @@ func exportTempWord(r TempReport, path string) error {
 		if i < len(r.WindTitles) {
 			title = r.WindTitles[i]
 		}
-		section, err := windWordGroup(wind, title, &imageCount, &rel, entries)
+		section, err := windWordGroup(wind, title, &imageCount, &rel, entries, mode)
 		if err != nil {
 			return err
 		}

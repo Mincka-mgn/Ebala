@@ -97,8 +97,8 @@ func TestSnowV025LanternAndExports(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(s.Cases) != 6 {
-		t.Fatalf("expected 4 B.3 plus 2 partial variants, got %d", len(s.Cases))
+	if len(s.Cases) != 12 || len(snowPresentations(s)) != 6 {
+		t.Fatalf("expected 6 groups (12 source cases), got %d/%d", len(snowPresentations(s)), len(s.Cases))
 	}
 	if math.Abs(s.MaxMu(s.Cases[2])-2.5) > 1e-9 {
 		t.Fatalf("B.3 lantern coefficient %.3f", s.MaxMu(s.Cases[2]))
@@ -106,10 +106,17 @@ func TestSnowV025LanternAndExports(t *testing.T) {
 	dir := t.TempDir()
 	excel := filepath.Join(dir, "snow.xlsx")
 	word := filepath.Join(dir, "snow.docx")
-	if e = ExportSnowExcel(s, excel); e != nil {
+	if e = ExportSnowWord(s, word); e != nil {
 		t.Fatal(e)
 	}
-	if e = ExportSnowWord(s, word); e != nil {
+	// Word acceptance is independent of the disabled Excel exporter.
+	doc := normsDocXML(t, word)
+	for _, v := range snowPresentations(s) {
+		if !strings.Contains(doc, v.Title) {
+			t.Fatal("missing loading heading", v.Title)
+		}
+	}
+	if e = ExportSnowExcel(s, excel); e != nil {
 		t.Fatal(e)
 	}
 	for _, file := range []string{excel, word} {

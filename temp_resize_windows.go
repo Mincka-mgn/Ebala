@@ -6,7 +6,7 @@ import "unsafe"
 
 var tempMoveWindow = u32.NewProc("MoveWindow")
 var tempLocalWordButtons = map[string]uintptr{}
-var tempLocalExcelButtons = map[string]uintptr{}
+var tempLocalWordFullButtons = map[string]uintptr{}
 
 func tempMoveHandle(handle uintptr, x, y, w, h int) {
 	if handle != 0 {
@@ -55,10 +55,21 @@ func tempResize() {
 	tempMove(915, 535, weightButtonsY, tempMax(220, w-765), 31)
 	tempMove(928, 20, weightButtonsY+35, w-40, 25)
 	tempMove(929, 20, weightButtonsY+58, w-40, 23)
-	tempMove(955, 20, weightButtonsY+82, 218, 36)
-	tempMove(956, 249, weightButtonsY+82, 398, 36)
-	tempMove(921, 658, weightButtonsY+82, 219, 36)
-	tempMove(922, 888, weightButtonsY+82, 220, 36)
+	if devTestEnabled {
+		devTestMove(devWeightTest, 20, weightButtonsY+82, 150, 52)
+		tempMove(955, 180, weightButtonsY+82, 130, 36)
+	} else {
+		tempMove(955, 20, weightButtonsY+82, 218, 36)
+	}
+	if devTestEnabled {
+		tempMove(956, 320, weightButtonsY+82, 360, 36)
+		tempMove(921, 690, weightButtonsY+82, 200, 36)
+		tempMove(922, 900, weightButtonsY+82, 208, 36)
+	} else {
+		tempMove(956, 249, weightButtonsY+82, 398, 36)
+		tempMove(921, 658, weightButtonsY+82, 219, 36)
+		tempMove(922, 888, weightButtonsY+82, 220, 36)
+	}
 	tempMove(tempSP20Detail, 680, 195, tempMax(320, w-705), 270)
 	tempMove(tempSP35Detail, 680, 195, tempMax(320, w-705), 165)
 	tempMove(tempSP20Preview, 582, 512, tempMax(300, w-615), 23)
@@ -66,7 +77,7 @@ func tempResize() {
 	tempMove(tempSp35Chosen, 25, 620, wide, tempMax(120, h-715))
 	for _, page := range []string{"temp_sp20", "temp_sp35", "temp_cranes"} {
 		tempMoveHandle(tempLocalWordButtons[page], w-505, h-64, 215, 42)
-		tempMoveHandle(tempLocalExcelButtons[page], w-270, h-64, 245, 42)
+		tempMoveHandle(tempLocalWordFullButtons[page], w-270, h-64, 245, 42)
 	}
 	// Keep summary tables under their fixed headers, regardless of window size.
 	tempMove(reportCompositionList, 25, 216, wide, tempMax(310, h-360))
@@ -83,6 +94,11 @@ func tempResize() {
 	tempMove(cranePlaceOpen, w-360, 564, 335, 40)
 	tempMove(tempCraneUnit, 355, 558, 180, 220)
 	tempMove(tempReportWord, w-505, h-65, 215, 40)
-	tempMove(tempReportExcel, w-270, h-65, 245, 40)
+	tempMove(tempReportWordFull, w-270, h-65, 245, 40)
 	tempMove(tempHome, 25, h-65, 200, 40)
+	if devTestEnabled {
+		for _, id := range []int{devCraneTest} {
+			devTestMove(id, 25, h-64, 150, 52)
+		}
+	}
 }

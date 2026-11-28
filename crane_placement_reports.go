@@ -97,6 +97,10 @@ func cranePlacementWordImageInline(id int) string {
 }
 
 func exportCranePlacementWord(r CranePlacementResult, path string) error {
+	return exportCranePlacementWordMode(r, path, wordReportFull)
+}
+
+func exportCranePlacementWordMode(r CranePlacementResult, path string, mode wordReportMode) error {
 	if len(r.Cases) == 0 {
 		return fmt.Errorf("нет рассчитанных положений кранов")
 	}

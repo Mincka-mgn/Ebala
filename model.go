@@ -228,6 +228,7 @@ type Project struct {
 	SavedBlocks          []SavedReportBlock `json:"saved_blocks,omitempty"`
 	SuppressedSelections []string           `json:"suppressed_selections,omitempty"`
 	SnowCalc             *SnowCalc          `json:"snow_calculation,omitempty"`
+	SnowDraft            *SnowAssemblyDraft `json:"snow_assembly_draft,omitempty"`
 	IceLoad              *IceLoadCalc       `json:"ice_load_calculation,omitempty"`
 	Ice                  ClimateOverride    `json:"ice_override,omitempty"`
 }

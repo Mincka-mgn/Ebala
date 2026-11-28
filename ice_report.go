@@ -82,7 +82,7 @@ func iceFigure(s IceLoadCalc) ([]byte, error) {
 	return f.png()
 }
 
-func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries map[string]string) (string, error) {
+func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries map[string]string, modes ...wordReportMode) (string, error) {
 	if len(s.Points) == 0 {
 		var e error
 		s, e = IceCompute(s)
@@ -213,6 +213,10 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 }
 
 func ExportIceWord(s IceLoadCalc, path string) error {
+	return ExportIceWordMode(s, path, wordReportFull)
+}
+
+func ExportIceWordMode(s IceLoadCalc, path string, mode wordReportMode) error {
 	if len(s.Points) == 0 {
 		var e error
 		s, e = IceCompute(s)
@@ -220,7 +224,7 @@ func ExportIceWord(s IceLoadCalc, path string) error {
 			return e
 		}
 	}
-	return exportTempWord(TempReport{Version: 1, Ice: &s}, path)
+	return exportTempWordMode(TempReport{Version: 1, Ice: &s}, path, mode)
 }
 func ExportIceExcel(s IceLoadCalc, path string) error {
 	if len(s.Points) == 0 {
