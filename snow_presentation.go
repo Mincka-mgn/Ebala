@@ -136,6 +136,26 @@ func snowNumberRoofViews(s SnowCalc, views []SnowLoadView) []SnowLoadView {
 	return views
 }
 
+func (v SnowLoadView) zoneTitle(index int) string {
+	if index >= len(v.Zones) || v.Zones[index] == "" {
+		return ""
+	}
+	zone := "Зона " + v.Zones[index]
+	if v.Zones[index] == "C" && strings.Contains(v.Cases[index].Source, "Б.3") && !strings.Contains(v.Cases[index].Source, "Б.7") {
+		loading := strings.ToLower(v.Title)
+		if strings.Contains(loading, "частичное") {
+			return zone
+		}
+		if strings.Contains(loading, "вариант 1") {
+			return zone + ". По бокам фонаря и сам фонарь"
+		}
+		if strings.Contains(loading, "вариант 2") {
+			return zone + ". У боковых стенок фонаря"
+		}
+	}
+	return zone
+}
+
 func (v SnowLoadView) MaxMu() float64 {
 	max := 0.
 	for _, c := range v.Cases {

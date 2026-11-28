@@ -78,3 +78,27 @@ func Test0656AllSnowWordModes(t *testing.T) {
 		})
 	}
 }
+
+func TestSnowTwoSpanWordInputs(t *testing.T) {
+	s := defaultSnowCalc()
+	s.Shape, s.Span, s.Width, s.RoofHeight = "flat", 18, 40, 8
+	s.RightRoof = &SnowRoofPart{Shape: "flat", Span: 12, Width: 40, RoofHeight: 8}
+	calc, err := SnowCompute(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []wordReportMode{wordReportBrief, wordReportFull} {
+		path := filepath.Join(t.TempDir(), "two_spans.docx")
+		if err := ExportSnowWordMode(calc, path, mode); err != nil {
+			t.Fatal(err)
+		}
+		doc, _ := readSnowWord0655(t, path)
+		left, right, common := strings.Index(doc, "Левый пролёт</w:t>"), strings.Index(doc, "Правый пролёт</w:t>"), strings.Index(doc, "Общие параметры</w:t>")
+		if !strings.Contains(doc, "Двухпролётное покрытие</w:t>") || left < 0 || right <= left || common <= right {
+			t.Fatalf("%v: missing title or separated span sections", mode)
+		}
+		if !strings.Contains(doc[left:right], "Пролёт L1, м") || !strings.Contains(doc[right:common], "Пролёт L2, м") {
+			t.Errorf("%v: span dimensions are not in their own sections", mode)
+		}
+	}
+}

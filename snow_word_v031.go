@@ -106,12 +106,16 @@ func snowWordCoefTrace(s SnowCalc) []string {
 	}
 	return o
 }
-func snowWordMuTrace(s SnowCalc, c SnowCase) []string {
+func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 	if c.StepDrift {
 		return []string{"Нормативное основание: " + snowNormReference(c.Source) + ".", c.Note}
 	}
 	s = snowCaseCalc(s, c)
-	lines := []string{"Нормативное основание: " + snowNormReference(c.Source) + ". Схема «" + c.Title + "».", "Координата x отсчитывается от начала покрытия; x1 и x2 — границы участка распределённой нагрузки, м. Для криволинейных эпюр коэффициент μ вычисляется в середине элементарного участка. График представляет дискретную выборку расчётной функции."}
+	source := "Нормативное основание: " + snowNormReference(c.Source) + "."
+	if showTitle {
+		source += " Схема «" + c.Title + "»."
+	}
+	lines := []string{source, "Координата x отсчитывается от начала покрытия; x1 и x2 — границы участка распределённой нагрузки, м. Для криволинейных эпюр коэффициент μ вычисляется в середине элементарного участка. График представляет дискретную выборку расчётной функции."}
 	if _, ok := snowExactProfile(c); ok {
 		lines[1] = "Координаты x1 и x2 — границы участка. Два значения через стрелку обозначают линейное изменение нагрузки от начала к концу; одно значение — постоянную нагрузку."
 	}

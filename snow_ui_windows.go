@@ -1282,8 +1282,8 @@ func snowShowCase() {
 		}
 		for j, c := range v.Cases {
 			zone := ""
-			if j < len(v.Zones) {
-				zone = "Зона " + v.Zones[j] + ": "
+			if title := v.zoneTitle(j); title != "" {
+				zone = title + ": "
 			}
 			m := snowDraft.MaxMu(c)
 			local := snowCaseCalc(snowDraft, c)
