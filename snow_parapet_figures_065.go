@@ -137,7 +137,7 @@ func snowParapetEpureImage(s SnowCalc, c SnowCase, factor float64, unit string) 
 		peak = 1
 	}
 	yy := func(mu float64) int { return base - int(150*mu/peak) }
-	f.line(100, base, 1300, base, snowInk)
+	f.axis(100, 1300, 100, base)
 	// Parapet position in section, distinct from the load ordinates.
 	f.line(89, base, 89, base-35, snowInk)
 	f.line(89, base-35, 100, base-35, snowInk)

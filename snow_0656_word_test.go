@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -49,6 +50,24 @@ func Test0656AllSnowWordModes(t *testing.T) {
 			}
 			a, ai := readSnowWord0655(t, short)
 			b, bi := readSnowWord0655(t, long)
+			views := snowPresentations(out)
+			count := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
+			for _, doc := range []string{a, b} {
+				if !strings.Contains(doc, count) {
+					t.Fatalf("missing load count %q", count)
+				}
+				start := strings.Index(doc, count)
+				for i, view := range views {
+					if !strings.HasPrefix(view.Title, fmt.Sprintf("Загружение %d. ", i+1)) {
+						t.Fatalf("wrong load number: %q", view.Title)
+					}
+					next := strings.Index(doc[start:], ">"+tempXML(view.Title)+"</w:t>")
+					if next < 0 {
+						t.Fatalf("missing Word load heading %q", view.Title)
+					}
+					start += next + 1
+				}
+			}
 			if len(ai) < 2 || len(ai) != len(bi) {
 				t.Fatalf("figures %d != %d", len(ai), len(bi))
 			}

@@ -1232,7 +1232,9 @@ func snowRefreshCases() {
 		previous = snowShownView
 	}
 	send(snowCasesList, LB_RESETCONTENT, 0, 0)
-	for i, v := range snowPresentations(snowDraft) {
+	views := snowPresentations(snowDraft)
+	set(snowCasesCaption, fmt.Sprintf("РАСЧЁТНЫЕ ВАРИАНТЫ ЗАГРУЖЕНИЯ (%d)", len(views)))
+	for i, v := range views {
 		_, unit := snowUIUnits()
 		name := fmt.Sprintf("%s   ·   μmax = %s   ·   Sр = %s %s", v.Title, decimalInput(v.MaxMu(), 3), snowUILoad(snowCaseCalc(snowDraft, v.Cases[0]).QDesign(v.MaxMu())), unit)
 		if snowDraft.Shape == "snow_slide" && snowDraft.SlideResult != nil {
@@ -1823,7 +1825,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			return snowPaintPNG(dc, ox, oy, w, plotHeight, data)
 		}
 	}
-	if snowDraft.Shape == "dome" && len(view.Cases) > 0 && view.Cases[0].Sector != nil {
+	if (snowDraft.Shape == "dome" || snowDraft.Shape == "cone") && len(view.Cases) > 0 {
 		factor, unit := snowUIUnits()
 		data, e := snowDomeSectorImageUnits(snowCaseCalc(snowDraft, view.Cases[0]), view.Cases[0], factor, unit)
 		if e == nil {
@@ -1913,6 +1915,10 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 					drawText(xA-16, base+3, decimalInput(seg.X1, 1), 0x444444)
 				}
 			}
+			drawLine(x2, base, x2+8, base, 0x555555)
+			drawLine(x2+2, base-4, x2+8, base, 0x555555)
+			drawLine(x2+2, base+4, x2+8, base, 0x555555)
+			drawText(x2+10, base-19, "x", 0x444444)
 			drawText(x1, base+5, "0 м", 0x444444)
 			drawText(x2-60, base+5, decimalInput(length, 1)+" м", 0x444444)
 		}
@@ -2150,9 +2156,12 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			drawLine(xLeft+plotW/2, roofY-37, xRight, roofY, 0x222222)
 		}
 	}
-	drawText(xLeft, oy+132, "Эпюра μ и вертикальная снеговая нагрузка · "+c.Title, 0x222222)
+	drawText(xLeft, oy+132, "Эпюра μ и вертикальная снеговая нагрузка · "+view.Title, 0x222222)
 	zero := oy + 306
-	drawLine(xLeft, zero, xRight, zero, 0x555555)
+	drawLine(xLeft, zero, xRight+8, zero, 0x555555)
+	drawLine(xRight+2, zero-4, xRight+8, zero, 0x555555)
+	drawLine(xRight+2, zero+4, xRight+8, zero, 0x555555)
+	drawText(xRight+9, zero-21, "x", 0x444444)
 	if maxMu <= 0 {
 		maxMu = 1
 	}
@@ -2188,8 +2197,9 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	// Distances and numeric labels accompany the epure, not just the text box.
 	drawText(xLeft, zero+8, decimalInput(minX, 2)+" м", 0x444444)
 	drawText(xRight-72, zero+8, decimalInput(maxX, 2)+" м", 0x444444)
-	if localDraft.Shape == "step" {
-		drawText(pos(0)+4, zero+8, "0 / перепад", 0x444444)
+	if minX < 0 && maxX > 0 {
+		drawLine(pos(0), zero, pos(0), zero+6, 0x555555)
+		drawText(pos(0)+4, zero+8, "0 м", 0x444444)
 	}
 	// Show true computed boundaries, not a guessed centre of the roof.
 	for _, edge := range snowEpureStartCoordinates(c) {

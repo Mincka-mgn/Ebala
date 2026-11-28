@@ -13,13 +13,27 @@ func snowWordLoad(v float64) string { return decimalInput(v, 2) }
 func snowWordParapetRows(s SnowCalc, c SnowCase) ([][]string, []string, []int) {
 	s = snowCaseCalc(s, c)
 	headers := []string{"x1, м", "x2, м", "μ", "Sн, кПа", "Sр, кПа"}
+	if s.Shape == "vault" || s.Shape == "multi_vault" {
+		headers[0], headers[1] = "Начало x1, м", "Конец x2, м"
+	}
 	widths := []int{1450, 1450, 1800, 2400, 2400}
 	if s.ReducedApplicable() {
 		headers = append(headers, "Sпониж, кПа")
 		widths = []int{1150, 1150, 1450, 1800, 1800, 2150}
 	}
 	rows := [][]string{}
+	intervals := make([]SnowInterval, 0, len(c.Intervals))
 	for _, v := range c.Intervals {
+		if len(intervals) > 0 {
+			prev := &intervals[len(intervals)-1]
+			if prev.X2 == v.X1 && prev.Mu == prev.endMu() && v.Mu == v.endMu() && prev.Mu == v.Mu {
+				prev.X2 = v.X2
+				continue
+			}
+		}
+		intervals = append(intervals, v)
+	}
+	for _, v := range intervals {
 		mu := snowIntervalText(v, func(m float64) string { return decimalInput(m, 4) })
 		norm := snowIntervalText(v, func(m float64) string { return snowWordLoad(s.Q(m)) })
 		design := snowIntervalText(v, func(m float64) string { return snowWordLoad(s.QDesign(m)) })
@@ -175,7 +189,9 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		return "", err
 	}
 	picture(roof, true, false)
+	views := snowPresentations(s)
 	heading("Снеговые загружения")
+	para(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views)))
 	para("Нагрузки отнесены к горизонтальной проекции. Варианты независимые; между собой не суммируются. Определяющий вариант устанавливается по результатам расчёта конструкций.")
 	if status := snowParapetStatus(s); status != "" {
 		para(status)
@@ -199,8 +215,9 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 			para(line)
 		}
 	}
-	for _, c := range s.Cases {
-		heading(c.Title)
+	for _, view := range views {
+		c := view.Cases[0]
+		heading(view.Title)
 		if !brief {
 			para("Нормативное основание: " + snowNormReference(c.Source) + ".")
 			for _, line := range snowParapetWordTrace(s, c) {

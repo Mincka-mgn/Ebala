@@ -11,9 +11,7 @@ func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
 	s = snowCaseCalc(s, c)
 	out := [][]string{}
 	if s.Shape == "sphere_cone" && len(c.Polar) > 0 {
-		// Full engineering table: NO thinning. User-selected beta step and
-		// every radial station appear in DOCX as they do in the workbook.
-		for _, p := range c.Polar {
+		for _, p := range snowSphereConeWordPoints(s, c.Polar) {
 			zone := "—"
 			if p.Zone > 0 {
 				zone = fmt.Sprint(p.Zone)
@@ -120,6 +118,51 @@ func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
 		}
 		if lastZero {
 			appendRow(decimalInput(r, 3), "195…360", 0)
+		}
+	}
+	return out
+}
+
+// Select actual computed points for the two labelled diameters and the
+// extrema of each occupied zone. Keep the original computation grid intact.
+func snowSphereConeWordPoints(s SnowCalc, points []SnowPolarPoint) []SnowPolarPoint {
+	chosen := make([]bool, len(points))
+	type rangeIndices struct{ min, max int }
+	zones := map[int]rangeIndices{}
+	for i, p := range points {
+		zone, exists := zones[p.Zone]
+		if !exists || p.Mu < points[zone.min].Mu {
+			zone.min = i
+		}
+		if !exists || p.Mu > points[zone.max].Mu {
+			zone.max = i
+		}
+		zones[p.Zone] = zone
+	}
+	for _, zone := range zones {
+		chosen[zone.min], chosen[zone.max] = true, true
+	}
+	for _, beta := range []float64{0, 90, 180, 270} {
+		angleDist := math.Inf(1)
+		for _, p := range points {
+			angleDist = math.Min(angleDist, math.Abs(math.Remainder(p.Beta-beta, 360)))
+		}
+		for _, r := range []float64{0, s.SkylightWidth, (s.SkylightWidth + s.Span/2) / 2, s.Span / 2} {
+			iBest, distance := -1, math.Inf(1)
+			for i, p := range points {
+				if math.Abs(math.Remainder(p.Beta-beta, 360)) == angleDist && math.Abs(p.Radius-r) < distance {
+					iBest, distance = i, math.Abs(p.Radius-r)
+				}
+			}
+			if iBest >= 0 {
+				chosen[iBest] = true
+			}
+		}
+	}
+	out := make([]SnowPolarPoint, 0, 16+2*len(zones))
+	for i, p := range points {
+		if chosen[i] {
+			out = append(out, p)
 		}
 	}
 	return out

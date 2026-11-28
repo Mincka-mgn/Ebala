@@ -119,9 +119,7 @@ func snowPresentations(s SnowCalc) []SnowLoadView {
 	return snowNumberRoofViews(s, out)
 }
 func snowNumberRoofViews(s SnowCalc, views []SnowLoadView) []SnowLoadView {
-	switch s.Shape {
-	case "skylight", "multi_gable", "multi_vault", "shed":
-	default:
+	if s.RoofAssembly != nil {
 		return views
 	}
 	for i := range views {

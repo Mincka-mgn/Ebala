@@ -257,6 +257,9 @@ func snowSpecialWord(s SnowCalc, imageCount *int, rel *strings.Builder, entries 
 	s = v
 	var b strings.Builder
 	b.WriteString(snowWordHeading(snowShapeTitle(s.Shape)))
+	views := snowPresentations(s)
+	b.WriteString(snowWordParagraph(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))))
+	b.WriteString(snowWordHeading(views[0].Title))
 	rows := [][]string{}
 	add := func(k string, x float64, unit string) {
 		rows = append(rows, []string{k, decimalInput(x, 4) + " " + unit})

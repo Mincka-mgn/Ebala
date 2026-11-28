@@ -80,6 +80,14 @@ func (f *snowFigure) arrow(x, y1, y2 int) {
 	f.line(x-5, y2-9, x, y2, snowLoad)
 	f.line(x+5, y2-9, x, y2, snowLoad)
 }
+func (f *snowFigure) axis(xLeft, xRight, origin, y int) {
+	f.line(xLeft, y, xRight+12, y, snowInk)
+	f.line(xRight+4, y-6, xRight+12, y, snowInk)
+	f.line(xRight+4, y+6, xRight+12, y, snowInk)
+	f.text(xRight+17, y-22, 3, "x, м", snowInk)
+	f.text(origin-6, y+6, 3, "0", snowInk)
+}
+
 func (f *snowFigure) png() ([]byte, error) {
 	if err := snowRenderPlatformText(f.img, f.captions); err != nil {
 		return nil, err
@@ -117,7 +125,7 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 	if s.Shape == "hanging" {
 		return snowHangingCaseImage(s, c, 1, "кПа")
 	}
-	if s.Shape == "dome" && c.Sector != nil {
+	if s.Shape == "dome" || s.Shape == "cone" {
 		return snowDomeSectorImage(s, c)
 	}
 	if s.Shape == "parapet" {
@@ -141,7 +149,7 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 	x0, xN, base := 85, 1310, 320
 	xx := func(x float64) int { return x0 + int((x-mn)/L*float64(xN-x0)) }
 	yy := func(mu float64) int { return base - int(mu/mumax*122) }
-	f.line(x0, base, xN, base, snowInk)
+	f.axis(x0, xN, xx(0), base)
 	profile, continuous := snowParapetProfile(s, c)
 	if continuous {
 		for i := 0; i < 35; i++ {

@@ -313,7 +313,7 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 	}
 	b.WriteString(snowWordHeading("Варианты загружения"))
 	views := snowPresentations(s)
-	intro := fmt.Sprintf("Определено %d вариантов снегового загружения.", len(views))
+	intro := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
 	if s.Shape == "skylight" || s.RoofAssembly != nil && len(views) > 0 && len(views[0].Zones) > 0 {
 		intro += " Зоны A, B, C одной схемы по длине фонаря действуют совместно и не являются самостоятельными вариантами."
 	}
@@ -338,6 +338,7 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 			// Older saved cases may still refer to the disabled workbook export.
 			c.Note = strings.ReplaceAll(c.Note, "Полное распределение приведено в отдельной полярной таблице Excel.", "Характерные значения приведены в полярной таблице.")
 			c.Note = strings.ReplaceAll(c.Note, "полная таблица по полярным координатам в Excel.", "характерные значения по полярным координатам приведены в таблице.")
+			c.Note = strings.ReplaceAll(c.Note, "таблицы Word и Excel содержат полярную сетку.", "в таблице приведены характерные точки расчётной полярной сетки.")
 			zone := ""
 			if title := v.zoneTitle(j); title != "" {
 				zone = title + ". "
@@ -370,7 +371,7 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 
 			var values strings.Builder
 			if s.Shape == "sphere_cone" {
-				values.WriteString(snowWordTable("Полная числовая таблица (шаг β задан пользователем)", []string{"β, °", "От края, м", "Зона", "μ", "Sн, кПа", "Sр, кПа", "Sпониж, кПа"}, snowWordReservoirRows(s, c), []int{850, 1450, 850, 850, 1700, 1700, 2150}))
+				values.WriteString(snowWordTable("Характерные точки полярной сетки", []string{"β, °", "От края, м", "Зона", "μ", "Sн, кПа", "Sр, кПа", "Sпониж, кПа"}, snowWordReservoirRows(s, c), []int{850, 1450, 850, 850, 1700, 1700, 2150}))
 			} else if s.Shape == "cone" || s.Shape == "dome" {
 				values.WriteString(snowWordTable("Распределение нагрузки по радиусу и углу β", []string{"Радиус r, м", "Угол β, °", "Коэффициент μ", "Нормативная Sₙ, кПа", "Расчётная Sᵣ, кПа", "Пониженная нормативная, кПа"}, snowWordReservoirRows(s, c), []int{1450, 1350, 1250, 1870, 1870, 1910}))
 			} else {

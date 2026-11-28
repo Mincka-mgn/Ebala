@@ -144,7 +144,7 @@ func zipFileText(t *testing.T, path, name string) string {
 	t.Fatalf("missing %s in %s", name, path)
 	return ""
 }
-func Test049WordExcelCompletePolars(t *testing.T) {
+func Test049WordCompactExcelCompletePolars(t *testing.T) {
 	s := sample049()
 	s.BetaStep = 30
 	v, e := SnowCompute(s)
@@ -167,8 +167,43 @@ func Test049WordExcelCompletePolars(t *testing.T) {
 	if !strings.Contains(xml, "Сечение по зонам 6–1") || !strings.Contains(xml, "Сечение по зонам 2–4–4–2") {
 		t.Fatal("Word omitted diagram section")
 	}
-	if strings.Count(xml, "<w:tr>") < len(v.Cases[0].Polar)+len(v.Cases[1].Polar) {
-		t.Fatalf("Word tables were shortened: rows=%d required=%d", strings.Count(xml, "<w:tr>"), len(v.Cases[0].Polar)+len(v.Cases[1].Polar))
+	if !strings.Contains(xml, "Характерные точки полярной сетки") {
+		t.Fatal("Word omitted characteristic-point table")
+	}
+	if strings.Count(xml, "<w:tr>") >= len(v.Cases[0].Polar)+len(v.Cases[1].Polar) {
+		t.Fatal("Word still prints the dense polar grid")
+	}
+	for _, c := range v.Cases {
+		if len(c.Polar) == 0 {
+			continue
+		}
+		selected := snowSphereConeWordPoints(v, c.Polar)
+		if len(selected) == 0 || len(selected) >= len(c.Polar) {
+			t.Fatalf("invalid characteristic-point selection: %d/%d", len(selected), len(c.Polar))
+		}
+		minimum, maximum := map[int]float64{}, map[int]float64{}
+		for _, p := range c.Polar {
+			lo, ok := minimum[p.Zone]
+			if !ok || p.Mu < lo {
+				minimum[p.Zone] = p.Mu
+			}
+			hi, ok := maximum[p.Zone]
+			if !ok || p.Mu > hi {
+				maximum[p.Zone] = p.Mu
+			}
+		}
+		for zone, lo := range minimum {
+			hasMin, hasMax := false, false
+			for _, p := range selected {
+				if p.Zone == zone {
+					hasMin = hasMin || p.Mu == lo
+					hasMax = hasMax || p.Mu == maximum[zone]
+				}
+			}
+			if !hasMin || !hasMax {
+				t.Fatalf("Word selection omitted extreme ordinates of zone %d", zone)
+			}
+		}
 	}
 	workbook := zipFileText(t, xls, "xl/workbook.xml")
 	if !strings.Contains(workbook, "Сетка Б.15а вар.1") || !strings.Contains(workbook, "Сетка Б.15а вар.2") {

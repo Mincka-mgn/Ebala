@@ -109,8 +109,18 @@ func snowDomeSectorImageUnits(s SnowCalc, c SnowCase, factor float64, unit strin
 	s.Ground *= factor
 	f := newSnowFigure()
 	_, D, peak := snowCaseBounds(c)
-	if D <= 0 || c.Sector == nil {
-		return nil, fmt.Errorf("Пустая секторная схема")
+	if D <= 0 {
+		return nil, fmt.Errorf("Пустая эпюра круглого покрытия")
+	}
+	lo, hi, hasSector := snowPartialSectorBounds(c)
+	section := 90.
+	switch {
+	case hasSector:
+		section = (lo + hi) / 2
+	case len(c.Polar) > 0:
+		lo, hi, hasSector = 0, 180, true
+	default:
+		lo, hi = 0, 360
 	}
 	if peak <= 0 {
 		peak = 1
@@ -118,8 +128,8 @@ func snowDomeSectorImageUnits(s SnowCalc, c SnowCase, factor float64, unit strin
 	const x0, x1, base = 70, 850, 325
 	x := func(v float64) int { return x0 + int(v/D*(x1-x0)) }
 	y := func(v float64) int { return base - int(175*v/peak) }
-	f.text(70, 18, 5, "Сечение по диаметру β=90°", snowInk)
-	f.line(x0, base, x1, base, snowInk)
+	f.text(70, 18, 5, fmt.Sprintf("Разрез A–A по диаметру β=%g°", section), snowInk)
+	f.axis(x0, x1, x0, base)
 	for _, p := range c.Intervals {
 		f.line(x(p.X1), y(p.Mu), x(p.X2), y(p.endMu()), snowLoad)
 	}
@@ -146,19 +156,26 @@ func snowDomeSectorImageUnits(s SnowCalc, c SnowCase, factor float64, unit strin
 		x, y := xy(float64(k+1), r)
 		f.line(a, b, x, y, snowInk)
 	}
-	for beta := c.Sector.Start; beta <= c.Sector.End; beta += 5 {
-		a, b := xy(beta, r)
-		f.line(cx, cy, a, b, snowDim)
+	if hasSector {
+		for beta := lo; beta <= hi; beta += 5 {
+			a, b := xy(beta, r)
+			f.line(cx, cy, a, b, snowDim)
+		}
+		for _, beta := range []float64{lo, hi} {
+			a, b := xy(beta, r)
+			f.line(cx, cy, a, b, snowInk)
+		}
 	}
-	for _, beta := range []float64{c.Sector.Start, c.Sector.End, 90} {
-		a, b := xy(beta, r)
-		f.line(cx, cy, a, b, snowInk)
+	a, b := xy(section+180, r)
+	endX, endY := xy(section, r)
+	f.line(a, b, endX, endY, snowInk)
+	for _, beta := range []float64{section, section + 180} {
+		a, b := xy(beta, r+12)
+		f.text(a-13, b-12, 3, "A", snowInk)
 	}
 	f.text(946, 18, 5, "План загружения", snowInk)
-	f.text(938, 60, 4, fmt.Sprintf("β=%.0f°–%.0f°", c.Sector.Start, c.Sector.End), snowInk)
-	f.text(cx-43, cy-r-29, 4, "90°", snowInk)
+	f.text(938, 60, 4, fmt.Sprintf("β=%g°–%g°", lo, hi), snowInk)
 	f.text(cx+r+8, cy-16, 4, "0°", snowInk)
-	f.text(cx-r-70, cy-16, 4, "180°", snowInk)
-	f.text(943, 420, 4, "За сектором μ=0", snowInk)
+	f.text(938, 420, 3, "r от центра, R="+decimalInput(D/2, 2)+" м", snowInk)
 	return f.png()
 }
