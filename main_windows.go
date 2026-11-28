@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"runtime"
 	"strings"
 	"syscall"
@@ -39,7 +40,7 @@ var (
 	pGetOpen     = c32.NewProc("GetOpenFileNameW")
 )
 
-const ebalaVersion = "0.65.22"
+const ebalaVersion = "0.65.23"
 const ebalaTitle = "Ebala " + ebalaVersion + " (бета)"
 
 const (
@@ -923,6 +924,9 @@ func buildUI() {
 	searchPlaces()
 }
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "--api" {
+		os.Exit(apiCLI(os.Args[2:], ebalaVersion))
+	}
 	runtime.LockOSThread()
 	h, _, _ := pGetModule.Call(0)
 	font, _, _ = pCreateFont.Call(18, 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 0, 0, uintptr(unsafe.Pointer(ptr("Segoe UI"))))

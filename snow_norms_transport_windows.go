@@ -49,8 +49,9 @@ func snowB8Create() {
 	snowB8IDs = append(snowB8IDs, snowB8Hint)
 }
 func snowB8Show(pair bool) {
-	snowShow(snowB8PanelButton, pair)
-	on := pair && snowB8PanelOpen
+	snowShow(snowB8PanelButton, false)
+	snowB8PanelOpen = false // Extended transport UI is deferred to 0.67.x.
+	on := false
 	for _, id := range snowB8IDs {
 		snowShow(id, on)
 	}
