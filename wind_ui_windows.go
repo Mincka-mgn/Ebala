@@ -138,15 +138,14 @@ func windBuildUI() {
 	windBackButton = controls[399]
 	windNamedLabel(windRegLabel, "ЕДИНИЦЫ ВСЕГО РАСЧЁТА", 22, 104, 257)
 	combo(windUnitCombo, []string{"кПа", "кгс/м²"}, 285, 100, 165)
-	button(windInputTab, "ИСХОДНЫЕ ДАННЫЕ", 540, 100, 270, 36)
-	button(windResultTab, "РЕЗУЛЬТАТЫ И ЭПЮРЫ", 825, 100, 270, 36)
+	button(windResultTab, "В результаты расчёта", 540, 100, 555, 36)
 	start := len(pageControls["wind"])
 	windNamedLabel(windSiteLabel, "Ветровой район", 22, 156, 230)
 	combo(206, windOptions, 22, 181, 225)
 	windNamedLabel(windModeLabel, "Тип местности", 263, 156, 230)
 	combo(224, windTerrainOptions, 263, 181, 216)
 	button(207, "Взять из местности", 22, 217, 245, 29)
-	button(windTerrainHelp, "Типы местности A / B / C", 273, 217, 206, 29)
+	button(windTerrainHelp, " ? Типы местности A / B / C", 273, 217, 206, 29)
 	button(windRestoreRegion, "Вернуть ветровой район", 22, 181, 225, 29)
 	create("STATIC", "", WS_CHILD|WS_VISIBLE, 22, 249, 457, 24, 210)
 	create("STATIC", "Базовое давление w₀", WS_CHILD|WS_VISIBLE, 22, 280, 235, 23, windW0Label)
@@ -172,8 +171,9 @@ func windBuildUI() {
 	combo(windStructureCombo, windStructureOptions, 22, 730, 334)
 	windNamedLabel(windDampingLabel, "Декремент δ", 364, 704, 114)
 	edit(windDampingInput, "", 364, 730, 114, 29)
-	button(windPulseHelp, "Про пульсации", 263, 766, 216, 31)
+	button(windPulseHelp, " ? Про пульсации", 263, 766, 216, 31)
 	button(301, "РАССЧИТАТЬ", 22, 811, 457, 41)
+	devTestButton(devWindTest, 22, 811, 95, 41)
 	windNamedLabel(windInputFigureLabel, "ПОЯСНЯЮЩИЕ СХЕМЫ", 560, 158, 510)
 	create("STATIC", "", WS_CHILD|WS_VISIBLE|0x0000000D, 560, 185, 530, 595, windNormFigure)
 	windInputHandles = append([]uintptr(nil), pageControls["wind"][start:]...)
@@ -189,12 +189,12 @@ func windBuildUI() {
 	create("EDIT", "", WS_CHILD|WS_VISIBLE|WS_BORDER|ES_MULTILINE|ES_READONLY|WS_VSCROLL, 734, 585, 353, 125, windEpureNumbers)
 	button(236, "Сохранить в ведомость и новый расчёт", 22, 729, 326, 38)
 	button(235, "Сбросить нагрузки", 356, 729, 235, 38)
-	button(237, "Отчёт Word", 600, 729, 231, 38)
-	button(238, "Отчёт Excel", 838, 729, 250, 38)
+	button(237, "Word кратко", 600, 729, 231, 38)
+	button(238, "Word полный", 838, 729, 250, 38)
 	create("STATIC", "", WS_CHILD|WS_VISIBLE, 22, 781, 1066, 65, windReportSummary)
 	windResultHandles = append([]uintptr(nil), pageControls["wind"][start:]...)
 	if windDraft.Region == "" {
-		windDraft = windDefaultInput(windDBRegion(project.Site.WindZone))
+		windDraft = windBlankDraft(windDBRegion(project.Site.WindZone))
 		if t := windTerrainKey(project.Site.WindTerrain); t != "" {
 			windDraft.Terrain = t
 		}
@@ -270,7 +270,13 @@ func windHelpShow(section int) {
 }
 
 func windSetTab(n int) {
+	defer devTestRefreshLabel(devWindTest)
 	windCurrentTab = n
+	if n == 0 {
+		set(windResultTab, "В результаты расчёта")
+	} else {
+		set(windResultTab, "В исходные данные")
+	}
 	if activePage != "wind" {
 		return
 	}
@@ -328,12 +334,10 @@ func windResize() {
 	right := 22 + colA + 16
 	if w < 1080 {
 		tempMove(windUnitCombo, 282, 100, 105, 265)
-		tempMove(windInputTab, w-385, 100, 181, 36)
-		tempMove(windResultTab, w-196, 100, 174, 36)
+		tempMove(windResultTab, w-385, 100, 363, 36)
 	} else {
 		tempMove(windUnitCombo, 285, 100, 165, 265)
-		tempMove(windInputTab, w-571, 100, 265, 36)
-		tempMove(windResultTab, w-296, 100, 270, 36)
+		tempMove(windResultTab, w-571, 100, 545, 36)
 	}
 	tempMove(windInputFigureLabel, paneX, 158, paneW, 24)
 	tempMove(windNormFigure, paneX, 185, paneW, tempMax(320, h-215))
@@ -363,6 +367,10 @@ func windResize() {
 			hh = 265 // COMBOBOX: MoveWindow height includes the drop-down list
 		}
 		tempMove(p.id, p.x, p.y, p.ww, hh)
+	}
+	if devTestEnabled {
+		devTestMove(devWindTest, 22, 811, 150, 52)
+		tempMove(301, 182, 811, left-202, 41)
 	}
 	if windCurrentTab == 1 {
 		half := (w - 58) / 2
@@ -473,11 +481,17 @@ func windReadForm() (WindInput, error) {
 		s.Depth = 0
 		s.RoofRise = 0
 	}
+	if !s.ManualW0 && s.Region == "" {
+		return s, fmt.Errorf("Выберите ветровой район")
+	}
 	if s.Height <= 0 {
 		return s, fmt.Errorf("Укажите высоту сооружения H")
 	}
 	if s.Rho <= 0 {
 		return s, fmt.Errorf("Укажите ширину L (для стены — её длину)")
+	}
+	if s.Geometry == "building" && strings.TrimSpace(get(windRoofInput)) == "" {
+		return s, fmt.Errorf("Укажите высоту крыши h (0 для плоской кровли)")
 	}
 	if s.Geometry == "building" && s.Depth <= 0 {
 		return s, fmt.Errorf("Укажите длину здания B")
@@ -502,8 +516,8 @@ func windSetForm() {
 	changingUnits = true
 	defer func() { changingUnits = false }()
 	s := windDraft
-	if s.Region == "" {
-		s = windDefaultInput(windDBRegion(project.Site.WindZone))
+	if s.Region == "" && !s.ManualW0 && s.Height <= 0 {
+		s = windBlankDraft(windDBRegion(project.Site.WindZone))
 		windDraft = s
 	}
 	if s.ManualW0 {
@@ -543,11 +557,19 @@ func windSetForm() {
 		}
 	}
 	set(201, decimalInput(windPressureValue(s.W0KPa), 5))
+	if s.W0KPa <= 0 {
+		set(201, "")
+	}
 	set(204, decimalInput(s.Gamma, 5))
 	set(221, decimalInput(s.Height, 4))
 	set(222, decimalInput(s.Depth, 4))
 	set(228, decimalInput(s.Rho, 4))
 	set(windRoofInput, decimalInput(s.RoofRise, 4))
+	if s.Height <= 0 {
+		for _, id := range []int{221, 222, 228, windRoofInput} {
+			set(id, "")
+		}
+	}
 	if s.ProfileStep <= 0 {
 		set(windStepInput, "2,5")
 	} else {
@@ -573,6 +595,7 @@ func windSetForm() {
 	windShowResult()
 }
 func windUpdateControls() {
+	defer devTestRefreshLabel(devWindTest)
 	wall := windObjectGeometry() == "free_wall"
 	pulse := get(windPulseCombo) == windPulseOptions[1]
 	for _, id := range []int{windStructureLabel, windStructureCombo, windDampingLabel, windDampingInput} {
@@ -937,7 +960,7 @@ func windNew() {
 	windCurrentBlockID = 0
 	windCurrentResult = nil
 	project.WindDraftRaw = nil
-	windDraft = windDefaultInput(windDBRegion(project.Site.WindZone))
+	windDraft = windBlankDraft(windDBRegion(project.Site.WindZone))
 	if t := windTerrainKey(project.Site.WindTerrain); t != "" {
 		windDraft.Terrain = t
 	}
@@ -963,25 +986,17 @@ func windSaveNew() {
 		compositionRefresh()
 	}
 }
-func windExportSelected(docx bool) {
+func windExportSelected(mode wordReportMode) {
 	if windCurrentResult == nil {
 		message("Сначала выполните расчёт", true)
 		return
 	}
-	ext, pattern := "xlsx", "Расчёт Excel (XLSX)"
-	if docx {
-		ext, pattern = "docx", "Отчёт Word (DOCX)"
-	}
-	path := chooseSave(ext, pattern, "Ветровая нагрузка."+ext, false)
+	path := chooseSave("docx", "Отчёт Word (DOCX)", mode.filename("Ветровая нагрузка"), false)
 	if path == "" {
 		return
 	}
 	report := TempReport{Version: 1, Winds: []WindCalculation{*windCurrentResult}, WindTitles: []string{"Ветровая нагрузка"}}
-	if docx {
-		saveAndNotify(path, func(file string) error { return exportTempWord(report, file) })
-	} else {
-		saveAndNotify(path, func(file string) error { return exportTempExcel(report, file) })
-	}
+	saveAndNotify(path, func(file string) error { return exportTempWordMode(report, file, mode) })
 }
 func windCommand(id int) bool {
 	switch id {
@@ -989,7 +1004,11 @@ func windCommand(id int) bool {
 		windSetTab(0)
 		return true
 	case windResultTab:
-		windSetTab(1)
+		if windCurrentTab == 0 {
+			windCalculate()
+		} else {
+			windSetTab(0)
+		}
 		return true
 	case windRestoreRegion:
 		windDraft.ManualW0 = false
@@ -1021,10 +1040,10 @@ func windCommand(id int) bool {
 		windSaveNew()
 		return true
 	case 237:
-		windExportSelected(true)
+		windExportSelected(wordReportBrief)
 		return true
 	case 238:
-		windExportSelected(false)
+		windExportSelected(wordReportFull)
 		return true
 	}
 	return false

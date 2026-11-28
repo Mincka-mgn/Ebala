@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 )
@@ -228,6 +230,7 @@ type Project struct {
 	SavedBlocks          []SavedReportBlock `json:"saved_blocks,omitempty"`
 	SuppressedSelections []string           `json:"suppressed_selections,omitempty"`
 	SnowCalc             *SnowCalc          `json:"snow_calculation,omitempty"`
+	SnowDraft            *SnowAssemblyDraft `json:"snow_assembly_draft,omitempty"`
 	IceLoad              *IceLoadCalc       `json:"ice_load_calculation,omitempty"`
 	Ice                  ClimateOverride    `json:"ice_override,omitempty"`
 }
@@ -362,7 +365,25 @@ func (p Project) Save(path string) error {
 		return err
 	}
 	b = append(b, '\n')
-	return os.WriteFile(path, b, 0644)
+	// Finish writing beside the destination before replacing the old project.
+	file, err := os.CreateTemp(filepath.Dir(path), ".ebala-project-*")
+	if err != nil {
+		return err
+	}
+	tmp := file.Name()
+	defer os.Remove(tmp)
+	_, err = file.Write(b)
+	if err == nil {
+		err = file.Sync()
+	}
+	closeErr := file.Close()
+	if err != nil {
+		return err
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	return os.Rename(tmp, path)
 }
 func LoadProject(path string) (Project, error) {
 	var p Project
@@ -392,4 +413,51 @@ func parseNumber(s string) (float64, error) {
 }
 func displayNumber(v float64) string {
 	return strings.ReplaceAll(strconv.FormatFloat(v, 'f', 4, 64), ".", ",")
+}
+
+func projectCanOpen(p Project, experimental bool) error {
+	if experimental {
+		return nil
+	}
+	if p.SnowCalc != nil && p.SnowCalc.RoofAssembly != nil {
+		return fmt.Errorf("В проекте есть расчёты экспериментального конструктора кровель. Откройте проект в тестовой сборке Ebala.")
+	}
+	for _, block := range p.SavedBlocks {
+		if block.Snow != nil && block.Snow.RoofAssembly != nil {
+			return fmt.Errorf("В проекте есть расчёты экспериментального конструктора кровель. Откройте проект в тестовой сборке Ebala.")
+		}
+	}
+	return nil
+}
+
+// A blank form has no owner even when the ledger contains earlier calculations.
+// Match the saved working snapshot and leave ambiguous matches detached.
+func (p Project) currentReportBlockIDs() (snow, ice, weight int) {
+	snowCount, iceCount, weightCount := 0, 0, 0
+	for _, b := range p.SavedBlocks {
+		switch b.Kind {
+		case "snow":
+			if p.SnowCalc != nil && reflect.DeepEqual(p.SnowCalc, b.Snow) {
+				snow, snowCount = b.ID, snowCount+1
+			}
+		case "ice":
+			if p.IceLoad != nil && reflect.DeepEqual(p.IceLoad, b.Ice) {
+				ice, iceCount = b.ID, iceCount+1
+			}
+		case "weight":
+			if p.Weight != nil && len(p.Weight.Rows) > 0 && reflect.DeepEqual(p.Weight, b.WeightCalc) {
+				weight, weightCount = b.ID, weightCount+1
+			}
+		}
+	}
+	if snowCount != 1 {
+		snow = 0
+	}
+	if iceCount != 1 {
+		ice = 0
+	}
+	if weightCount != 1 {
+		weight = 0
+	}
+	return snow, ice, weight
 }

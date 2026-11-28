@@ -26,7 +26,7 @@ func TestSnow035BothLanternsCZone(t *testing.T) {
 	}
 	found := false
 	for _, v := range result.Cases {
-		if !strings.Contains(v.Title, "1C.") || !strings.Contains(v.Title, "Оба фонаря") || !strings.Contains(v.Title, "правый 1C.") || !strings.Contains(v.Title, "левый 1C.") {
+		if v.LanternZone != "C" || !strings.Contains(v.LanternGroup, "Вариант 1") || !strings.Contains(v.LanternGroup, "полное загружение") {
 			continue
 		}
 		if math.Abs(snowMuAt(v, 3)-1.1) > 1e-7 || math.Abs(snowMuAt(v, 21)-1.1) > 1e-7 {

@@ -228,15 +228,7 @@ func (g sphereConeGeometry) domeMu2(radius float64) float64 {
 	return 0
 }
 func (g sphereConeGeometry) coneMu2(radius float64) float64 {
-	if g.Angle <= 7 || g.Angle >= 60 {
-		return 0
-	}
-	var c float64
-	if g.Angle <= 30 {
-		c = 2.15 * math.Cbrt(g.Angle*math.Pi/180)
-	} else {
-		c = 1.7 * 30 / g.Angle
-	}
+	c := snowConeDriftCoefficient(g.Angle)
 	return math.Max(0, c*radius/g.ConeRadius)
 }
 

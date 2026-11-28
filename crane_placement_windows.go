@@ -24,7 +24,7 @@ const (
 	cranePlaceTopBack
 	cranePlaceTrainInfo
 	cranePlaceWord
-	cranePlaceExcel
+	cranePlaceWordFull
 	cranePlaceScrollUp
 	cranePlaceScrollDown
 )
@@ -39,7 +39,11 @@ func cranePlaceBuild() {
 	navigation("Расстановка мостовых кранов", "Поиск опасных положений колёс на однопролётной и неразрезной балке")
 	button(cranePlaceTopBack, "← К кранам", 20, 18, 157, 37)
 	label("Длины пролётов, м (через пробел или ;) ", 25, 103, 350, 24)
-	edit(cranePlaceLengths, "6", 384, 101, 558, 30)
+	edit(cranePlaceLengths, "", 384, 101, 558, 30)
+	devTestButton(devPlacementTest, 25, 785, 150, 52)
+	if devTestEnabled {
+		tempMove(cranePlaceLengths, 384, 101, 558, 30)
+	}
 	button(cranePlaceRun, "Разместить", 959, 100, 151, 32)
 	label("Опоры: вертикальные перемещения закреплены, повороты свободны. EI по пролётам одинаковое.", 25, 142, 1050, 26)
 	label("КОЛЁСНАЯ ГРУППА, КОТОРУЮ РАЗМЕЩАЕМ", 25, 169, 700, 23)
@@ -51,11 +55,14 @@ func cranePlaceBuild() {
 	create("EDIT", "", WS_CHILD|WS_VISIBLE|WS_BORDER|WS_VSCROLL|ES_MULTILINE|ES_READONLY, 25, 439, 1085, 82, cranePlaceDescription)
 	create("STATIC", "", WS_CHILD|WS_VISIBLE|0xE, 25, 527, 1040, 300, cranePlaceImage)
 	button(cranePlaceSaveNew, "Сохранить в ведомость и новый расчёт", 25, 791, 410, 36)
+	if devTestEnabled {
+		tempMove(cranePlaceSaveNew, 185, 791, 250, 36)
+	}
 	button(cranePlaceResetCurrent, "Сбросить нагрузки", 445, 791, 195, 36)
 	button(cranePlaceBack, "Назад к кранам", 25, 839, 235, 36)
 	button(cranePlaceSave, "Сохранить схемы картинками", 275, 839, 258, 36)
-	button(cranePlaceWord, "Отчёт Word", 553, 839, 253, 36)
-	button(cranePlaceExcel, "Отчёт Excel", 826, 839, 284, 36)
+	button(cranePlaceWord, "Word кратко", 553, 839, 253, 36)
+	button(cranePlaceWordFull, "Word полный", 826, 839, 284, 36)
 	buildingPage = "home"
 }
 func cranePlaceTrains() ([]CraneTrain, error) {
@@ -155,24 +162,19 @@ func cranePlaceAction(id int) bool {
 		}
 		switchPage("temp_crane_place")
 		return true
-	case cranePlaceWord, cranePlaceExcel:
+	case cranePlaceWord, cranePlaceWordFull:
 		if len(cranePlaceResult.Cases) == 0 {
 			message("Сначала рассчитайте положения кранов", true)
 			return true
 		}
-		kind, name := "docx", "Расстановка кранов.docx"
-		if id == cranePlaceExcel {
-			kind, name = "xlsx", "Расстановка кранов.xlsx"
-		}
+		mode := wordReportModeFor(id, cranePlaceWord)
+		kind, name := "docx", mode.filename("Расстановка кранов")
 		path := chooseSave(kind, "Отчёт "+kind, name, false)
 		if path == "" {
 			return true
 		}
 		saveAndNotify(path, func(file string) error {
-			if id == cranePlaceWord {
-				return exportCranePlacementWord(cranePlaceResult, file)
-			}
-			return exportCranePlacementExcel(cranePlaceResult, file)
+			return exportCranePlacementWordMode(cranePlaceResult, file, mode)
 		})
 		return true
 	case cranePlaceSave:

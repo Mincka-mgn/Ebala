@@ -124,7 +124,7 @@ func craneSavePlacementNew() {
 	project.renameBlock(cranePlaceCurrentBlockID, name)
 	cranePlaceCurrentBlockID = 0
 	cranePlaceResult = CranePlacementResult{}
-	set(cranePlaceLengths, "6")
+	set(cranePlaceLengths, "")
 	cranePlacePopulateResult()
 	projectHomeOverview()
 }
@@ -231,7 +231,7 @@ func craneUi043Action(id int) bool {
 		}
 		cranePlaceCurrentBlockID = 0
 		cranePlaceResult = CranePlacementResult{}
-		set(cranePlaceLengths, "6")
+		set(cranePlaceLengths, "")
 		cranePlacePopulateResult()
 		projectHomeOverview()
 		return true

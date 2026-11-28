@@ -42,10 +42,10 @@ func TestSnow045B3SimultaneousZones(t *testing.T) {
 		t.Fatalf("missing variants: %v", views)
 	}
 	for i := 0; i < 2; i++ {
-		if len(views[i].Cases) != 3 || strings.Join(views[i].Zones, "") != "ACB" {
-			t.Fatalf("B3 variant %d should have simultaneous A/C/B: %+v", i+1, views[i])
+		if len(views[i].Cases) != 3 || strings.Join(views[i].Zones, "") != "ABC" {
+			t.Fatalf("B3 variant %d should have simultaneous A/B/C: %+v", i+1, views[i])
 		}
-		if views[i].Cases[2].Intervals[0].Mu != 1 {
+		if views[i].Cases[1].Intervals[0].Mu != 1 {
 			t.Fatal("end zone B must have mu 1")
 		}
 	}

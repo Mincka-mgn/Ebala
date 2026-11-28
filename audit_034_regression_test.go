@@ -179,25 +179,39 @@ func TestAudit034NegativeMonoRoof(t *testing.T) {
 func TestAudit034LanternAtStepNoSilentOmission(t *testing.T) {
 	s := auditedSnow()
 	s.Shape = "skylight"
+	s.Span = 18
+	s.Width = 24
+	s.Ground = 2
+	s.RoofHeight = 10
+	s.Angle = 5
+	s.SlopeMode = "angle"
 	s.SkylightWidth = 6
 	s.H = 2
 	s.Rise = (18 - 6) / 2 * math.Tan(5*math.Pi/180)
-	s.RightRoof = &SnowRoofPart{Shape: "skylight", Span: 18, Width: 24, SkylightWidth: 6, LanternHeight: 2, Angle: 5, Rise: s.Rise, RoofHeight: 7}
+	s.RightRoof = &SnowRoofPart{Shape: "skylight", Span: 18, Width: 24, SkylightWidth: 6, LanternHeight: 2, Angle: 5, SlopeMode: "angle", Rise: s.Rise, RoofHeight: 7}
 	out, e := SnowCompute(s)
 	if e != nil {
 		t.Fatal(e)
 	}
-	yes, note := false, false
+	count := 0
 	for _, c := range out.Cases {
-		if strings.Contains(c.Title, "Занос у перепада") {
-			yes = true
-			if strings.Contains(c.Note, "ПРЕДВАРИТЕЛЬНО") {
-				note = true
-			}
+		if !c.StepDrift {
+			continue
+		}
+		count++
+		if c.LocalRoof == nil || c.RoofGroup != "Нижнее покрытие" {
+			t.Fatal("missing local lower roof", c.Title)
+		}
+		if !strings.Contains(c.Note, "l′₁=2.000") || !strings.Contains(c.Note, "l′₂=2.000") {
+			t.Fatal("lantern must shorten transport on each roof to 6−2×2=2 m", c.Note)
+		}
+		want := 1 + (.4*2+.4*2)/3
+		if math.Abs(c.Intervals[0].Mu-want) > 1e-9 {
+			t.Fatal("B.8 peak", c.Intervals[0].Mu, want)
 		}
 	}
-	if !yes || !note {
-		t.Fatalf("step with lantern must have computed preliminary variant and caveat")
+	if count != 1 {
+		t.Fatal("expected one local B.8 variant for aligned lanterns", count)
 	}
 }
 

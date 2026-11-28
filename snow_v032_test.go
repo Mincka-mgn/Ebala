@@ -19,8 +19,11 @@ func TestSnow032IndependentRoofs(t *testing.T) {
 	if len(r.Cases) < 2 {
 		t.Fatalf("expected independent cases: %d", len(r.Cases))
 	}
-	if _, hi, _ := snowCaseBounds(r.Cases[0]); math.Abs(hi-40) > 0.01 {
-		t.Fatalf("width of combined roof: %.2f", hi)
+	for _, c := range r.Cases {
+		_, hi, _ := snowCaseBounds(c)
+		if c.LocalRoof == nil || math.Abs(hi-c.LocalRoof.Span) > .01 {
+			t.Fatalf("local roof extent: %.2f, %s", hi, c.Title)
+		}
 	}
 	s.RightRoof.EdgeLevel = 4
 	r, e = SnowCompute(s)

@@ -37,6 +37,8 @@ func snowCaptionWidth(s string, size int) int {
 			w += .28 * fontPx
 		case r == '(' || r == ')' || r == '/' || r == '-' || r == '·':
 			w += .4 * fontPx
+		case r >= '₀' && r <= '₉':
+			w += .40 * fontPx
 		case unicode.IsDigit(r):
 			w += .64 * fontPx
 		case r == 'м' || r == 'н' || r == 'и' || r == 'р':

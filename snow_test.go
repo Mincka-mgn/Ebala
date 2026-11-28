@@ -21,7 +21,7 @@ func TestSnowBasicAndVariation(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(s.Cases) != 2 || math.Abs(s.Cases[0].Intervals[0].Mu-1) > 1e-8 || !strings.Contains(s.Cases[1].Title, "Проверочная") {
+	if len(s.Cases) != 3 || !strings.Contains(s.Cases[2].Title, "зеркальная") || math.Abs(s.Cases[0].Intervals[0].Mu-1) > 1e-8 || !strings.Contains(s.Cases[1].Title, "Проверочная") {
 		t.Fatalf("base and optional uneven loading missing %#v", s.Cases)
 	}
 	s.Angle = 20
@@ -71,7 +71,7 @@ func TestSnowStepAndVault(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(ss.Cases) != 3 || len(ss.Cases[0].Intervals) != 64 {
+	if len(ss.Cases) != 3 || math.Abs(ss.MaxMu(ss.Cases[0])-1) > 1e-12 {
 		t.Fatalf("vault: %v", ss.Cases)
 	}
 }
@@ -139,14 +139,14 @@ func TestSnowExports(t *testing.T) {
 				b := make([]byte, f.UncompressedSize64)
 				_, _ = handle.Read(b)
 				handle.Close()
-				if strings.Contains(string(b), "Снеговые нагрузки") || strings.Contains(string(b), "СНЕГОВЫЕ НАГРУЗКИ") {
+				if strings.Contains(string(b), "Снеговые нагрузки") || strings.Contains(string(b), "СНЕГОВЫЕ НАГРУЗКИ") || strings.Contains(string(b), "РАСЧЁТ СНЕГОВЫХ НАГРУЗОК") {
 					found = true
 				}
 			}
 		}
 		r.Close()
 		// Word carries static epures; Excel contains only geometry PNG and formula-driven charts.
-		if !found || (ext == "docx" && images != len(s.Cases)+1) || (ext == "xlsx" && (images != 1 || charts != len(snowExcelVariants(s)))) {
+		if !found || (ext == "docx" && images != len(snowDisplayViews(s))+1) || (ext == "xlsx" && (images != 1 || charts != len(snowExcelVariants(s)))) {
 			t.Fatalf("%s: images=%d, cases=%d, found=%v", ext, images, len(s.Cases), found)
 		}
 		fi, _ := os.Stat(path)

@@ -26,12 +26,12 @@ func TestSnowV030IndependentRoofSections(t *testing.T) {
 	if len(x.Cases) < 4 {
 		t.Fatalf("upper and lower alternatives omitted: %d", len(x.Cases))
 	}
-	if math.Abs(x.Cases[0].Intervals[0].X1+20) > 1e-6 {
-		t.Fatal("upper roof negative axis missing")
+	if math.Abs(x.Cases[0].Intervals[0].X1) > 1e-6 || x.Cases[0].LocalRoof == nil || x.Cases[0].RoofGroup != "Верхнее покрытие" {
+		t.Fatal("upper roof local origin/group missing")
 	}
 	found := false
 	for _, c := range x.Cases {
-		if strings.Contains(c.Title, "Основное верхнее") {
+		if c.RoofGroup == "Верхнее покрытие" {
 			found = true
 		}
 	}

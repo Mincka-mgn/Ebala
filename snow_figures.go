@@ -80,6 +80,14 @@ func (f *snowFigure) arrow(x, y1, y2 int) {
 	f.line(x-5, y2-9, x, y2, snowLoad)
 	f.line(x+5, y2-9, x, y2, snowLoad)
 }
+func (f *snowFigure) axis(xLeft, xRight, origin, y int) {
+	f.line(xLeft, y, xRight+12, y, snowInk)
+	f.line(xRight+4, y-6, xRight+12, y, snowInk)
+	f.line(xRight+4, y+6, xRight+12, y, snowInk)
+	f.text(xRight+17, y-22, 3, "x, м", snowInk)
+	f.text(origin-6, y+6, 3, "0", snowInk)
+}
+
 func (f *snowFigure) png() ([]byte, error) {
 	if err := snowRenderPlatformText(f.img, f.captions); err != nil {
 		return nil, err
@@ -94,14 +102,14 @@ func snowCaseBounds(c SnowCase) (float64, float64, float64) {
 	for _, v := range c.Intervals {
 		mn = math.Min(mn, v.X1)
 		mx = math.Max(mx, v.X2)
-		mm = math.Max(mm, v.Mu)
+		mm = math.Max(mm, v.maxMu())
 	}
 	return mn, mx, mm
 }
 func snowMuAt(c SnowCase, x float64) float64 {
 	for i, v := range c.Intervals {
 		if x >= v.X1 && (x < v.X2 || i == len(c.Intervals)-1 && x <= v.X2) {
-			return v.Mu
+			return v.muAt(x)
 		}
 	}
 	return 0
@@ -113,11 +121,24 @@ func firstIntervalMu(c SnowCase) float64 {
 	return c.Intervals[0].Mu
 }
 func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
+	s = snowCaseCalc(s, c)
+	if s.Shape == "hanging" {
+		return snowHangingCaseImage(s, c, 1, "кПа")
+	}
+	if s.Shape == "dome" || s.Shape == "cone" {
+		return snowDomeSectorImage(s, c)
+	}
+	if s.Shape == "parapet" {
+		return snowParapetEpureImage(s, c, 1, "кПа")
+	}
 	if len(c.Intervals) == 0 {
 		return nil, fmt.Errorf("у варианта нет участков эпюры")
 	}
 	f := newSnowFigure()
 	mn, mx, mumax := snowCaseBounds(c)
+	if s.RoofAssembly != nil {
+		mn, mx = 0, s.Span
+	}
 	L := mx - mn
 	if L <= 0 {
 		return nil, fmt.Errorf("пустая эпюра")
@@ -128,7 +149,7 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 	x0, xN, base := 85, 1310, 320
 	xx := func(x float64) int { return x0 + int((x-mn)/L*float64(xN-x0)) }
 	yy := func(mu float64) int { return base - int(mu/mumax*122) }
-	f.line(x0, base, xN, base, snowInk)
+	f.axis(x0, xN, xx(0), base)
 	profile, continuous := snowParapetProfile(s, c)
 	if continuous {
 		for i := 0; i < 35; i++ {
@@ -142,16 +163,23 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 	} else {
 		for i := 0; i < 35; i++ {
 			x := mn + L*(float64(i)+.5)/35
-			f.arrow(xx(x), yy(snowMuAt(c, x)), base)
+			if mu := snowMuAt(c, x); mu > 0 {
+				f.arrow(xx(x), yy(mu), base)
+			}
 		}
 		for _, seg := range c.Intervals {
-			f.line(xx(seg.X1), yy(seg.Mu), xx(seg.X2), yy(seg.Mu), snowLoad)
+			f.line(xx(seg.X1), yy(seg.Mu), xx(seg.X2), yy(seg.endMu()), snowLoad)
 		}
 	}
-	dims := snowDiagramPoints(c)
+	if s.RoofAssembly != nil {
+		if err := snowAssemblyDrawSections(f, *s.RoofAssembly, xx, 20, 88, -1); err != nil {
+			return nil, err
+		}
+	}
+	dims := snowDisplayDimensions(s, c)
 	if continuous {
 		dims = dims[:0]
-		for _, p := range profile {
+		for _, p := range snowVaultLabelPoints(s, c, profile) {
 			dims = append(dims, p.X)
 		}
 	}
@@ -192,7 +220,7 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 	values := []pt{}
 	groups := []SnowInterval{}
 	for _, it := range c.Intervals {
-		if len(groups) > 0 && math.Abs(groups[len(groups)-1].Mu-it.Mu) < 1e-9 && math.Abs(groups[len(groups)-1].X2-it.X1) < 1e-8 {
+		if len(groups) > 0 && groups[len(groups)-1].MuEnd == nil && it.MuEnd == nil && math.Abs(groups[len(groups)-1].Mu-it.Mu) < 1e-9 && math.Abs(groups[len(groups)-1].X2-it.X1) < 1e-8 {
 			groups[len(groups)-1].X2 = it.X2
 		} else {
 			groups = append(groups, it)
@@ -200,7 +228,11 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 	}
 	if len(groups) <= 10 {
 		for _, g := range groups {
-			values = append(values, pt{(g.X1 + g.X2) / 2, g.Mu})
+			if g.MuEnd != nil {
+				values = append(values, pt{g.X1, g.Mu}, pt{g.X2, g.endMu()})
+			} else {
+				values = append(values, pt{(g.X1 + g.X2) / 2, g.Mu})
+			}
 		}
 	} else {
 		values = append(values, pt{mn, firstIntervalMu(c)})
@@ -244,6 +276,12 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 		}
 		values = append(values, peaks...)
 		values = append(values, pt{mx, c.Intervals[len(c.Intervals)-1].Mu})
+	}
+	if continuous {
+		values = values[:0]
+		for _, p := range snowVaultLabelPoints(s, c, profile) {
+			values = append(values, pt{p.X, p.Mu})
+		}
 	}
 	sort.SliceStable(values, func(i, j int) bool { return values[i].x < values[j].x })
 	rightEnds := []int{-100, -100, -100}
@@ -393,6 +431,18 @@ func snowRoofResourceName(shape string) string {
 	return ""
 }
 func snowRoofImage(s SnowCalc) ([]byte, error) {
+	if s.RoofAssembly != nil {
+		return snowAssemblyGeometryImage(*s.RoofAssembly, -1)
+	}
+	if s.Shape == "hanging" {
+		return snowHangingGeometryImage(s)
+	}
+	if s.Shape == "double_step" && s.DoubleStep != nil {
+		return snowDoubleStepImage(*s.DoubleStep)
+	}
+	if s.Shape == "parapet" {
+		return snowParapetGeometryImage(s)
+	}
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" {
 		// Composite only existing, approved static roof drawings, never
 		// generate substitute roof geometry by approximate GDI lines.

@@ -170,7 +170,7 @@ func windWordAddFigure(v WindVariant, roof bool, alt string, imageNum *int, rel 
 	tag = strings.ReplaceAll(tag, "Схема транспортной нагрузки", "Схема ветровых зон")
 	return tag, nil
 }
-func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.Builder, entries map[string]string) (string, error) {
+func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.Builder, entries map[string]string, modes ...wordReportMode) (string, error) {
 	if len(c.Variants) == 0 {
 		return windWordAppend(c, title), nil
 	}

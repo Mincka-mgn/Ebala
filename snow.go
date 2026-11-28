@@ -3,16 +3,16 @@ package main
 import (
 	"fmt"
 	"math"
-	"sort"
 	"strings"
 )
 
 // SnowCase is an independent load arrangement; different cases must not be summed.
 // q values refer to horizontal roof projection, not inclined surface.
 type SnowInterval struct {
-	X1 float64 `json:"x1"`
-	X2 float64 `json:"x2"`
-	Mu float64 `json:"mu"`
+	X1    float64  `json:"x1"`
+	X2    float64  `json:"x2"`
+	Mu    float64  `json:"mu"`
+	MuEnd *float64 `json:"mu_end,omitempty"` // nil: constant legacy interval
 }
 
 // The JSON for this model is used in the ordinary project file as well as the reports.
@@ -23,26 +23,37 @@ type SnowPolarPoint struct {
 	Zone   int     `json:"zone,omitempty"`
 }
 type SnowCase struct {
-	Title     string           `json:"title"`
-	Source    string           `json:"source"`
-	Note      string           `json:"note,omitempty"`
-	Intervals []SnowInterval   `json:"intervals"`
-	Polar     []SnowPolarPoint `json:"polar,omitempty"`
-	PeakMu    float64          `json:"peak_mu,omitempty"`
-	Cross     []SnowInterval   `json:"cross_intervals,omitempty"`
+	Title        string           `json:"title"`
+	Source       string           `json:"source"`
+	Note         string           `json:"note,omitempty"`
+	Intervals    []SnowInterval   `json:"intervals"`
+	Polar        []SnowPolarPoint `json:"polar,omitempty"`
+	PeakMu       float64          `json:"peak_mu,omitempty"`
+	Cross        []SnowInterval   `json:"cross_intervals,omitempty"`
+	LanternGroup string           `json:"lantern_group,omitempty"`
+	LanternZone  string           `json:"lantern_zone,omitempty"`
+	RoofGroup    string           `json:"roof_group,omitempty"`
+	LocalRoof    *SnowRoofPart    `json:"local_roof,omitempty"`
+	StepDrift    bool             `json:"step_drift,omitempty"`
+	CaseCE       *float64         `json:"case_ce,omitempty"`
+	Sector       *SnowSector      `json:"sector,omitempty"`
+	PlanMask     *SnowPlanMask    `json:"plan_mask,omitempty"`
 }
 type SnowRoofPart struct {
-	Shape         string  `json:"shape,omitempty"`  // flat, mono, gable, vault
-	Span          float64 `json:"span_m,omitempty"` // transverse length
-	Angle         float64 `json:"angle_degrees,omitempty"`
-	Rise          float64 `json:"rise_m,omitempty"`
-	EdgeLevel     float64 `json:"edge_level_m,omitempty"` // roof elevation at abutment
-	RoofHeight    float64 `json:"ridge_height_m,omitempty"`
-	Width         float64 `json:"width_m,omitempty"`
-	SkylightWidth float64 `json:"skylight_width_m,omitempty"`
-	LanternHeight float64 `json:"lantern_height_m,omitempty"`
-	WarmRoof      bool    `json:"warm_roof,omitempty"`
-	SlopeMode     string  `json:"slope_mode,omitempty"`
+	Shape         string                 `json:"shape,omitempty"`  // flat, mono, gable, vault
+	Span          float64                `json:"span_m,omitempty"` // transverse length
+	Angle         float64                `json:"angle_degrees,omitempty"`
+	Rise          float64                `json:"rise_m,omitempty"`
+	EdgeLevel     float64                `json:"edge_level_m,omitempty"` // roof elevation at abutment
+	RoofHeight    float64                `json:"ridge_height_m,omitempty"`
+	Width         float64                `json:"width_m,omitempty"`
+	SkylightWidth float64                `json:"skylight_width_m,omitempty"`
+	LanternHeight float64                `json:"lantern_height_m,omitempty"`
+	LanternRise   float64                `json:"lantern_rise_m,omitempty"`
+	Transport     *SnowTransportGeometry `json:"transport_geometry,omitempty"`
+	Count         int                    `json:"count,omitempty"`
+	WarmRoof      bool                   `json:"warm_roof,omitempty"`
+	SlopeMode     string                 `json:"slope_mode,omitempty"`
 }
 
 func (p SnowRoofPart) resolvedAngle() float64 {
@@ -51,7 +62,7 @@ func (p SnowRoofPart) resolvedAngle() float64 {
 		if p.Shape == "gable" {
 			run = p.Span / 2
 		} else if p.Shape == "skylight" {
-			run = (p.Span - p.SkylightWidth) / 2
+			run = p.Span / 2
 		}
 		return math.Atan2(p.Rise, run) * 180 / math.Pi
 	}
@@ -81,46 +92,60 @@ func (s SnowCalc) stepRoofs() (SnowRoofPart, SnowRoofPart) {
 }
 
 type SnowCalc struct {
-	Enabled                bool          `json:"enabled"`
-	Shape                  string        `json:"shape"`
-	Region                 string        `json:"region,omitempty"`
-	Ground                 float64       `json:"ground_kpa"`
-	GroundLocal            bool          `json:"ground_local,omitempty"`
-	Terrain                string        `json:"terrain"`
-	LowerShape             string        `json:"lower_shape,omitempty"`
-	UpperRoof              SnowRoofPart  `json:"upper_roof,omitempty"`
-	LowerRoof              SnowRoofPart  `json:"lower_roof,omitempty"`
-	RightRoof              *SnowRoofPart `json:"right_roof,omitempty"`
-	Units                  string        `json:"units,omitempty"`
-	DomeObstacles          bool          `json:"dome_obstacles,omitempty"`
-	SlopeMode              string        `json:"slope_mode,omitempty"`
-	BetaStep               float64       `json:"beta_step_degrees,omitempty"`
-	SphereStrictFormula    bool          `json:"sphere_strict_formula,omitempty"`
-	CE                     float64       `json:"ce"`
-	CT                     float64       `json:"ct"`
-	Gamma                  float64       `json:"gamma"`
-	Span                   float64       `json:"span_m"`
-	Width                  float64       `json:"width_m"`
-	Angle                  float64       `json:"angle_degrees"`
-	Rise                   float64       `json:"rise_m"`
-	Count                  int           `json:"count"`
-	H                      float64       `json:"height_step_m"`
-	Upper                  float64       `json:"upper_catchment_m"`
-	Lower                  float64       `json:"lower_width_m"`
-	RoofSensitive          bool          `json:"roof_sensitive,omitempty"`
-	SkylightWidth          float64       `json:"skylight_width_m,omitempty"`
-	RoofHeight             float64       `json:"roof_height_m,omitempty"`
-	JanuaryTemp            float64       `json:"january_temp_c,omitempty"`
-	JanuarySet             bool          `json:"january_temp_set,omitempty"`
-	WinterWind             float64       `json:"winter_wind_ms,omitempty"`
-	WinterWindSet          bool          `json:"winter_wind_set,omitempty"`
-	ClimateOrigin          string        `json:"climate_origin,omitempty"`
-	ClimateReferencePlace  string        `json:"climate_reference_place,omitempty"`
-	ClimateReferenceRegion string        `json:"climate_reference_region,omitempty"`
-	Exposed                bool          `json:"wind_exposed,omitempty"`
-	WarmRoof               bool          `json:"warm_roof_with_draining,omitempty"`
-	RidgeEquipment         bool          `json:"ridge_equipment,omitempty"`
-	Cases                  []SnowCase    `json:"cases,omitempty"`
+	RoofAssembly           *SnowRoofAssembly      `json:"roof_assembly,omitempty"`
+	Enabled                bool                   `json:"enabled"`
+	Shape                  string                 `json:"shape"`
+	Region                 string                 `json:"region,omitempty"`
+	Ground                 float64                `json:"ground_kpa"`
+	GroundLocal            bool                   `json:"ground_local,omitempty"`
+	Terrain                string                 `json:"terrain"`
+	LowerShape             string                 `json:"lower_shape,omitempty"`
+	UpperRoof              SnowRoofPart           `json:"upper_roof,omitempty"`
+	LowerRoof              SnowRoofPart           `json:"lower_roof,omitempty"`
+	RightRoof              *SnowRoofPart          `json:"right_roof,omitempty"`
+	LeftTransport          *SnowTransportGeometry `json:"left_transport,omitempty"`
+	Units                  string                 `json:"units,omitempty"`
+	DomeObstacles          bool                   `json:"dome_obstacles,omitempty"`
+	SlopeMode              string                 `json:"slope_mode,omitempty"`
+	BetaStep               float64                `json:"beta_step_degrees,omitempty"`
+	SphereStrictFormula    bool                   `json:"sphere_strict_formula,omitempty"`
+	CE                     float64                `json:"ce"`
+	CT                     float64                `json:"ct"`
+	Gamma                  float64                `json:"gamma"`
+	Span                   float64                `json:"span_m"`
+	Width                  float64                `json:"width_m"`
+	Angle                  float64                `json:"angle_degrees"`
+	Rise                   float64                `json:"rise_m"`
+	Count                  int                    `json:"count"`
+	H                      float64                `json:"height_step_m"`
+	StepGap                float64                `json:"step_gap_m,omitempty"`
+	DoubleStep             *SnowDoubleStep        `json:"double_step,omitempty"`
+	StepWallAtRight        bool                   `json:"step_wall_at_right,omitempty"`
+	LowerCanopy            bool                   `json:"lower_canopy,omitempty"`
+	LeftCanopy             bool                   `json:"left_canopy,omitempty"`
+	RightCanopy            bool                   `json:"right_canopy,omitempty"`
+	Upper                  float64                `json:"upper_catchment_m"`
+	Lower                  float64                `json:"lower_width_m"`
+	RoofSensitive          bool                   `json:"roof_sensitive,omitempty"`
+	SkylightWidth          float64                `json:"skylight_width_m,omitempty"`
+	LanternRise            float64                `json:"lantern_rise_m,omitempty"`
+	HangingWidth           float64                `json:"hanging_width_m,omitempty"`
+	B14                    *SnowB14Input          `json:"b14,omitempty"`
+	B14Result              *SnowB14Local          `json:"b14_result,omitempty"`
+	Slide                  *SnowSlideInput        `json:"slide,omitempty"`
+	SlideResult            *SnowSlideResult       `json:"slide_result,omitempty"`
+	RoofHeight             float64                `json:"roof_height_m,omitempty"`
+	JanuaryTemp            float64                `json:"january_temp_c,omitempty"`
+	JanuarySet             bool                   `json:"january_temp_set,omitempty"`
+	WinterWind             float64                `json:"winter_wind_ms,omitempty"`
+	WinterWindSet          bool                   `json:"winter_wind_set,omitempty"`
+	ClimateOrigin          string                 `json:"climate_origin,omitempty"`
+	ClimateReferencePlace  string                 `json:"climate_reference_place,omitempty"`
+	ClimateReferenceRegion string                 `json:"climate_reference_region,omitempty"`
+	Exposed                bool                   `json:"wind_exposed,omitempty"`
+	WarmRoof               bool                   `json:"warm_roof_with_draining,omitempty"`
+	RidgeEquipment         bool                   `json:"ridge_equipment,omitempty"`
+	Cases                  []SnowCase             `json:"cases,omitempty"`
 }
 
 const snowNormSource = "СП 20.13330.2016"
@@ -130,6 +155,8 @@ func defaultSnowCalc() SnowCalc {
 }
 func snowShapeTitle(t string) string {
 	switch t {
+	case "assembly":
+		return "Многопролётное покрытие"
 	case "flat":
 		return "Плоское покрытие"
 	case "mono":
@@ -150,6 +177,14 @@ func snowShapeTitle(t string) string {
 		return "Примыкание к высокой стене"
 	case "step":
 		return "Перепад высоты двух покрытий"
+	case "double_step":
+		return "Здания с двумя перепадами высот (Б.9)"
+	case "hanging":
+		return "Висячее цилиндрическое покрытие (Б.10)"
+	case "superstructure":
+		return "Надстройки и шахты (Б.14)"
+	case "snow_slide":
+		return "Сползание снега (п. 10.13)"
 	case "parapet":
 		return "Покрытие с парапетом"
 	case "cone":
@@ -176,7 +211,7 @@ func snowMainRun(s SnowCalc) float64 {
 	case "mono":
 		return s.Span
 	case "skylight":
-		return math.Max(0, (s.Span-s.SkylightWidth)/2)
+		return s.Span / 2
 	case "sphere_cone":
 		return s.SkylightWidth
 	case "wall", "step":
@@ -201,10 +236,8 @@ func snowResolveSlope(s *SnowCalc) {
 		return
 	}
 	if s.SlopeMode == "height" {
-		if s.Rise != 0 {
-			s.Angle = math.Atan(s.Rise/run) * 180 / math.Pi
-		}
-	} else if s.Angle != 0 {
+		s.Angle = math.Atan(s.Rise/run) * 180 / math.Pi
+	} else {
 		s.Rise = run * math.Tan(s.Angle*math.Pi/180)
 	}
 }
@@ -242,11 +275,19 @@ func snowParamsValid(s SnowCalc) error {
 			return fmt.Errorf("Число пролётов: от 2 до 12")
 		}
 	}
+	if s.Shape == "hanging" {
+		if !num(s.HangingWidth) || s.HangingWidth <= 0 || s.HangingWidth > s.Span || s.Width <= 0 {
+			return fmt.Errorf("Для Б.10 требуется 0 < b ≤ l и B > 0")
+		}
+		if s.RightRoof != nil && s.RightRoof.Shape != "none" {
+			return fmt.Errorf("Для Б.10 смежное покрытие пока не поддерживается")
+		}
+	}
 	if s.Shape == "parapet" && s.H <= 0 {
 		return fmt.Errorf("Укажите положительную высоту парапета h")
 	}
 	if s.Shape == "skylight" {
-		if s.H <= 0 || s.SkylightWidth <= 0 || s.Span <= s.SkylightWidth {
+		if s.H <= 0 || s.SkylightWidth <= 0 || s.Span <= s.SkylightWidth || !num(s.LanternRise) || s.LanternRise < 0 {
 			return fmt.Errorf("Для продольного фонаря нужны L>a>0 и высота h1>0")
 		}
 	}
@@ -268,7 +309,7 @@ func snowParamsValid(s SnowCalc) error {
 		if s.RightRoof.Shape != "flat" && s.RightRoof.Shape != "mono" && s.RightRoof.Shape != "gable" && s.RightRoof.Shape != "vault" && s.RightRoof.Shape != "skylight" {
 			return fmt.Errorf("Тип правого пролёта не поддерживается")
 		}
-		if s.RightRoof.Shape == "skylight" && (s.RightRoof.LanternHeight <= 0 || s.RightRoof.SkylightWidth <= 0 || s.RightRoof.SkylightWidth >= s.RightRoof.Span) {
+		if s.RightRoof.Shape == "skylight" && (s.RightRoof.LanternHeight <= 0 || s.RightRoof.SkylightWidth <= 0 || s.RightRoof.SkylightWidth >= s.RightRoof.Span || !num(s.RightRoof.LanternRise) || s.RightRoof.LanternRise < 0) {
 			return fmt.Errorf("Для правой кровли с фонарём укажите 0 < a < L и hf > 0")
 		}
 		if s.RightRoof.Shape == "vault" && (s.RightRoof.Rise <= 0 || s.RightRoof.Rise > s.RightRoof.Span/2) {
@@ -301,6 +342,30 @@ func snowMuInterval(x1, x2, mu float64) SnowInterval {
 func snowCase(title, source, note string, parts ...SnowInterval) SnowCase {
 	return SnowCase{Title: title, Source: source, Note: note, Intervals: parts}
 }
+
+// A linear local drift has a mandatory boundary at its actual end.
+// Keep the conservative left-endpoint ordinates and one constant tail.
+const snowDriftSamples = 16
+
+func snowLinearDriftIntervals(span, width, peak, background float64) []SnowInterval {
+	cut := math.Min(span, width)
+	if cut <= 0 {
+		return []SnowInterval{snowMuInterval(0, span, background)}
+	}
+	out := make([]SnowInterval, 0, snowDriftSamples+1)
+	for i := 0; i < snowDriftSamples; i++ {
+		a := cut * float64(i) / snowDriftSamples
+		z := cut * float64(i+1) / snowDriftSamples
+		if i == snowDriftSamples-1 {
+			z = cut
+		}
+		out = append(out, snowMuInterval(a, z, peak+(background-peak)*a/width))
+	}
+	if cut < span {
+		out = append(out, snowMuInterval(cut, span, background))
+	}
+	return out
+}
 func snowResample(s SnowCalc, mu func(x float64) float64, n int) []SnowInterval {
 	out := make([]SnowInterval, 0, n)
 	L := s.Span
@@ -322,7 +387,7 @@ func snowVaultAngle(L, f, x float64) float64 {
 // structure, which is not modelled here. Always show it as a review option.
 // For roofs over 100 m in BOTH directions, B.1 note 2 mandates it.
 func snowUnevenSource(s SnowCalc) (string, string, string) {
-	if s.Span > 100 && s.Width > 100 {
+	if s.Shape != "gable" && s.Span > 100 && s.Width > 100 {
 		return "Обязательная неравномерная 0,9/1,1", "Б.1, примечание 2", "Обязательная дополнительная схема: оба размера покрытия более 100 м"
 	}
 	return "Проверочная неравномерная 0,9/1,1", "Б.1, примечание 1", "Дополнительная проверочная схема: необходимость зависит от чувствительности несущей конструкции"
@@ -341,6 +406,8 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 	}
 	L, mu := s.Span, snowRoofMu(s.Angle)
 	switch s.Shape {
+	case "hanging":
+		return snowHangingCases(s)
 	case "flat", "mono":
 		add("1. Равномерная", "рисунок Б.1, вариант 1", "μ по таблице Б.1", snowMuInterval(0, L, mu))
 		{
@@ -349,8 +416,12 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 		}
 	case "gable":
 		add("1. Равномерная", "рисунок Б.1, вариант 1", "μ по таблице Б.1", snowMuInterval(0, L, mu))
-		if s.Angle >= 15 && s.Angle <= 40 {
-			add("2. Неравномерная", "рисунок Б.1, вариант 2", "0,75μ на половине, 1,25μ на второй половине", snowMuInterval(0, L/2, .75*mu), snowMuInterval(L/2, L, 1.25*mu))
+		if s.Angle >= 15 && s.Angle <= 40 || s.Span > 100 && s.Width > 100 {
+			title := "2. Неравномерная"
+			if s.Span > 100 && s.Width > 100 {
+				title = "2. Обязательная неравномерная (вариант 2 Б.1)"
+			}
+			add(title, "рисунок Б.1, вариант 2", "0,75μ на половине, 1,25μ на второй половине", snowMuInterval(0, L/2, .75*mu), snowMuInterval(L/2, L, 1.25*mu))
 			add("3. Неравномерная (зеркальная)", "рисунок Б.1, вариант 2", "Обратное направление", snowMuInterval(0, L/2, 1.25*mu), snowMuInterval(L/2, L, .75*mu))
 		}
 		if math.Abs(s.Angle) > 20 {
@@ -358,73 +429,27 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 			add("Частичное загружение правого ската", "п. 10.4; Б.1", "Дополнительный зеркальный вариант", snowMuInterval(0, L/2, 0), snowMuInterval(L/2, L, mu))
 		}
 		if s.Angle >= 10 && s.Angle <= 30 && s.RidgeEquipment {
-			add("Вариант 3 Б.1. Накопление у конька", "рисунок Б.1, вариант 3", "Применяется при ходовых мостиках/светоаэрационных устройствах у конька", snowMuInterval(0, L/2, .6), snowMuInterval(L/2, 3*L/4, 1.4), snowMuInterval(3*L/4, L, .6))
+			p := []SnowInterval{snowMuInterval(0, L/2, .6), snowMuInterval(L/2, 3*L/4, 1.4), snowMuInterval(3*L/4, L, .6)}
+			add("Вариант 3 Б.1. Накопление у конька", "рисунок Б.1, вариант 3", "Применяется при ходовых мостиках/светоаэрационных устройствах у конька", p...)
+			add("Вариант 3 Б.1. Накопление у конька (зеркальная)", "рисунок Б.1, вариант 3", "Обратное направление снегопереноса", snowMirrorIntervals(p, L)...)
 		}
 		{
 			title, source, note := snowUnevenSource(s)
-			add(title, source, note, snowMuInterval(0, L/2, .9*mu), snowMuInterval(L/2, L, 1.1*mu))
+			add(title, source, note, snowMuInterval(0, L/2, .9), snowMuInterval(L/2, L, 1.1))
+			add(title+" (зеркальная)", source, note, snowMuInterval(0, L/2, 1.1), snowMuInterval(L/2, L, .9))
 		}
 	case "vault":
 		f := s.Rise
-		v1 := snowResample(s, func(x float64) float64 { return math.Max(0, math.Cos(1.5*snowVaultAngle(L, f, x)*math.Pi/180)) }, 64)
-		add("1. Симметричная на своде", "рисунок Б.2, вариант 1; формула Б.1", "Круговой свод: μ₁=cos(1,5α) в точках покрытия", v1...)
-		if snowVaultAngle(L, f, 0) > 20 {
-			lPart, rPart := append([]SnowInterval(nil), v1...), append([]SnowInterval(nil), v1...)
-			for i := range lPart {
-				if lPart[i].X1 >= L/2 {
-					lPart[i].Mu = 0
-				}
-			}
-			for i := range rPart {
-				if rPart[i].X2 <= L/2 {
-					rPart[i].Mu = 0
-				}
-			}
-			add("Частичное загружение половины свода", "п. 10.4; Б.2", "Дополнительное частичное загружение", lPart...)
-			add("Частичное загружение (зеркальное)", "п. 10.4; Б.2", "Дополнительное зеркальное частичное загружение", rPart...)
+		v1 := snowVaultSymmetricExactNodes(L, f)
+		add("1. Симметричная на своде", "рисунок Б.2, вариант 1; формула Б.1", "μ₁=cos(1,5α), при α≥60° μ₁=0. Узлы вычислены по формуле, линейная интерполяция с абсолютной погрешностью μ не более 0,005.", v1...)
+		if snowVaultPartialRequired(L, f) {
+			left := snowVaultHalf(v1, L)
+			add("Частичное загружение половины свода", "п. 10.4; Б.2", "Загружена левая половина по μ₁; правая не загружена. Проверка при чувствительности конструкций к частичному загружению.", left...)
+			add("Частичное загружение (зеркальное)", "п. 10.4; Б.2", "Загружена правая половина по μ₁; левая не загружена.", snowMirrorIntervals(left, L)...)
 		}
-		// For circular arches, μ2 is defined at the 30°, 60° and end sections; interpolation is linear.
-		edge := snowVaultAngle(L, f, 0)
-		r := L*L/(8*f) + f/2
-		// For a circular vault B.2 defines μ₂ at A (30°), B (60°), C (end)
-		// and requires LINEAR interpolation between those roof sections.
-		type controlPoint struct{ x, q float64 }
-		edgeQ := 2 * math.Sin(3*edge*math.Pi/180)
-		if edge >= 60 {
-			edgeQ = 0
-		}
-		pts := []controlPoint{{0, edgeQ}}
-		if edge > 60 {
-			pts = append(pts, controlPoint{L/2 - r*math.Sin(60*math.Pi/180), 0})
-		}
-		if edge > 30 {
-			pts = append(pts, controlPoint{L/2 - r*math.Sin(30*math.Pi/180), 2})
-		}
-		pts = append(pts, controlPoint{L / 2, 0})
-		mu2 := func(x float64) float64 {
-			x = math.Min(x, L-x)
-			for i := 1; i < len(pts); i++ {
-				if x <= pts[i].x {
-					q := (x - pts[i-1].x) / (pts[i].x - pts[i-1].x)
-					return pts[i-1].q + (pts[i].q-pts[i-1].q)*q
-				}
-			}
-			return 0
-		}
-		v2 := snowResample(s, func(x float64) float64 {
-			if x <= L/2 {
-				return mu2(x)
-			}
-			return .5 * mu2(x)
-		}, 64)
+		v2 := snowVaultUnevenExact(L, f)
 		add("2. Несимметричная на своде", "рисунок Б.2, вариант 2; формула Б.1", "Линейная интерполяция между контрольными сечениями кругового свода", v2...)
-		v3 := snowResample(s, func(x float64) float64 {
-			if x <= L/2 {
-				return .5 * mu2(x)
-			}
-			return mu2(x)
-		}, 64)
-		add("3. Несимметричная (зеркальная)", "рисунок Б.2, вариант 2", "Зеркальное направление снегопереноса", v3...)
+		add("3. Несимметричная (зеркальная)", "рисунок Б.2, вариант 2", "Зеркальное направление снегопереноса", snowMirrorIntervals(v2, L)...)
 	case "shed":
 		// СП 20.13330.2016, Б.4, рисунок Б.7. Два варианта загружения:
 		// 1) μ=1 по всей горизонтальной проекции;
@@ -469,17 +494,11 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 			add(fmt.Sprintf("2. Неравномерная (вариант %d)", variant), "рисунок Б.8", "Б.5: распределение 0,6/1,4 в пролётах", arr...)
 		}
 		if s.Angle >= 30 {
-			arr := make([]SnowInterval, 0, n*32)
-			for i := 0; i < n*32; i++ {
-				a := float64(i) * s.Span / 32
-				b := a + s.Span/32
-				u := math.Mod((a+b)/2, s.Span) / s.Span
-				v := 2 * math.Abs(2*u-1)
-				arr = append(arr, snowMuInterval(a, b, v))
-			}
+			arr := snowValleyTriangles(s.Span, n)
 			add("3. Вариант по рисунку Б.9", "Б.5, отсылка к рисунку Б.9, вариант 2", "Треугольная эпюра: максимум μ=2 у ендов, нуль в середине пролёта", arr...)
 		}
 		if math.Abs(s.Angle) > 20 {
+			fullCount := len(cases)
 			// П. 10.4: one slope in EVERY bay, including the reversed
 			// and alternating directions. These are independent load cases.
 			for scheme := 0; scheme < 4; scheme++ {
@@ -498,7 +517,7 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 						start := (float64(bay) + float64(side)/2) * s.Span
 						value := 0.0
 						if side == loaded {
-							value = mu
+							value = 1
 						}
 						arr = append(arr, snowMuInterval(start, start+s.Span/2, value))
 					}
@@ -515,7 +534,7 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 						value := 0.0
 						for seam := offset; seam < n-1; seam += 2 {
 							if j == seam && k == 1 || j == seam+1 && k == 0 {
-								value = mu
+								value = 1
 							}
 						}
 						arr = append(arr, snowMuInterval(start, start+s.Span/2, value))
@@ -532,74 +551,61 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 							x1 := float64(j)*s.Span + float64(k)*s.Span/2
 							val := 0.0
 							if j == bay && k == side {
-								val = snowRoofMu(s.Angle)
+								val = 1
 							}
 							arr = append(arr, snowMuInterval(x1, x1+s.Span/2, val))
 						}
 					}
-					add(fmt.Sprintf("Частичная нагрузка: пролёт %d, скат %d", bay+1, side+1), "п. 10.4; Б.5", "Проверка односторонней загрузки ската", arr...)
+					add(fmt.Sprintf("Частичная нагрузка: пролёт %d, скат %d", bay+1, side+1), "Б.5, дополнительная проверка", "Отдельная локальная проверка одного ската; не заменяет схемы п. 10.4", arr...)
 				}
 			}
+			masks := append([]SnowCase(nil), cases[fullCount:]...)
+			partial := snowNormMaskedCases(cases[:fullCount], masks)
+			cases = append(cases[:fullCount], partial...)
 		}
-		{
+		if s.Angle < 15 && L > 100 && s.Width > 100 {
 			arr := make([]SnowInterval, 0, n)
+			other := make([]SnowInterval, 0, n)
 			for i := 0; i < n; i++ {
 				v := .9
 				if i%2 == 1 {
 					v = 1.1
 				}
 				arr = append(arr, snowMuInterval(float64(i)*s.Span, float64(i+1)*s.Span, v))
+				other = append(other, snowMuInterval(float64(i)*s.Span, float64(i+1)*s.Span, 2-v))
 			}
-			add("Проверочная неравномерная по пролётам", "Б.5", "Проверочная схема: необходимость зависит от чувствительности несущей конструкции", arr...)
+			add("Неравномерная 0,9/1,1 по пролётам", "Б.5", "Оба габарита более 100 м, α<15°; μ=0,9 и 1,1 в смежных пролётах", arr...)
+			add("Неравномерная 1,1/0,9 по пролётам", "Б.5", "Обратная последовательность коэффициентов 0,9 и 1,1", other...)
 		}
 	case "multi_vault":
 		n := s.Count
 		L *= float64(n)
 		add("1. Равномерная по сводам", "рисунок Б.9, вариант 1", "μ=1", snowMuInterval(0, L, 1))
-		if s.Rise/s.Span > .1 {
-			arr := make([]SnowInterval, 0, 64*n)
-			for j := 0; j < 64*n; j++ {
-				x1 := float64(j) * s.Span / 64
-				x2 := x1 + s.Span/64
-				u := math.Mod((x1+x2)/2, s.Span) / s.Span
-				v := 2 * math.Abs(2*u-1)
-				arr = append(arr, snowMuInterval(x1, x2, v))
-			}
+		if s.Rise > s.Span*.1 {
+			arr := snowValleyTriangles(s.Span, n)
 			add("2. Снег в ендовах", "рисунок Б.9, вариант 2", "Треугольная эпюра, μ=2 у ендов", arr...)
 		}
-		// СП 20.13330.2016 п.10.4: load the halves of two neighbouring vaults when
-		// the largest vault roof slope exceeds 20 degrees.
-		if snowVaultAngle(s.Span, s.Rise, 0) > 20 {
-			for bay := 0; bay < n-1; bay++ {
-				arr := make([]SnowInterval, 0, n*2)
-				for j := 0; j < n; j++ {
-					for k := 0; k < 2; k++ {
-						x1 := (float64(j) + float64(k)/2) * s.Span
-						val := 0.0
-						if j == bay && k == 1 || j == bay+1 && k == 0 {
-							val = 1
-						}
-						arr = append(arr, snowMuInterval(x1, x1+s.Span/2, val))
-					}
-				}
-				add(fmt.Sprintf("Частичная нагрузка: смежные своды %d и %d", bay+1, bay+2), "п. 10.4; Б.6", "Две нагруженные половины соседних сводов", arr...)
+		if snowVaultPartialRequired(s.Span, s.Rise) {
+			fullCount := len(cases)
+			for offset := 0; offset < 2 && offset < n-1; offset++ {
+				add(fmt.Sprintf("Частичная нагрузка: смежные своды через пролёт, схема %d", offset+1), "п. 10.4; Б.6", "Нагружены соседние половины сводов у каждой второй ендовы; исходное распределение сохранено", snowAdjacentHalfPairs(s.Span, n, offset)...)
 			}
+			masks := append([]SnowCase(nil), cases[fullCount:]...)
+			cases = append(cases[:fullCount], snowNormMaskedCases(cases[:fullCount], masks)...)
 		}
 	case "skylight":
-		// SP20 B.3, Figs B.4 and B.5; closed longitudinal lantern, two wind zones.
-		a := s.SkylightWidth
-		b := (L - a) / 2
-		b1 := math.Min(b, s.H) // B.2 for lantern roof of negligible rise (f=0)
-		if b1 <= 0 {
-			return nil, fmt.Errorf("Недостаточная ширина для зоны у фонаря")
-		}
-		mu1 := .8
-		mu2 := math.Min(4, math.Min(3*s.H/s.Ground, 1+.1*a/b))
-		mu3 := math.Min(4, math.Min(3*s.H/s.Ground, 1+.5*a/b1))
-		add("1A. Равномерная (зона A)", "Б.3, рисунок Б.5, вариант 1", "В зоне А снег распределён равномерно", snowMuInterval(0, L, 1))
-		add("1C. По бокам фонаря (зона C)", "Б.3, рисунок Б.5, вариант 1", fmt.Sprintf("a=%.2f; b=%.2f; μ1=%.3f; μ2=%.3f", a, b, mu1, mu2), snowMuInterval(0, b, mu2), snowMuInterval(b, b+a, mu1), snowMuInterval(b+a, L, mu2))
-		add("2A. Накопление в центре (зона A)", "Б.3, рисунок Б.5, вариант 2", fmt.Sprintf("b1=%.2f; μ3=%.3f", b1, mu3), snowMuInterval(0, b-b1, 1), snowMuInterval(b-b1, b+a+b1, mu3), snowMuInterval(b+a+b1, L, 1))
-		add("2C. У боковых стенок (зона C)", "Б.3, рисунок Б.5, вариант 2", "Две зоны переноса у боковых стен фонаря", snowMuInterval(0, b-b1, 1), snowMuInterval(b-b1, b, mu3), snowMuInterval(b, b+a, 0), snowMuInterval(b+a, b+a+b1, mu3), snowMuInterval(b+a+b1, L, 1))
+		// B.3 closed centred longitudinal lantern. Four cross sections form two
+		// simultaneous A/C/B arrangements. μ3 alone has the limits after (Б.2).
+		p := snowLanternFactors(s)
+		a, b, b1, mu1, mu2, mu3 := p.a, p.b, p.b1, p.mu1, p.mu2, p.mu3
+		a1 := []SnowInterval{snowMuInterval(0, L, 1)}
+		c1 := []SnowInterval{snowMuInterval(0, b, mu2), snowMuInterval(b, b+a, mu1), snowMuInterval(b+a, L, mu2)}
+		a2 := snowLanternClean([]SnowInterval{snowMuInterval(0, b-b1, 1), snowMuInterval(b-b1, b+a+b1, mu3), snowMuInterval(b+a+b1, L, 1)})
+		c2 := snowLanternClean([]SnowInterval{snowMuInterval(0, b-b1, 1), snowMuInterval(b-b1, b, mu3), snowMuInterval(b, b+a, 0), snowMuInterval(b+a, b+a+b1, mu3), snowMuInterval(b+a+b1, L, 1)})
+		add("1A. Равномерная (зона A)", "Б.3, рисунок Б.5, вариант 1", "В зоне A μ=1", a1...)
+		add("1C. По бокам фонаря (зона C)", "Б.3, рисунок Б.5, вариант 1", fmt.Sprintf("a=%.3f; b=%.3f; μ1=%.4f; μ2=%.4f", a, b, mu1, mu2), c1...)
+		add("2A. Накопление в центре (зона A)", "Б.3, рисунок Б.5, вариант 2", fmt.Sprintf("b1=%.3f; μ3=%.4f", b1, mu3), a2...)
+		add("2C. У боковых стенок (зона C)", "Б.3, рисунок Б.5, вариант 2", "Две зоны переноса у боковых стен фонаря; в середине μ=0", c2...)
 		// Примечание 3 к Б.3: у фонарей на широких плоских скатах
 		// требуется проверка дополнительного местного заноса как у перепада Б.8.
 		// Не суммируем независимые варианты; оба направления рассматриваем отдельно.
@@ -623,246 +629,49 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 				if !strings.Contains(c.Title, "У высокой стены") {
 					continue
 				}
-				muAt := func(u float64) float64 {
-					for _, it := range c.Intervals {
-						if u >= it.X1 && (u < it.X2 || u == b && math.Abs(it.X2-b) < 1e-7) {
-							return it.Mu
-						}
-					}
-					return 1
+				left := append(snowMirrorIntervals(c.Intervals, b), snowMuInterval(b, L, 1))
+				right := []SnowInterval{snowMuInterval(0, b+a, 1)}
+				for _, v := range c.Intervals {
+					v.X1 += b + a
+					v.X2 += b + a
+					right = append(right, v)
 				}
-				for _, side := range []string{"левого", "правого"} {
-					arr := make([]SnowInterval, 0, 128)
-					for i := 0; i < 128; i++ {
-						x1 := L * float64(i) / 128
-						x2 := L * float64(i+1) / 128
-						mid := (x1 + x2) / 2
-						mu := 1.
-						if side == "левого" && mid < b {
-							mu = muAt(b - mid)
-						}
-						if side == "правого" && mid > b+a {
-							mu = muAt(mid - (b + a))
-						}
-						arr = append(arr, snowMuInterval(x1, x2, mu))
-					}
-					add("Дополнительное местное загружение у "+side+" ската фонаря", "Б.3, примечание 3; Б.8, рисунок Б.11", "Плоский широкий скат b>24 м, расчёт переноса снега по модели перепада высот; альтернативный, не суммируемый с основной схемой", arr...)
-				}
+				add("Дополнительное местное загружение у левого ската фонаря", "Б.3, примечание 3; Б.8, рисунок Б.11", "Плоский широкий скат b>24 м; отдельная схема переноса снега по действующей модели Б.8", left...)
+				add("Дополнительное местное загружение у правого ската фонаря", "Б.3, примечание 3; Б.8, рисунок Б.11", "Плоский широкий скат b>24 м; отдельная схема переноса снега по действующей модели Б.8", right...)
 			}
 		}
-		add("Частичное загружение у левого ската фонаря", "п. 10.4; Б.3", "Нагружена одна область шириной b", snowMuInterval(0, b, mu2), snowMuInterval(b, L, 0))
-		add("Частичное загружение у правого ската фонаря", "п. 10.4; Б.3", "Нагружена одна область шириной b", snowMuInterval(0, b+a, 0), snowMuInterval(b+a, L, mu2))
+		// Н-01.2: retain the literal variant AND a distinct no-increase alternative.
+		if mu3 < 1 {
+			aAlt := snowLanternClean([]SnowInterval{snowMuInterval(0, b-b1, 1), snowMuInterval(b-b1, b+a+b1, 1), snowMuInterval(b+a+b1, L, 1)})
+			cAlt := snowLanternClean([]SnowInterval{snowMuInterval(0, b-b1, 1), snowMuInterval(b-b1, b, 1), snowMuInterval(b, b+a, 0), snowMuInterval(b+a, b+a+b1, 1), snowMuInterval(b+a+b1, L, 1)})
+			note := fmt.Sprintf("Вариант 2. Реализация Б: по формуле СП μ₃=%.4f<1; отсутствие повышенного накопления — μ₃=1. Незагруженное покрытие фонаря в зоне C сохранено.", mu3)
+			add("7A. Вариант 2. Реализация Б, зона A", "Б.3; согласованное решение Н-01.2", note, aAlt...)
+			add("7C. Вариант 2. Реализация Б, зона C", "Б.3; согласованное решение Н-01.2", note, cAlt...)
+			for j, strip := range [][2]float64{{0, b}, {b + a, L}} {
+				n := 8 + j
+				desc := note + " Частичное загружение: " + []string{"левый", "правый"}[j] + " участок шириной b."
+				add(fmt.Sprintf("%dA. %s", n, desc), "п. 10.4; Б.3; Н-01.2", desc, snowLanternStrip(aAlt, L, strip[0], strip[1])...)
+				add(fmt.Sprintf("%dC. %s", n, desc), "п. 10.4; Б.3; Н-01.2", desc, snowLanternStrip(cAlt, L, strip[0], strip[1])...)
+			}
+		}
+		for i, base := range []struct{ a, c []SnowInterval }{{a1, c1}, {a2, c2}} {
+			for j, strip := range [][2]float64{{0, b}, {b + a, L}} {
+				n := 3 + 2*i + j
+				side := []string{"левый", "правый"}[j]
+				desc := fmt.Sprintf("Частичное загружение, вариант %d, %s участок шириной b", i+1, side)
+				add(fmt.Sprintf("%dA. %s", n, desc), "п. 10.4; Б.3", desc, snowLanternStrip(base.a, L, strip[0], strip[1])...)
+				add(fmt.Sprintf("%dC. %s", n, desc), "п. 10.4; Б.3", desc, snowLanternStrip(base.c, L, strip[0], strip[1])...)
+			}
+		}
 	case "parapet":
-		// СП 20.13330.2016, Б.13, рисунок Б.16: у парапета
-		// μ=2h/S0, но не более 3; ширина местного отложения b=2h.
-		// Эта схема применяется при h>S0/2. Для меньшего h остаётся μ=1.
-		add("1. Основная нагрузка", "Б.13, рисунок Б.16", "Равномерная снеговая нагрузка без местного снегозаноса", snowMuInterval(0, L, 1))
-		if s.H > s.Ground/2 {
-			muP := math.Min(3, 2*s.H/s.Ground)
-			b := math.Min(L, 2*s.H)
-			pieces := make([]SnowInterval, 0, 64)
-			for j := 0; j < 64; j++ {
-				a := float64(j) * L / 64
-				d := float64(j+1) * L / 64
-				// The interval begins at the exact peak; stepping the linear
-				// ramp conservatively preserves μmax for every saved/exported case.
-				x := a
-				v := 1.
-				if x < b {
-					v = muP + (1-muP)*x/(2*s.H)
-				}
-				pieces = append(pieces, snowMuInterval(a, d, v))
-			}
-			add("2. Местная нагрузка у парапета", "Б.13, рисунок Б.16", fmt.Sprintf("h=%s м, μmax=%s, b=2h=%s м; после b нагрузка μ=1", decimalInput(s.H, 3), decimalInput(muP, 3), decimalInput(2*s.H, 3)), pieces...)
-		}
-		// Б.13(в): при широком плоском покрытии или высоком парапете
-		// дополнительно проверяется самостоятельная схема перепада Б.8.
-		// Не складываем независимые эпюры Б.13 и Б.8.
-		if L > 24 || s.H > 1.2 {
-			w := s
-			w.Shape = "wall"
-			w.Upper = 0
-			w.Lower = L
-			w.LowerShape = "flat"
-			w.RightRoof = nil
-			w.LowerRoof = SnowRoofPart{Shape: "flat", Span: L, Width: s.Width, RoofHeight: s.RoofHeight}
-			w.UpperRoof = SnowRoofPart{Shape: "flat", Span: 0}
-			w.CE = 1 // п. 10.9(б): снос снега у парапета не уменьшает нагрузку
-			if other, e := snowCases(w); e == nil {
-				for _, c := range other {
-					if strings.Contains(c.Title, "У высокой стены") {
-						capMu := 3 * s.H / s.Ground
-						for i := range c.Intervals {
-							c.Intervals[i].Mu = math.Min(c.Intervals[i].Mu, capMu)
-						}
-						c.Title = "3. Дополнительная проверка снегозаноса"
-						c.Source = snowNormSource + ", Б.13(в) и Б.8, рисунок Б.11"
-						c.Note += fmt.Sprintf(". Независимый неблагоприятный вариант по Б.13(в), ограничение μ≤3h/S0=%s", decimalInput(capMu, 3))
-						cases = append(cases, c)
-					}
-				}
-			} else {
-				return nil, fmt.Errorf("Не удалось рассчитать дополнительный занос по Б.13(в): %w", e)
-			}
-		}
+		cases = append(cases, snowParapetCases(s)...)
+	case "double_step":
+		return snowDoubleStepCompute(s)
 	case "wall", "step":
-		// ЗАГЛУШКА / ЭКСПЕРИМЕНТ: пользовательский режим shape="step"
-		// («Здания с перепадом высот») ещё не прошёл отдельную нормативную
-		// проработку. Не считать его завершённым модулем и не включать как
-		// доступную схему в следующих релизах без согласования с пользователем.
-		// ВАЖНО: здесь же используется вспомогательная модель shape="wall"
-		// для отдельных проверок Б.8/Б.13; эта пометка НЕ означает, что нужно
-		// отключать расчёт парапетов (shape="parapet").
-		// B.8: raised roof and lowered roof are separate load cases. Never add a drift to base μ by default.
-		upperRoof, lowerRoof := s.stepRoofs()
-		h := math.Min(s.H, 8)
-		u := math.Max(0, upperRoof.Span)
-		d := lowerRoof.Span
-		upperAngle := upperRoof.resolvedAngle()
-		lowerAngle := lowerRoof.resolvedAngle()
-		m1 := .4
-		if s.Shape == "wall" {
-			m1 = 0
-		} else if upperAngle > 20 {
-			m1 = .3
+		if !num(s.StepGap) || s.StepGap < 0 {
+			return nil, fmt.Errorf("Разрыв между покрытиями должен быть неотрицательным")
 		}
-		m2 := .4
-		if lowerAngle > 20 || lowerRoof.Shape == "vault" && lowerRoof.Rise/d > 1./8 {
-			m2 = .3
-		}
-		if d < 21 {
-			k1 := math.Sqrt(d / 21)
-			k2 := 1 - math.Min(35, lowerAngle)/35
-			if lowerRoof.Shape == "flat" || lowerRoof.Shape == "vault" {
-				k2 = 1
-			}
-			k3 := math.Max(.3, 1-lowerAngle/30)
-			if lowerRoof.Shape == "flat" || lowerRoof.Shape == "vault" {
-				k3 = 1
-			}
-			m2 = math.Max(.1, .5*k1*k2*k3)
-		}
-		// Point b) of B.8: the contributing distances are the roof widths, when there are no longitudinal skylights.
-		// Per B.8(b), for a lower roof without a parapet, the snow-transport
-		// length must not exceed three times its transverse width.
-		dTransport := math.Min(d, 3*s.Width)
-		mt := 1 + (m1*u+m2*dTransport)/h
-		// S₀ = Sg in appendix B (10.4, note 2). ce and ct affect Sн,
-		// never the B.8 drift geometry, upper bound or applicability.
-		baseQ := s.Ground
-		maxMu := math.Min(2*h/baseQ, 4)
-		if math.Max(u, d) > 48 {
-			maxMu = math.Min(2*h/baseQ, 4+2*math.Min(1, math.Max(0, (math.Max(u, d)-48)/24)))
-		}
-		if mt > maxMu {
-			mt = maxMu
-		}
-		if mt < 1 {
-			mt = 1
-		}
-		b := math.Min(2*h, 16.)
-		if mt > 2*h/baseQ {
-			den := 2*h/baseQ - 1 + 2*m2
-			if den > 0 {
-				b = 2 * h * (mt - 1 + 2*m2) / den
-			}
-		}
-		b = math.Min(b, math.Min(5*h, 16))
-		if b <= 0 {
-			b = math.Min(d, 1)
-		}
-		mStart := 1 - 2*m2
-		if b < d && mt > 2*h/baseQ {
-			mStart = (d - .5*mt*b) / (d - .5*b)
-			if mStart < .2 {
-				mStart = .2
-			}
-		}
-		if mStart < 0 {
-			mStart = 0
-		}
-		prependUpper := func(c SnowCase) SnowCase {
-			if s.Shape == "step" && u > 0 {
-				var part []SnowInterval
-				up := s
-				up.Shape = upperRoof.Shape
-				up.Span = u
-				up.Angle = upperAngle
-				up.Rise = upperRoof.Rise
-				up.SlopeMode = "angle"
-				bases, err := snowCases(up)
-				if err == nil && len(bases) > 0 {
-					for _, v := range bases[0].Intervals {
-						part = append(part, snowMuInterval(v.X1-u, v.X2-u, v.Mu))
-					}
-				} else {
-					part = []SnowInterval{snowMuInterval(-u, 0, 1)}
-				}
-				c.Intervals = append(part, c.Intervals...)
-				c.Note += ". Верхнее покрытие задано независимо; x<0 — верхнее, x≥0 — нижнее"
-			}
-			return c
-		}
-		if lowerRoof.Shape == "mono" || lowerRoof.Shape == "gable" || lowerRoof.Shape == "vault" {
-			subtype := s
-			subtype.Shape = lowerRoof.Shape
-			subtype.Span = d
-			subtype.Angle = lowerAngle
-			subtype.Rise = lowerRoof.Rise
-			subtype.SlopeMode = "angle"
-			if lowerRoof.Shape == "vault" && subtype.Rise > d/2 {
-				return nil, fmt.Errorf("Для нижнего свода необходимо f ≤ d/2")
-			}
-			basics, err := snowCases(subtype)
-			if err != nil {
-				return nil, err
-			}
-			for _, c := range basics {
-				c.Title = "Основное нижнее: " + c.Title
-				c.Note += ". Схема Б.8, перечисление а (альтернатива заносу)"
-				cases = append(cases, prependUpper(c))
-			}
-		} else {
-			add("1. Основное загружение нижнего покрытия", "Б.8, перечисление а; Б.1", "Без местного заноса (отдельный расчётный вариант)", snowMuInterval(0, d, 1))
-			cases[len(cases)-1] = prependUpper(cases[len(cases)-1])
-		}
-		if s.Shape == "step" && u > 0 && upperRoof.Shape != "flat" {
-			top := s
-			top.Shape = upperRoof.Shape
-			top.Span = u
-			top.Angle = upperAngle
-			top.Rise = upperRoof.Rise
-			top.SlopeMode = "angle"
-			if topCases, err := snowCases(top); err == nil && len(topCases) > 1 {
-				for _, tc := range topCases[1:] {
-					parts := make([]SnowInterval, 0, len(tc.Intervals)+2)
-					for _, v := range tc.Intervals {
-						parts = append(parts, snowMuInterval(v.X1-u, v.X2-u, v.Mu))
-					}
-					// The lower roof carries the basic uniform arrangement, not an added drift.
-					parts = append(parts, snowMuInterval(0, d, 1))
-					cases = append(cases, snowCase("Основное верхнее: "+tc.Title, tc.Source, tc.Note+". Вариант верхней кровли рассматривается отдельно от снегового мешка", parts...))
-				}
-			}
-		}
-		// B.8 note 3 explicitly excludes local drift at small height differences.
-		if s.H < baseQ/2 {
-			return cases, nil
-		}
-		parts := []SnowInterval{}
-		n := 30
-		for i := 0; i < n; i++ {
-			x1 := d * float64(i) / float64(n)
-			x2 := d * float64(i+1) / float64(n)
-			x := x1
-			v := mStart
-			if x < b {
-				v = mt + (mStart-mt)*x/b
-			}
-			parts = append(parts, snowMuInterval(x1, x2, v))
-		}
-		add("2. У высокой стены / перепада", "рисунок Б.11; формулы Б.5–Б.6", fmt.Sprintf("μmax=%.3f; b=%.3f м; m₁=%.3f; m₂=%.3f. Перепад от стены слева, локальная эпюра на нижнем покрытии", mt, b, m1, m2), parts...)
-		cases[len(cases)-1] = prependUpper(cases[len(cases)-1])
+		return snowStepGroups(s)
 	case "cone":
 		// B.12, figure B.15 and equations B.12–B.13. Variant 2 is spatial:
 		// μ₂ = C_r2 * (z/r) * sin β, 0≤β≤180°; the meridional epure shown
@@ -875,31 +684,16 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 			return cases, nil
 		}
 		if s.Angle > 7 {
-			c := 0.
-			if s.Angle <= 30 {
-				c = 2.15 * math.Cbrt(s.Angle*math.Pi/180)
-			} else {
-				c = 1.7 * (30 / s.Angle)
-			}
+			c := snowConeDriftCoefficient(s.Angle)
 			radius := L / 2
-			arr := make([]SnowInterval, 0, 80)
-			for i := 0; i < 80; i++ {
-				a := L * float64(i) / 80
-				b := L * float64(i+1) / 80
-				z := (a+b)/2 - radius
-				mu := 0.
-				if z > 0 {
-					mu = c * z / radius
-				}
-				arr = append(arr, snowMuInterval(a, b, mu))
-			}
-			add("2. Пространственный занос: β=90°", "рисунок Б.15, вариант 2; формулы (Б.12), (Б.13)", fmt.Sprintf("Показан только меридиональный разрез при β=90°; пространственный закон μ₂(z,β)=C·(z/r)·sinβ; C=%s. Полное распределение приведено в отдельной полярной таблице Excel.", decimalInput(c, 3)), arr...)
+			arr := []SnowInterval{snowMuInterval(0, radius, 0), snowLinearInterval(radius, L, 0, c)}
+			add("2. Пространственный занос: β=90°", "рисунок Б.15, вариант 2; формулы (Б.12), (Б.13)", fmt.Sprintf("Показан только меридиональный разрез при β=90°; пространственный закон μ₂(z,β)=C·(z/r)·sinβ; C=%s. Полное распределение задано полярными координатами; расчётное сечение линейно.", decimalInput(c, 3)), arr...)
 			p := &cases[len(cases)-1]
 			for i := 0; i <= 12; i++ {
 				r := radius * float64(i) / 12
 				for j := 0; j <= 24; j++ {
 					beta := 360 * float64(j) / 24
-					mu := math.Max(0, c*r/radius*math.Sin(beta*math.Pi/180))
+					mu := c * r / radius * snowLoadedSine(beta)
 					p.Polar = append(p.Polar, SnowPolarPoint{Radius: r, Beta: beta, Mu: mu})
 				}
 			}
@@ -922,17 +716,23 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 			projection = 2 * R
 			r = projection / 2
 		}
-		chartCalc := s
-		chartCalc.Span = projection
-		pointAngle := func(z float64) float64 { return math.Asin(math.Min(1, math.Abs(z)/R)) * 180 / math.Pi }
-		mu1 := func(x float64) float64 { return uniform(pointAngle(x - r)) }
-		v1 := snowResample(chartCalc, mu1, 80)
+		pointAngle := func(z float64) float64 {
+			a := math.Asin(math.Min(1, math.Abs(z)/R)) * 180 / math.Pi
+			for _, critical := range []float64{30, 45, 60} {
+				if math.Abs(a-critical) < 1e-10 {
+					return critical
+				}
+			}
+			return a
+		}
+		mu1 := func(z float64) float64 { return uniform(pointAngle(z)) }
+		v1 := snowDomeProfile(R, r, true, mu1)
 		add("1. Симметричная на сферической крыше", "Б.11, рисунок Б.14, вариант 1; таблица Б.2", fmt.Sprintf("Коэффициент μ1 определяется по местному уклону α; R=%s м, угол у опоры=%s° (при α≥60° μ=0).", decimalInput(R, 3), decimalInput(aEnd, 2)), v1...)
 		if f/d > .05 {
 			cr := 2.55 - math.Exp(.8-14*f/d)
 			r1 := R * math.Sin(math.Pi/6)
 			mu2 := func(z, beta float64) float64 {
-				if math.Sin(beta*math.Pi/180) <= 0 {
+				if snowLoadedSine(beta) <= 0 {
 					return 0
 				}
 				a := pointAngle(z)
@@ -944,37 +744,23 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 				} else if a < 60 {
 					v = 1.5 * (60 - a) / 15
 				}
-				return math.Max(0, v*math.Sin(beta*math.Pi/180))
+				return math.Max(0, v) * snowLoadedSine(beta)
 			}
-			arr := snowResample(chartCalc, func(x float64) float64 {
-				if x <= r {
-					return 0
-				}
-				return mu2(x-r, 90)
-			}, 100)
-			add("2. Пространственный занос на сферической крыше", "Б.11, рисунок Б.14, вариант 2; формула (Б.10)", fmt.Sprintf("μ2(z,β) = Cr1×(z/r1)²×sinβ в пределах z≤r1; Cr1=%s, r1=%s м; за r1 — линейная интерполяция по углу α (30°–60°). Эпюра — сечение β=90°, полная таблица по полярным координатам в Excel.", decimalInput(cr, 4), decimalInput(r1, 3)), arr...)
+			arr := snowDomeProfile(R, r, false, func(z float64) float64 { return mu2(z, 90) })
+			add("2. Пространственный занос на сферической крыше", "Б.11, рисунок Б.14, вариант 2; формула (Б.10)", fmt.Sprintf("μ2(z,β) = Cr1×(z/r1)²×sinβ в пределах z≤r1; Cr1=%s, r1=%s м; за r1 — линейная интерполяция по углу α (30°–60°). Эпюра — сечение β=90°, полное распределение задано полярными координатами.", decimalInput(cr, 4), decimalInput(r1, 3)), arr...)
 			p := &cases[len(cases)-1]
-			for i := 0; i <= 20; i++ {
-				z := r * float64(i) / 20
+			for _, z := range snowRoundTableRadii(r, R, 20) {
 				for j := 0; j <= 24; j++ {
 					beta := 360 * float64(j) / 24
 					p.Polar = append(p.Polar, SnowPolarPoint{Radius: z, Beta: beta, Mu: mu2(z, beta)})
 				}
 			}
-			if s.DomeObstacles {
-				mu3 := func(z, beta float64) float64 {
-					return math.Max(0, 3*math.Sqrt(2*f/d)*math.Sin(3*pointAngle(z)*math.Pi/180)*math.Sin(beta*math.Pi/180))
-				}
-				arr3 := snowResample(chartCalc, func(x float64) float64 {
-					if x <= r {
-						return 0
-					}
-					return mu3(x-r, 90)
-				}, 100)
+			if s.DomeObstacles || !s.Exposed {
+				mu3 := func(z, beta float64) float64 { return snowDomeVariant3(f, d, pointAngle(z), beta) }
+				arr3 := snowDomeProfile(R, r, false, func(z float64) float64 { return mu3(z, 90) })
 				add("3. Занос при препятствиях или шероховатости", "Б.11, рисунок Б.14, вариант 3; формула (Б.11)", "Вариант для шероховатых покрытий, фонарей, снегозадерживающих преград или защищённости от ветра; μ2=3√(2f/d)·sin(3α)·sinβ. Эпюра — только меридиональное сечение β=90°.", arr3...)
 				p3 := &cases[len(cases)-1]
-				for i := 0; i <= 20; i++ {
-					z := r * float64(i) / 20
+				for _, z := range snowRoundTableRadii(r, R, 20) {
 					for j := 0; j <= 24; j++ {
 						beta := 360 * float64(j) / 24
 						p3.Polar = append(p3.Polar, SnowPolarPoint{Radius: z, Beta: beta, Mu: mu3(z, beta)})
@@ -1009,11 +795,22 @@ func snowEdgeAtAbutment(p SnowRoofPart, rightEnd bool) float64 {
 	return p.RoofHeight - math.Abs(p.Rise)
 }
 
+func snowLowerCanopyForPair(left, right SnowRoofPart, leftCanopy, rightCanopy bool) bool {
+	a, b := snowEdgeAtAbutment(left, true), snowEdgeAtAbutment(right, false)
+	if a < b-1e-6 {
+		return leftCanopy
+	}
+	if b < a-1e-6 {
+		return rightCanopy
+	}
+	return false
+}
+
 // snowPairedCases forms one horizontal axis for two independent neighbouring roof
 // profiles. The same-level and step cases remain alternatives, never added.
 func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	right := *s.RightRoof
-	left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight, Width: s.Width, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, WarmRoof: s.WarmRoof}
+	left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight, Width: s.Width, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, LanternRise: s.LanternRise, WarmRoof: s.WarmRoof, Transport: s.LeftTransport}
 	// The abutment is at the RIGHT end of the left roof and LEFT end of the right roof.
 	left.EdgeLevel = snowEdgeAtAbutment(left, true)
 	if right.RoofHeight > 0 {
@@ -1036,6 +833,7 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 		x.Count = 2
 		x.SkylightWidth = p.SkylightWidth
 		x.H = p.LanternHeight
+		x.LanternRise = p.LanternRise
 		x.WarmRoof = p.WarmRoof
 		x.RoofHeight = p.RoofHeight
 		if p.Width > 0 {
@@ -1051,10 +849,41 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	if err != nil {
 		return nil, err
 	}
+	if s.StepGap > 1.5 && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 {
+		var independent []SnowCase
+		for i, p := range []SnowRoofPart{left, right} {
+			group := []string{"Левое покрытие (независимое)", "Правое покрытие (независимое)"}[i]
+			x := snowPartCalc(s, p)
+			if i == 0 {
+				x.Cases = lc
+			} else {
+				x.Cases = rc
+			}
+			for _, v := range snowPresentations(x) {
+				for j, c := range v.Cases {
+					c.LocalRoof = &p
+					c.RoofGroup = group
+					if j < len(v.Zones) {
+						c.LanternGroup = group + " · " + v.Title
+						c.LanternZone = v.Zones[j]
+					}
+					independent = append(independent, c)
+				}
+			}
+		}
+		return independent, nil
+	}
+	if s.StepGap == 0 && left.Shape == "skylight" && right.Shape == "skylight" && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 && math.Abs(left.Width-right.Width) <= 1e-6 {
+		if grouped := snowAlignedLanternCases(left, right, lc, rc); len(grouped) > 0 {
+			return grouped, nil
+		}
+	}
 	move := func(parts []SnowInterval, delta float64) []SnowInterval {
 		out := make([]SnowInterval, 0, len(parts))
 		for _, v := range parts {
-			out = append(out, snowMuInterval(v.X1+delta, v.X2+delta, v.Mu))
+			v.X1 += delta
+			v.X2 += delta
+			out = append(out, v)
 		}
 		return out
 	}
@@ -1071,44 +900,14 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	for i := 1; i < len(rc); i++ {
 		out = append(out, combine(fmt.Sprintf("Правый пролёт: %s", rc[i].Title), rc[i].Source, rc[i].Note, lc[0], rc[i]))
 	}
-	// Two adjacent longitudinal lanterns can both exhibit uneven snow
-	// distributions. The previous implementation only varied one roof at a
-	// time and missed the documented C+C case (mu2 on BOTH side strips).
-	// Combine corresponding exposure zones A/A and C/C; do not arbitrarily
-	// mix A and C without the longitudinal alignment geometry.
-	if left.Shape == "skylight" && right.Shape == "skylight" {
-		zone := func(c SnowCase) string {
-			if strings.HasPrefix(c.Title, "1A.") || strings.HasPrefix(c.Title, "2A.") {
-				return "A"
-			}
-			if strings.HasPrefix(c.Title, "1C.") || strings.HasPrefix(c.Title, "2C.") {
-				return "C"
-			}
-			return ""
-		}
-		for i := 1; i < len(lc); i++ {
-			zi := zone(lc[i])
-			if zi == "" {
-				continue
-			}
-			for j := 1; j < len(rc); j++ {
-				if zone(rc[j]) != zi {
-					continue
-				}
-				out = append(out, combine(
-					fmt.Sprintf("Оба фонаря, зона %s: левый %s + правый %s", zi, lc[i].Title, rc[j].Title),
-					"СП 20.13330.2016, Б.3, рисунок Б.5 (совместное рассмотрение одного продольного участка)",
-					"Совместное альтернативное загружение при совпадении продольных зон фонарей; для смещённых фонарей требуется проверить их положение в плане.",
-					lc[i], rc[j]))
-			}
-		}
-	}
+	// Offset lantern ends are outside the automatic combined-zone model (Н-02.3).
 	if math.Abs(left.EdgeLevel-right.EdgeLevel) > 1e-6 {
 		step := s
 		step.RightRoof = nil
 		step.Shape = "step"
 		step.CE = 1
 		isLeftHigh := left.EdgeLevel > right.EdgeLevel
+		step.StepWallAtRight = !isLeftHigh
 		if isLeftHigh {
 			step.UpperRoof = left
 			step.LowerRoof = right
@@ -1117,13 +916,17 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 			step.LowerRoof = left
 		}
 		step.H = step.UpperRoof.EdgeLevel - step.LowerRoof.EdgeLevel
+		if g := step.UpperRoof.Transport; g != nil {
+			step.H += g.SolidParapetHeight
+		}
 		step.Upper = step.UpperRoof.Span
 		step.Lower = step.LowerRoof.Span
-		// With longitudinal lanterns B.8 specifies l' = max(0,l* - 2d).
-		// Their position within each roof is not explicitly captured in this model.
-		// Full lengths are retained as a conservative bound; never describe the
-		// result as an independently verified spatial lantern-step combination.
 		step.LowerShape = step.LowerRoof.Shape
+		if !isLeftHigh && step.LowerRoof.Shape == "mono" && step.LowerRoof.Transport == nil {
+			g := snowTransportDefault(step.LowerRoof)
+			g.ReverseBeta = !g.ReverseBeta
+			step.LowerRoof.Transport = &g
+		}
 		if step.LowerRoof.Width > 0 {
 			step.Width = step.LowerRoof.Width
 		}
@@ -1134,31 +937,7 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 		if err != nil {
 			return nil, fmt.Errorf("перепад между пролётами: %w", err)
 		}
-		for _, c := range stepCases {
-			if !strings.Contains(c.Title, "У высокой стены / перепада") {
-				continue
-			}
-			c.Title = "Занос у перепада высот: " + c.Title
-			if left.Shape == "skylight" || right.Shape == "skylight" {
-				c.Note += " ПРЕДВАРИТЕЛЬНО: длина снегопереноса принята без сокращения продольным фонарём; требуется уточнить по Б.8 с фактическим расположением фонарей."
-			}
-			if isLeftHigh {
-				for i := range c.Intervals {
-					c.Intervals[i].X1 += left.Span
-					c.Intervals[i].X2 += left.Span
-				}
-			} else {
-				for i := range c.Intervals {
-					v := &c.Intervals[i]
-					x1 := v.X1
-					x2 := v.X2
-					v.X1 = left.Span - x2
-					v.X2 = left.Span - x1
-				}
-			}
-			sort.Slice(c.Intervals, func(i, j int) bool { return c.Intervals[i].X1 < c.Intervals[j].X1 })
-			out = append(out, c)
-		}
+		return stepCases, nil
 	}
 	return out, nil
 }
@@ -1168,18 +947,21 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 // a reduction. SP 20.13330.2016 clauses 10.5-10.11, 11.1.6.
 func SnowEnvironment(s SnowCalc) SnowCalc {
 	s.CE, s.CT = 1, 1
+	if s.Shape == "hanging" {
+		return s
+	}
 	// A single thermal coefficient cannot describe two different roofs.
 	// Reduction is allowed only when BOTH roof segments satisfy 10.10;
 	// for unlike constructions ct=1 is intentionally conservative.
-	if s.RightRoof != nil && s.RightRoof.Shape != "none" && s.WarmRoof && s.RightRoof.WarmRoof && snowRoofGradient(s) > .03 && s.RightRoof.Rise/s.RightRoof.Span > .03 {
+	if s.RightRoof != nil && s.RightRoof.Shape != "none" && s.WarmRoof && s.RightRoof.WarmRoof && snowRoofGradient(s) > .03 && snowRoofGradient(snowPartCalc(s, *s.RightRoof)) > .03 {
 		s.CT = .8
 	}
-	if s.RightRoof == nil && s.WarmRoof && snowRoofGradient(s) > .03 {
+	if (s.RightRoof == nil || s.RightRoof.Shape == "none") && s.WarmRoof && snowRoofGradient(s) > .03 {
 		// The UI checkbox explicitly confirms uninsulated, high heat output and drainage.
 		s.CT = .8
 	}
 	// 10.9: reduction unavailable if T January > -5, or if temperature not known.
-	if !s.Exposed || !s.JanuarySet || s.JanuaryTemp > -5 {
+	if !s.Exposed || snowTerrainC(s) || !s.JanuarySet || s.JanuaryTemp > -5 {
 		return s
 	}
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" {
@@ -1293,6 +1075,33 @@ func snowRoofGradient(s SnowCalc) float64 {
 }
 func (s SnowCalc) ReducedApplicable() bool { return s.JanuarySet && s.JanuaryTemp <= -5 }
 func SnowCompute(s SnowCalc) (SnowCalc, error) {
+	if s.RoofAssembly != nil {
+		return snowAssemblyCompute(s)
+	}
+	if snowSpecialShape(s.Shape) {
+		return snowSpecialCompute(s)
+	}
+	s.B14 = nil
+	s.Slide = nil
+	s.B14Result = nil
+	s.SlideResult = nil
+	if s.Shape == "hanging" {
+		s.Angle, s.Rise = 0, 0
+		s.WarmRoof = false
+	}
+	if s.Shape == "double_step" {
+		g, e := snowDoubleStepParts(s)
+		if e != nil {
+			return s, e
+		}
+		s.Span = g.Left.Span + g.Middle.Span + g.Right.Span
+		s.Width = g.Middle.Width
+		s.RoofHeight = math.Max(g.Left.RoofHeight, g.Right.RoofHeight)
+		s.RightRoof = nil
+		s.Angle = 0
+		s.Rise = 0
+		s.H = 0
+	}
 	if s.Shape == "sphere_cone" {
 		if s.BetaStep == 0 {
 			s.BetaStep = 15
@@ -1310,6 +1119,7 @@ func SnowCompute(s SnowCalc) (SnowCalc, error) {
 		return s, err
 	}
 	cases = snowAddSectorPartialCases(s, cases)
+	snowRoundCasesCE(s, cases)
 	s.Cases = cases
 	return s, nil
 }
@@ -1319,9 +1129,7 @@ func (s SnowCalc) QReduced(mu float64) float64 { return .5 * s.Ground * mu }
 func (s SnowCalc) MaxMu(c SnowCase) float64 {
 	max := c.PeakMu
 	for _, in := range c.Intervals {
-		if in.Mu > max {
-			max = in.Mu
-		}
+		max = math.Max(max, in.maxMu())
 	}
 	return max
 }
@@ -1329,6 +1137,9 @@ func (s SnowCalc) ReportName() string {
 	return "Снеговая нагрузка: " + snowShapeTitle(s.Shape)
 }
 func (s SnowCalc) FormulaLines() []string {
+	if snowSpecialShape(s.Shape) {
+		return snowSpecialNotes(s)
+	}
 	lines := []string{fmt.Sprintf("Sн = μ·ce·ct·Sg = μ × %s × %s × %s кПа (п. 10.1 СП 20.13330.2016)", decimalInput(s.CE, 3), decimalInput(s.CT, 3), decimalInput(s.Ground, 3)), fmt.Sprintf("Sр = γf·Sн; γf = %s (п. 10.12 СП 20.13330.2016)", decimalInput(s.Gamma, 3)), fmt.Sprintf("Высота до конька H = %s м; ce = %s; ct = %s; тепловыделение: %s", decimalInput(s.RoofHeight, 2), decimalInput(s.CE, 3), decimalInput(s.CT, 3), yesSnow(s.WarmRoof)), "Нагрузки относятся к горизонтальной проекции покрытия (п. 10.1 СП 20.13330.2016)."}
 	if s.ReducedApplicable() {
 		lines = append(lines, "Пониженная нормативная: 0,5·μ·Sg; ce=ct=1 (п. 10.11 СП 20.13330.2016)")

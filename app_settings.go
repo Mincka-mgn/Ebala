@@ -10,6 +10,7 @@ type AppSettings struct {
 	SaveMode    string `json:"save_mode"` // last or fixed
 	FixedFolder string `json:"fixed_folder,omitempty"`
 	LastFolder  string `json:"last_folder,omitempty"`
+	LastProject string `"json:"last_project,omitempty"`
 }
 
 var appSettings = AppSettings{SaveMode: "last"}

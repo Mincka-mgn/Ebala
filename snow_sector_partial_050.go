@@ -14,6 +14,9 @@ func snowAddSectorPartialCases(s SnowCalc, cases []SnowCase) []SnowCase {
 	if len(cases) == 0 {
 		return cases
 	}
+	if s.Shape == "dome" {
+		return snowDomeSectorCases(s, cases)
+	}
 	if s.Shape != "cone" && s.Shape != "dome" && s.Shape != "sphere_cone" {
 		return cases
 	}
@@ -32,6 +35,14 @@ func snowAddSectorPartialCases(s SnowCalc, cases []SnowCase) []SnowCase {
 		return cases
 	}
 	base := cases[0]
+	if s.Shape == "cone" && s.Angle >= 60 {
+		return cases
+	}
+	var coneQuarter *SnowCase
+	if s.Shape == "cone" && len(cases) > 1 {
+		c := snowConeQuarter(cases[1])
+		coneQuarter = &c
+	}
 	type span struct{ start, end int }
 	sectors := []span{{0, 180}, {180, 360}, {0, 90}, {90, 180}, {180, 270}, {270, 360}}
 	for _, sect := range sectors {
@@ -70,10 +81,16 @@ func snowAddSectorPartialCases(s SnowCalc, cases []SnowCase) []SnowCase {
 		}
 		cases = append(cases, c)
 	}
+	if coneQuarter != nil {
+		cases = append(cases, *coneQuarter)
+	}
 	return cases
 }
 
 func snowPartialSectorBounds(c SnowCase) (float64, float64, bool) {
+	if c.Sector != nil {
+		return c.Sector.Start, c.Sector.End, true
+	}
 	if !strings.HasPrefix(c.Title, "Частичное загружение: сектор ") {
 		return 0, 0, false
 	}

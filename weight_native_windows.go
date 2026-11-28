@@ -467,9 +467,14 @@ func weightDisplayValues(r WeightRow) []string {
 	return []string{r.Name, mode, thick, den, decimalInput(r.NormKgf(), 1), decimalInput(r.Gamma, 4), decimalInput(r.NormKgf()*r.Gamma, 1), "Удалить"}
 }
 
+var weightSkipSnapshot bool
+
 func weightRememberSnapshot() {
 	w := weightCurrent()
 	weightTotals()
+	if weightSkipSnapshot {
+		return
+	}
 	if activePage != "weight" || len(w.Rows) == 0 || w.Validate() != nil {
 		return
 	}
@@ -780,32 +785,20 @@ func weightImportCustom() {
 }
 func weightSaveProject() {
 	path := chooseSave("ebala", "Проект Ебалы", "Расчёт.ebala", false)
-	if path == "" {
-		return
-	}
-	if e := project.Save(path); e != nil {
-		message(e.Error(), true)
-	} else {
-		message("Расчёт сохранён.", false)
+	if path != "" {
+		weightNameSave()
+		saveProjectFromWindow(path)
 	}
 }
+
 func weightOpenProject() {
 	path := chooseSave("ebala", "Проект Ебалы", "", true)
-	if path == "" {
-		return
+	if path != "" {
+		openProjectInWindow(path)
 	}
-	p, e := LoadProject(path)
-	if e != nil {
-		message(e.Error(), true)
-		return
-	}
-	project = p
-	// Projects from 0.03 are converted only when opened, not in a new session.
-	weightRenderRows(-1)
-	refreshClimateUI()
-	message("Проект открыт.", false)
 }
-func weightExport(kind string) {
+func weightExport(mode wordReportMode) {
+	kind := "docx"
 	w := *weightCurrent()
 	w.Name = strings.TrimSpace(get(900))
 
@@ -813,15 +806,12 @@ func weightExport(kind string) {
 		message(e.Error(), true)
 		return
 	}
-	path := chooseSave(kind, "Отчёт "+strings.ToUpper(kind), "Собственный вес."+kind, false)
+	path := chooseSave(kind, "Отчёт "+strings.ToUpper(kind), mode.filename("Собственный вес"), false)
 	if path == "" {
 		return
 	}
 	saveAndNotify(path, func(file string) error {
-		if kind == "xlsx" {
-			return ExportWeightExcel(w, file)
-		}
-		return ExportWeightWord(w, file)
+		return ExportWeightWordMode(w, file, mode)
 	})
 }
 func weightNameSave() {
@@ -857,16 +847,15 @@ func weightAction(id int) bool {
 	case 918:
 		weightImportCustom()
 	case 919:
-		weightNameSave()
 		weightSaveProject()
 	case 920:
 		weightOpenProject()
 	case 921:
 		weightNameSave()
-		weightExport("xlsx")
+		weightExport(wordReportBrief)
 	case 922:
 		weightNameSave()
-		weightExport("docx")
+		weightExport(wordReportFull)
 	case 923:
 		weightTotals()
 	case 955:
@@ -1032,9 +1021,10 @@ func weightPageEntered() {
 }
 func weightFooter() {
 	button(955, "Сбросить нагрузки", 20, 810, 218, 36)
+	devTestButton(devWeightTest, 20, 810, 95, 36)
 	button(956, "Сохранить в ведомость и новый расчёт", 249, 810, 398, 36)
-	button(921, "Расчёт Excel", 658, 810, 219, 36)
-	button(922, "Отчёт Word", 888, 810, 220, 36)
+	button(921, "Word кратко", 658, 810, 219, 36)
+	button(922, "Word полный", 888, 810, 220, 36)
 }
 func buildWeightNative() {
 	buildingPage = "weight"

@@ -12,74 +12,74 @@ import (
 )
 
 const (
-	tempHubSP20          = 12001
-	tempHubSP35          = 12002
-	tempHubCrane         = 12003
-	tempProject          = 12004
-	tempHome             = 12008
-	tempHubBack          = 12009
-	tempReportWord       = 12007
-	tempReportExcel      = 12010
-	tempDel              = 12006
-	tempChosen           = 12050
-	tempCraneChosen      = 12051
-	tempSp20Chosen       = 12052
-	tempSp35Chosen       = 12053
-	tempCraneLocalChosen = 12054
-	tempSP20Category     = 12101
-	tempSP20Search       = 12102
-	tempSP20List         = 12103
-	tempSP20Detail       = 12104
-	tempSP20Add          = 12105
-	tempSP20Coef         = 12106
-	tempSP20Back         = 12107
-	tempSP20Count        = 12108
-	tempSP20Mode         = 12109
-	tempSP20Area         = 12110
-	tempSP20Floors       = 12111
-	tempSP20Remove       = 12112
-	tempSP20CustomName   = 12113
-	tempSP20CustomLoad   = 12114
-	tempSP20CustomGamma  = 12115
-	tempSP20CustomInfo   = 12116
-	tempSP20AreaHelp     = 12117
-	tempSP20NewRow       = 12118
-	tempReportWordLocal  = 12119
-	tempReportExcelLocal = 12120
-	tempTransportChosen  = 12121
-	tempCraneDeleteRow   = 12122
-	tempRowEdit          = 12123
-	tempSP35Category     = 12200
-	tempSP35Search       = 12201
-	tempSP35List         = 12202
-	tempSP35Detail       = 12203
-	tempSP35Add          = 12204
-	tempSP35Back         = 12205
-	tempSP35Remove       = 12206
-	tempSP35Image        = 12210
-	tempSP35Gamma        = 12211
-	tempSP35Length       = 12212
-	tempSP20Preview      = 12213
-	tempCraneCount       = 12300
-	tempCraneFirst       = 12310
-	tempCraneSecond      = 12320
-	tempCraneApply       = 12330
-	tempCraneBack        = 12331
-	tempCranePick1       = 12332
-	tempCranePick2       = 12333
-	tempCraneRemove      = 12334
-	tempCraneAdd         = 12335
-	tempCraneDelete      = 12336
-	tempCraneDuplicate   = 12337
-	tempCraneUnit        = 12338
-	tempCraneCatalog     = 12400
-	tempCraneCap         = 12401
-	tempCraneSpan        = 12402
-	tempCraneHeight      = 12403
-	tempCraneList        = 12404
-	tempCraneDetail      = 12405
-	tempCraneUse         = 12406
-	tempCraneCancel      = 12407
+	tempHubSP20             = 12001
+	tempHubSP35             = 12002
+	tempHubCrane            = 12003
+	tempProject             = 12004
+	tempHome                = 12008
+	tempHubBack             = 12009
+	tempReportWord          = 12007
+	tempReportWordFull      = 12010
+	tempDel                 = 12006
+	tempChosen              = 12050
+	tempCraneChosen         = 12051
+	tempSp20Chosen          = 12052
+	tempSp35Chosen          = 12053
+	tempCraneLocalChosen    = 12054
+	tempSP20Category        = 12101
+	tempSP20Search          = 12102
+	tempSP20List            = 12103
+	tempSP20Detail          = 12104
+	tempSP20Add             = 12105
+	tempSP20Coef            = 12106
+	tempSP20Back            = 12107
+	tempSP20Count           = 12108
+	tempSP20Mode            = 12109
+	tempSP20Area            = 12110
+	tempSP20Floors          = 12111
+	tempSP20Remove          = 12112
+	tempSP20CustomName      = 12113
+	tempSP20CustomLoad      = 12114
+	tempSP20CustomGamma     = 12115
+	tempSP20CustomInfo      = 12116
+	tempSP20AreaHelp        = 12117
+	tempSP20NewRow          = 12118
+	tempReportWordLocal     = 12119
+	tempReportWordFullLocal = 12120
+	tempTransportChosen     = 12121
+	tempCraneDeleteRow      = 12122
+	tempRowEdit             = 12123
+	tempSP35Category        = 12200
+	tempSP35Search          = 12201
+	tempSP35List            = 12202
+	tempSP35Detail          = 12203
+	tempSP35Add             = 12204
+	tempSP35Back            = 12205
+	tempSP35Remove          = 12206
+	tempSP35Image           = 12210
+	tempSP35Gamma           = 12211
+	tempSP35Length          = 12212
+	tempSP20Preview         = 12213
+	tempCraneCount          = 12300
+	tempCraneFirst          = 12310
+	tempCraneSecond         = 12320
+	tempCraneApply          = 12330
+	tempCraneBack           = 12331
+	tempCranePick1          = 12332
+	tempCranePick2          = 12333
+	tempCraneRemove         = 12334
+	tempCraneAdd            = 12335
+	tempCraneDelete         = 12336
+	tempCraneDuplicate      = 12337
+	tempCraneUnit           = 12338
+	tempCraneCatalog        = 12400
+	tempCraneCap            = 12401
+	tempCraneSpan           = 12402
+	tempCraneHeight         = 12403
+	tempCraneList           = 12404
+	tempCraneDetail         = 12405
+	tempCraneUse            = 12406
+	tempCraneCancel         = 12407
 )
 
 var tempCatalogData TempCatalog
@@ -1076,8 +1076,8 @@ func tempAction(id int) bool {
 		tempCraneSelectRow(craneActiveRow)
 		return true
 
-	case tempReportWord, tempReportExcel, tempReportWordLocal, tempReportExcelLocal:
-		local := id == tempReportWordLocal || id == tempReportExcelLocal
+	case tempReportWord, tempReportWordFull, tempReportWordLocal, tempReportWordFullLocal:
+		local := id == tempReportWordLocal || id == tempReportWordFullLocal
 		report := tempSections
 		if !local {
 			compositionEntered()
@@ -1148,23 +1148,17 @@ func tempAction(id int) bool {
 			message("Ведомость пуста. Добавьте хотя бы одну нагрузку.", true)
 			return true
 		}
-		ext := "docx"
-		name := fileBase + ".docx"
-		pattern := "Word"
-		if id == tempReportExcel || id == tempReportExcelLocal {
-			ext = "xlsx"
-			name = fileBase + ".xlsx"
-			pattern = "Excel"
+		mode := wordReportFull
+		if id == tempReportWord || id == tempReportWordLocal {
+			mode = wordReportBrief
 		}
+		ext, name, pattern := "docx", mode.filename(fileBase), "Word"
 		path := chooseSave(ext, pattern, name, false)
 		if path == "" {
 			return true
 		}
 		saveAndNotify(path, func(file string) error {
-			if id == tempReportWord || id == tempReportWordLocal {
-				return exportTempWord(report, file)
-			}
-			return exportTempExcel(report, file)
+			return exportTempWordMode(report, file, mode)
 		})
 		return true
 	}
@@ -1186,8 +1180,8 @@ func tempBuildPages() {
 	heading("РАСЧЁТНЫЕ СХЕМЫ, ВКЛЮЧЁННЫЕ В ОБЩИЙ ОТЧЁТ", 25, 177, 1000, 30)
 	tempTable(reportCompositionList, 25, 216, 1085, 550, []string{"№", "Раздел", "Расчётная схема", "Править", "Удалить"}, []int{45, 245, 615, 100, 80})
 	button(tempHome, "На главную", 25, 792, 200, 40)
-	button(tempReportWord, "Общий отчёт Word", 635, 792, 215, 40)
-	button(tempReportExcel, "Общий расчёт Excel", 865, 792, 245, 40)
+	button(tempReportWord, "Word кратко", 635, 792, 215, 40)
+	button(tempReportWordFull, "Word полный", 865, 792, 245, 40)
 	buildingPage = "temp_sp20"
 	navigation("СП 20.13330.2016 · Временные нагрузки", "Выберите помещение слева. Нормативное значение видно в таблице.")
 	label("Категория", 25, 102, 170, 22)
@@ -1217,8 +1211,8 @@ func tempBuildPages() {
 	tempBottomTable(tempSp20Chosen, false, 630)
 	button(tempSaveNew, "Сохранить в ведомость и новый расчёт", 25, 758, 373, 30)
 	button(tempResetCurrent, "Сбросить нагрузки", 410, 758, 185, 30)
-	tempLocalWordButtons["temp_sp20"] = button(tempReportWordLocal, "Отчёт Word", 635, 792, 217, 38)
-	tempLocalExcelButtons["temp_sp20"] = button(tempReportExcelLocal, "Отчёт Excel", 865, 792, 245, 38)
+	tempLocalWordButtons["temp_sp20"] = button(tempReportWordLocal, "Word кратко", 635, 792, 217, 38)
+	tempLocalWordFullButtons["temp_sp20"] = button(tempReportWordFullLocal, "Word полный", 865, 792, 245, 38)
 	buildingPage = "temp_sp35"
 	navigation("СП 35 · Транспортные нагрузки", "Выберите вид транспорта и нагрузочную схему")
 	label("Вид транспорта", 25, 102, 240, 22)
@@ -1236,8 +1230,8 @@ func tempBuildPages() {
 	tempTransportTable(tempSp35Chosen, 620)
 	button(tempSaveNew, "Сохранить в ведомость и новый расчёт", 25, 758, 373, 30)
 	button(tempResetCurrent, "Сбросить нагрузки", 410, 758, 185, 30)
-	tempLocalWordButtons["temp_sp35"] = button(tempReportWordLocal, "Отчёт Word", 635, 790, 215, 42)
-	tempLocalExcelButtons["temp_sp35"] = button(tempReportExcelLocal, "Отчёт Excel", 865, 790, 245, 42)
+	tempLocalWordButtons["temp_sp35"] = button(tempReportWordLocal, "Word кратко", 635, 790, 215, 42)
+	tempLocalWordFullButtons["temp_sp35"] = button(tempReportWordFullLocal, "Word полный", 865, 790, 245, 42)
 	buildingPage = "temp_cranes"
 	navigation("Мостовые краны", "Двойной щелчок по ячейке для редактирования. Нагрузки и расстояния через пробел или ;")
 	heading("КРАНЫ", 25, 97, 1085, 29)
@@ -1253,8 +1247,9 @@ func tempBuildPages() {
 	label("Число колёс задаётся для одной нитки пути; разделитель значений — пробел либо точка с запятой.", 25, 632, 1080, 27)
 	button(craneSetSaveNew, "Сохранить в ведомость и новый расчёт", 25, 680, 405, 39)
 	button(craneSetResetCurrent, "Сбросить нагрузки", 440, 680, 200, 39)
-	tempLocalWordButtons["temp_cranes"] = button(tempReportWordLocal, "Отчёт Word", 690, 744, 195, 38)
-	tempLocalExcelButtons["temp_cranes"] = button(tempReportExcelLocal, "Отчёт Excel", 901, 744, 209, 38)
+	devTestButton(devCraneTest, 25, 744, 95, 34)
+	tempLocalWordButtons["temp_cranes"] = button(tempReportWordLocal, "Word кратко", 690, 744, 195, 38)
+	tempLocalWordFullButtons["temp_cranes"] = button(tempReportWordFullLocal, "Word полный", 901, 744, 209, 38)
 	buildingPage = "temp_crane_pick"
 	navigation("Подбор мостового крана", "Выберите источник и характеристики типового крана")
 	label("Источник", 25, 105, 150, 21)

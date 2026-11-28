@@ -160,6 +160,10 @@ func ExportSiteExcel(s Site, path string) error {
 }
 
 func ExportSiteWord(s Site, path string) error {
+	return ExportSiteWordMode(s, path, wordReportFull)
+}
+
+func ExportSiteWordMode(s Site, path string, mode wordReportMode) error {
 	rows, err := siteReportRows(s)
 	if err != nil {
 		return err

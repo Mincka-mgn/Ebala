@@ -78,6 +78,8 @@ func snowExcelSampleNodes(s SnowCalc) []string {
 		a := cf + "$B$23"
 		b1 := cf + "$B$25"
 		return []string{"0", "(" + b + "-" + b1 + ")", b, "(" + b + "+" + a + ")", "(" + b + "+" + a + "+" + b1 + ")", end}
+	case "parapet":
+		return []string{start, "MIN(" + end + ",2*" + src + "$B$15,16)", "MIN(" + end + ",2*" + src + "$B$15)", end}
 	case "step", "wall":
 		return []string{start, "0", "MIN(" + cf + "$B$36," + end + ")", end}
 	case "vault":
