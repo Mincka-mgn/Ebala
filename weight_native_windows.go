@@ -785,49 +785,17 @@ func weightImportCustom() {
 }
 func weightSaveProject() {
 	path := chooseSave("ebala", "Проект Ебалы", "Расчёт.ebala", false)
-	if path == "" {
-		return
-	}
-	snowAssemblyStoreDraft()
-	if e := project.Save(path); e != nil {
-		message(e.Error(), true)
-	} else {
-		message("Расчёт сохранён.", false)
+	if path != "" {
+		weightNameSave()
+		saveProjectFromWindow(path)
 	}
 }
+
 func weightOpenProject() {
 	path := chooseSave("ebala", "Проект Ебалы", "", true)
-	if path == "" {
-		return
+	if path != "" {
+		openProjectInWindow(path)
 	}
-	p, e := LoadProject(path)
-	if e != nil {
-		message(e.Error(), true)
-		return
-	}
-	if !devTestEnabled {
-		experimental := p.SnowCalc != nil && p.SnowCalc.RoofAssembly != nil
-		for _, block := range p.SavedBlocks {
-			experimental = experimental || block.Snow != nil && block.Snow.RoofAssembly != nil
-		}
-		if experimental {
-			message("В проекте есть расчёты экспериментального конструктора кровель. Откройте проект в тестовой сборке Ebala.", true)
-			return
-		}
-	}
-	project = p
-	if devTestEnabled {
-		snowAssemblyReset()
-		snowDraft = snowBlankDraft()
-		snowCurrentBlockID = 0
-		if p.SnowDraft.valid() {
-			snowCurrentBlockID = p.SnowDraft.BlockID
-		}
-	}
-	// Projects from 0.03 are converted only when opened, not in a new session.
-	weightRenderRows(-1)
-	refreshClimateUI()
-	message("Проект открыт.", false)
 }
 func weightExport(mode wordReportMode) {
 	kind := "docx"
@@ -879,7 +847,6 @@ func weightAction(id int) bool {
 	case 918:
 		weightImportCustom()
 	case 919:
-		weightNameSave()
 		weightSaveProject()
 	case 920:
 		weightOpenProject()

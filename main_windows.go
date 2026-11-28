@@ -39,7 +39,7 @@ var (
 	pGetOpen     = c32.NewProc("GetOpenFileNameW")
 )
 
-const ebalaVersion = "0.65.19"
+const ebalaVersion = "0.65.20"
 const ebalaTitle = "Ebala " + ebalaVersion + " (бета)"
 
 const (
@@ -626,85 +626,15 @@ func runAction(id int) {
 	case 301:
 		windCalculate()
 	case 302:
-		if activePage == "wind" {
-			if err := syncWind(); err != nil {
-				message(err.Error(), true)
-				return
-			}
-		}
 		path := chooseSave("json", "Проект расчёта (JSON)", "Расчёт нагрузок.json", false)
-		if path == "" {
-			return
+		if path != "" {
+			saveProjectFromWindow(path)
 		}
-		compositionEntered()
-		saved, e := writeWithLockFallback(path, project.Save)
-		if e != nil {
-			message(e.Error(), true)
-			return
-		}
-		reportDidSave(saved)
-		message("Проект сохранён:\n"+saved, false)
 	case 303:
 		path := chooseSave("json", "Проект расчёта (JSON)", "", true)
-		if path == "" {
-			return
+		if path != "" {
+			openProjectInWindow(path)
 		}
-		p, err := LoadProject(path)
-		if err != nil {
-			message(err.Error(), true)
-			return
-		}
-		project = p
-		snowCurrentBlockID = 0
-		iceCurrentBlockID = 0
-		weightCurrentBlockID = 0
-		for _, block := range project.SavedBlocks {
-			switch block.Kind {
-			case "snow":
-				snowCurrentBlockID = block.ID
-			case "ice":
-				iceCurrentBlockID = block.ID
-			case "weight":
-				if block.WeightCalc != nil {
-					weightCurrentBlockID = block.ID
-				}
-			}
-		}
-		tempSections.Sections = nil
-		craneSetCurrentID = 0
-		craneNewSetRequested = false
-		cranePlaceCurrentBlockID = 0
-		cranePlaceResult = CranePlacementResult{}
-		for _, b := range p.SavedBlocks {
-			if b.Temporary != nil {
-				tempSections.Sections = append(tempSections.Sections, *b.Temporary)
-			}
-			if b.Kind == "crane_set" {
-				craneSetCurrentID = b.ID
-			}
-		}
-		if craneSetCurrentID > 0 {
-			for _, b := range p.SavedBlocks {
-				if b.ID == craneSetCurrentID {
-					tempSections.Sections = append(tempSections.Sections, b.CraneSet...)
-					break
-				}
-			}
-		}
-		project.WindOverride = p.WindOverride
-		if p.WindDraft != nil {
-			windDraft = *p.WindDraft
-			windUnit = "kpa"
-			if windDraft.DisplayUnit == "kgf" {
-				windUnit = "kgf"
-			}
-		} else {
-			windDraft = windBlankDraft(p.Site.WindZone)
-		}
-		windCurrentBlockID = 0
-		windCurrentResult = nil
-		refresh()
-		message("Проект открыт", false)
 	case 304, 305:
 		mode := wordReportModeFor(id, 304)
 		if activePage == "wind" {
@@ -1015,6 +945,10 @@ func main() {
 	loadSeismicCatalog()
 	project.Weight = &WeightCalc{Rows: []WeightRow{}}
 	buildUI()
+	if !devTestEnabled && appSettings.LastProject != "" {
+		// A moved or unavailable file leaves the normal empty project.
+		_ = loadProjectForWindow(appSettings.LastProject)
+	}
 	pShow.Call(hwnd, 1)
 	pUpdate.Call(hwnd)
 	var m msg
