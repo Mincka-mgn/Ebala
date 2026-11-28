@@ -176,7 +176,7 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 			return nil, err
 		}
 	}
-	dims := snowDiagramPoints(c)
+	dims := snowDisplayDimensions(s, c)
 	if continuous {
 		dims = dims[:0]
 		for _, p := range snowVaultLabelPoints(s, c, profile) {

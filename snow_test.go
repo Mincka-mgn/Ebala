@@ -146,7 +146,7 @@ func TestSnowExports(t *testing.T) {
 		}
 		r.Close()
 		// Word carries static epures; Excel contains only geometry PNG and formula-driven charts.
-		if !found || (ext == "docx" && images != len(s.Cases)+1) || (ext == "xlsx" && (images != 1 || charts != len(snowExcelVariants(s)))) {
+		if !found || (ext == "docx" && images != len(snowDisplayViews(s))+1) || (ext == "xlsx" && (images != 1 || charts != len(snowExcelVariants(s)))) {
 			t.Fatalf("%s: images=%d, cases=%d, found=%v", ext, images, len(s.Cases), found)
 		}
 		fi, _ := os.Stat(path)

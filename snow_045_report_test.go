@@ -80,7 +80,7 @@ func TestSnow045B2WordOmitsMirroredImage(t *testing.T) {
 	if strings.Contains(xml, "Несимметричная (зеркальная)") {
 		t.Fatal("mirror shown as variant")
 	}
-	if !strings.Contains(xml, "может применяться также в зеркальном отображении") {
+	if !strings.Contains(xml, "должна быть проверена также в зеркальном отображении") {
 		t.Fatal("missing note")
 	}
 }

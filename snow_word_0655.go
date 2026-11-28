@@ -189,7 +189,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		return "", err
 	}
 	picture(roof, true, false)
-	views := snowPresentations(s)
+	views := snowDisplayViews(s)
 	heading("Снеговые загружения")
 	para(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views)))
 	para("Нагрузки отнесены к горизонтальной проекции. Варианты независимые; между собой не суммируются. Определяющий вариант устанавливается по результатам расчёта конструкций.")

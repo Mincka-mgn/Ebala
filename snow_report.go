@@ -312,13 +312,13 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 		}
 	}
 	b.WriteString(snowWordHeading("Варианты загружения"))
-	views := snowPresentations(s)
+	views := snowDisplayViews(s)
 	intro := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
 	if s.Shape == "skylight" || s.RoofAssembly != nil && len(views) > 0 && len(views[0].Zones) > 0 {
 		intro += " Зоны A, B, C одной схемы по длине фонаря действуют совместно и не являются самостоятельными вариантами."
 	}
 	if s.Shape == "vault" {
-		intro += " Зеркальная схема учтена в расчётном наборе и может быть приложена с противоположной стороны; повторная эпюра в отчёте опущена."
+		intro += " Зеркальная схема учтена в расчётном наборе и должна быть проверена с противоположной стороны; повторная эпюра в отчёте опущена."
 	}
 	if snowHasStepGroups(s) {
 		intro += " " + snowStepRule(s)
@@ -380,6 +380,10 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 				values.WriteString(snowWordTable("Числовые значения по участкам покрытия", headers, rows, widths))
 			}
 			img, e := snowImage(s, c)
+			imageHeight := 470
+			if e == nil {
+				img, imageHeight, e = snowWordContextImage(s, c, img)
+			}
 			if e != nil {
 				return "", e
 			}
@@ -397,7 +401,7 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 			if len(c.Cross) > 0 {
 				b.WriteString(snowWordHeading(caption))
 			}
-			b.WriteString(strings.Replace(tempWordImageInline(n, 1400, 470), "<w:p>", `<w:p><w:pPr><w:keepNext/><w:keepLines/></w:pPr>`, 1))
+			b.WriteString(strings.Replace(tempWordImageInline(n, 1400, imageHeight), "<w:p>", `<w:p><w:pPr><w:keepNext/><w:keepLines/></w:pPr>`, 1))
 			b.WriteString(values.String())
 			if len(c.Cross) > 0 {
 				cross := c

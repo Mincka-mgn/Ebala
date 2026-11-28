@@ -50,7 +50,7 @@ func Test0656AllSnowWordModes(t *testing.T) {
 			}
 			a, ai := readSnowWord0655(t, short)
 			b, bi := readSnowWord0655(t, long)
-			views := snowPresentations(out)
+			views := snowDisplayViews(out)
 			count := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
 			for _, doc := range []string{a, b} {
 				if !strings.Contains(doc, count) {

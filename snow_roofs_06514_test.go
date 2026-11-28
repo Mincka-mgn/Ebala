@@ -391,7 +391,7 @@ func Test06514Word(t *testing.T) {
 				}
 			}
 			zr.Close()
-			for i := range snowPresentations(got) {
+			for i := range snowDisplayViews(got) {
 				if !strings.Contains(doc, fmt.Sprintf("Загружение %d.", i+1)) {
 					t.Fatal(kind, mode, "missing numbered heading", i)
 				}

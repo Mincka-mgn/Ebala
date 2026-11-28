@@ -285,7 +285,10 @@ func snowReadRoofPart(shapeCtrl, spanCtrl, modeCtrl, valueCtrl, heightCtrl int) 
 	if p.RoofHeight <= 0 {
 		return p, fmt.Errorf("H конька должна быть больше нуля")
 	}
-	v, err := snowNumber(valueCtrl)
+	v := 0.0
+	if p.Shape != "flat" {
+		v, err = snowNumber(valueCtrl)
+	}
 	if err != nil {
 		return p, fmt.Errorf("уклон/подъём: %w", err)
 	}
@@ -470,7 +473,11 @@ func snowLayout() {
 	} else if shape == "shed" {
 		set(snowFieldLabel(snowSpan), "l, м (шаг шеда)")
 	} else {
-		set(snowFieldLabel(snowSpan), "L₁, м")
+		if rightOn {
+			set(snowFieldLabel(snowSpan), "L₁, м (пролёт)")
+		} else {
+			set(snowFieldLabel(snowSpan), "L, м (пролёт)")
+		}
 	}
 	if shape == "dome" {
 		snowSetSel(snowSlopeMode, 1)
@@ -568,6 +575,28 @@ func snowLayout() {
 			tempMove(snowFieldLabel(item.id), 24, item.y, 111, 22)
 			tempMove(item.id, 137, item.y-3, 122, 26)
 		}
+	}
+	// Inactive fields are neither editable nor shown.
+	if !rightOn {
+		for _, id := range []int{snowRoofLLevel, snowRoofLSpan, snowUpper, snowRoofLMode, snowRoofLValue, snowRoofLModeLabel, snowFieldLabel(snowRoofLLevel), snowFieldLabel(snowRoofLSpan), snowFieldLabel(snowUpper), snowRightWarm} {
+			snowShow(id, false)
+		}
+	} else {
+		set(snowFieldLabel(snowRoofLSpan), "L₂, м (пролёт)")
+		if rightShape == "flat" {
+			for _, id := range []int{snowRoofLMode, snowRoofLValue, snowRoofLModeLabel} {
+				snowShow(id, false)
+			}
+		}
+	}
+	if shape == "flat" {
+		for _, id := range []int{snowSlopeMode, snowSlopeValue, snowSlopeMainLabel} {
+			snowShow(id, false)
+		}
+	}
+	if reservoir {
+		snowShow(snowWidth, false)
+		snowShow(snowFieldLabel(snowWidth), false)
 	}
 	snowB8Show(rightOn && shape != "double_step")
 	snowB9Show(shape == "double_step")
@@ -1033,7 +1062,7 @@ func snowRead() (SnowCalc, error) {
 			}
 			continue
 		}
-		if s.Shape == "sphere_cone" && f.id == snowWidth {
+		if (s.Shape == "sphere_cone" || s.Shape == "cone" || s.Shape == "dome") && f.id == snowWidth {
 			continue
 		}
 		if *f.v, err = snowNumber(f.id); err != nil {
@@ -1049,7 +1078,7 @@ func snowRead() (SnowCalc, error) {
 	if s.Shape != "parapet" && s.Shape != "hanging" && s.RoofHeight <= 0 {
 		return s, fmt.Errorf("H конька левой кровли должна быть больше нуля")
 	}
-	if s.Shape == "sphere_cone" {
+	if s.Shape == "sphere_cone" || s.Shape == "cone" || s.Shape == "dome" {
 		s.Width = s.Span
 	}
 	if s.Span <= 0 || s.Width <= 0 {
@@ -1232,7 +1261,7 @@ func snowRefreshCases() {
 		previous = snowShownView
 	}
 	send(snowCasesList, LB_RESETCONTENT, 0, 0)
-	views := snowPresentations(snowDraft)
+	views := snowDisplayViews(snowDraft)
 	set(snowCasesCaption, fmt.Sprintf("РАСЧЁТНЫЕ ВАРИАНТЫ ЗАГРУЖЕНИЯ (%d)", len(views)))
 	for i, v := range views {
 		_, unit := snowUIUnits()
@@ -1244,7 +1273,7 @@ func snowRefreshCases() {
 		_ = i
 	}
 	if len(snowDraft.Cases) > 0 {
-		if previous < 0 || previous >= len(snowPresentations(snowDraft)) {
+		if previous < 0 || previous >= len(snowDisplayViews(snowDraft)) {
 			previous = 0
 		}
 		snowDrawCase, snowShownView = previous, previous
@@ -1260,7 +1289,7 @@ func snowShowCase() {
 		}
 		return
 	}
-	views := snowPresentations(snowDraft)
+	views := snowDisplayViews(snowDraft)
 	if len(views) == 0 {
 		set(snowDetail, "Выберите исходные данные и нажмите «Рассчитать».")
 	} else {
@@ -1290,6 +1319,9 @@ func snowShowCase() {
 			m := snowDraft.MaxMu(c)
 			local := snowCaseCalc(snowDraft, c)
 			note += fmt.Sprintf("%sμmax=%s; Sн=%s; Sр=%s\r\n", zone, decimalInput(m, 3), snowUILoad(local.Q(m)), snowUILoad(local.QDesign(m)))
+			if d := snowDimensionNote(local, c); d != "" {
+				note += d + "\r\n"
+			}
 			if c.Sector != nil || c.StepDrift {
 				note += c.Note + "\r\n"
 			}
@@ -1310,6 +1342,9 @@ func snowShowCase() {
 	}
 	if controls[snowDiagram] != 0 {
 		invalidateSnow.Call(controls[snowDiagram], 0, 1)
+	}
+	if controls[snowNormDiagram] != 0 {
+		invalidateSnow.Call(controls[snowNormDiagram], 0, 1)
 	}
 }
 func snowCalculate(showError bool) bool {
@@ -1673,6 +1708,14 @@ func snowNotification(id, code int) bool {
 		snowLayout()
 		return true
 	}
+	if code == EN_KILLFOCUS {
+		switch id {
+		case snowRoofHeight, snowSpan, snowWidth, snowSkylightA, snowStep, snowSlopeValue, snowLanternRise, snowRoofLLevel, snowRoofLSpan, snowUpper, snowRoofLValue, snowRightA, snowRightHF, snowRightLanternRise, snowRightGap:
+			if controls[snowSketch] != 0 {
+				invalidateSnow.Call(controls[snowSketch], 0, 1)
+			}
+		}
+	}
 	if code == EN_KILLFOCUS && (id == snowRoofHeight || id == snowSpan || id == snowSkylightA || id == snowStep || id == snowSphereAlpha1 || id == snowSlopeValue) {
 		if snowSel(snowShape) >= 0 && snowSel(snowShape) < len(snowKindKeys) && snowKindKeys[snowSel(snowShape)] == "sphere_cone" {
 			snowSphereRefreshGeometry(id)
@@ -1778,7 +1821,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	// even after vertical resizing; native fonts remain readable.
 	plotTop := int(d.Rect.Top)
 	plotHeight := int(d.Rect.Bottom - d.Rect.Top)
-	verticalScale := math.Min(1, float64(plotHeight)/390)
+	verticalScale := math.Min(1, float64(plotHeight)/410)
 	fitY := func(y int) int { return plotTop + int(float64(y-plotTop)*verticalScale) }
 	drawLine := func(x1, y1, x2, y2 int, c uint32) {
 		y1, y2 = fitY(y1), fitY(y2)
@@ -1806,7 +1849,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 		drawText(ox+20, oy+30, "Введите данные покрытия и нажмите «Рассчитать»", 0x444444)
 		return true
 	}
-	views := snowPresentations(snowDraft)
+	views := snowDisplayViews(snowDraft)
 	if len(views) == 0 {
 		return true
 	}
@@ -1849,7 +1892,11 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			maxMu = 1
 		}
 		n := len(view.Cases)
-		rowH := (plotHeight - 54) / n
+		contextH := 0
+		if snowDrawContext(snowDraft, view.Cases[0], x1, oy+28, x2-x1, 65, false, drawLine, drawText) {
+			contextH = 66
+		}
+		rowH := (410 - 54 - contextH) / n
 		if rowH < 83 {
 			rowH = 83
 		}
@@ -1871,7 +1918,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			}
 		}
 		for j, c := range view.Cases {
-			base := oy + 46 + (j+1)*rowH - 21
+			base := oy + 46 + contextH + (j+1)*rowH - 24
 			label := ""
 			if j < len(view.Zones) {
 				label = view.Zones[j]
@@ -1911,16 +1958,13 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 					drawText(xx, y-17, caption, 0x333333)
 					lastTextRight = xx + len([]rune(caption))*7
 				}
-				if i > 0 && math.Abs(c.Intervals[i-1].endMu()-v) > 1e-9 {
-					drawText(xA-16, base+3, decimalInput(seg.X1, 1), 0x444444)
-				}
+
 			}
 			drawLine(x2, base, x2+8, base, 0x555555)
 			drawLine(x2+2, base-4, x2+8, base, 0x555555)
 			drawLine(x2+2, base+4, x2+8, base, 0x555555)
 			drawText(x2+10, base-19, "x", 0x444444)
-			drawText(x1, base+5, "0 м", 0x444444)
-			drawText(x2-60, base+5, decimalInput(length, 1)+" м", 0x444444)
+			snowDrawDimensions(snowDisplayDimensions(snowCaseCalc(snowDraft, c), c), xp, base, false, drawLine, drawText)
 		}
 		return true
 	}
@@ -2007,153 +2051,155 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	pos := func(x float64) int { return xLeft + int((x-minX)/L*float64(plotW)) }
 	roofY := oy + 104
 	drawText(xLeft, oy+12, snowShapeTitle(localDraft.Shape), 0x222222)
-	drawLine(xLeft, roofY, xRight, roofY, 0x888888)
-	if localDraft.RightRoof != nil && localDraft.RightRoof.Shape != "none" {
-		leftLength := localDraft.Span
-		drawRoof := func(shape string, x1, x2 int) {
-			mid := (x1 + x2) / 2
-			switch shape {
-			case "gable":
-				drawLine(x1, roofY, mid, roofY-30, 0x222222)
-				drawLine(mid, roofY-30, x2, roofY, 0x222222)
-			case "mono":
-				drawLine(x1, roofY, x2, roofY-30, 0x222222)
-			case "vault":
-				for z := 0; z < 30; z++ {
-					x := x1 + (x2-x1)*z/30
-					xx := x1 + (x2-x1)*(z+1)/30
-					y := roofY - int(31*math.Sin(math.Pi*float64(z)/30))
-					yy := roofY - int(31*math.Sin(math.Pi*float64(z+1)/30))
-					drawLine(x, y, xx, yy, 0x222222)
+	if !snowDrawContext(snowDraft, c, xLeft, oy+28, plotW, 86, false, drawLine, drawText) {
+		drawLine(xLeft, roofY, xRight, roofY, 0x888888)
+		if localDraft.RightRoof != nil && localDraft.RightRoof.Shape != "none" {
+			leftLength := localDraft.Span
+			drawRoof := func(shape string, x1, x2 int) {
+				mid := (x1 + x2) / 2
+				switch shape {
+				case "gable":
+					drawLine(x1, roofY, mid, roofY-30, 0x222222)
+					drawLine(mid, roofY-30, x2, roofY, 0x222222)
+				case "mono":
+					drawLine(x1, roofY, x2, roofY-30, 0x222222)
+				case "vault":
+					for z := 0; z < 30; z++ {
+						x := x1 + (x2-x1)*z/30
+						xx := x1 + (x2-x1)*(z+1)/30
+						y := roofY - int(31*math.Sin(math.Pi*float64(z)/30))
+						yy := roofY - int(31*math.Sin(math.Pi*float64(z+1)/30))
+						drawLine(x, y, xx, yy, 0x222222)
+					}
+				case "skylight":
+					a := float64(x2-x1) * .32 / 2
+					l, r := int(float64(mid)-a), int(float64(mid)+a)
+					drawLine(x1, roofY, l, roofY-14, 0x222222)
+					drawLine(l, roofY-14, l, roofY-43, 0x222222)
+					drawLine(l, roofY-43, mid, roofY-55, 0x222222)
+					drawLine(mid, roofY-55, r, roofY-43, 0x222222)
+					drawLine(r, roofY-43, r, roofY-14, 0x222222)
+					drawLine(r, roofY-14, x2, roofY, 0x222222)
 				}
-			case "skylight":
-				a := float64(x2-x1) * .32 / 2
-				l, r := int(float64(mid)-a), int(float64(mid)+a)
-				drawLine(x1, roofY, l, roofY-14, 0x222222)
-				drawLine(l, roofY-14, l, roofY-43, 0x222222)
-				drawLine(l, roofY-43, mid, roofY-55, 0x222222)
-				drawLine(mid, roofY-55, r, roofY-43, 0x222222)
-				drawLine(r, roofY-43, r, roofY-14, 0x222222)
-				drawLine(r, roofY-14, x2, roofY, 0x222222)
 			}
-		}
-		sep := pos(leftLength)
-		drawRoof(localDraft.Shape, xLeft, sep)
-		drawRoof(localDraft.RightRoof.Shape, sep, xRight)
-	} else {
-		switch localDraft.Shape {
-		case "gable", "multi_gable":
-			n := 1
-			if localDraft.Shape == "multi_gable" {
-				n = localDraft.Count
-			}
-			for i := 0; i < n; i++ {
-				x1 := pos(float64(i) * L / float64(n))
-				x2 := pos(float64(i+1) * L / float64(n))
-				xm := (x1 + x2) / 2
-				drawLine(x1, roofY, xm, roofY-37, 0x222222)
-				drawLine(xm, roofY-37, x2, roofY, 0x222222)
-			}
-		case "mono":
-			if localDraft.Angle < 0 || localDraft.Rise < 0 {
-				drawLine(xLeft, roofY-35, xRight, roofY, 0x222222)
-			} else {
-				drawLine(xLeft, roofY, xRight, roofY-35, 0x222222)
-			}
-		case "vault", "multi_vault", "dome":
-			n := 1
-			if localDraft.Shape == "multi_vault" {
-				n = localDraft.Count
+			sep := pos(leftLength)
+			drawRoof(localDraft.Shape, xLeft, sep)
+			drawRoof(localDraft.RightRoof.Shape, sep, xRight)
+		} else {
+			switch localDraft.Shape {
+			case "gable", "multi_gable":
+				n := 1
+				if localDraft.Shape == "multi_gable" {
+					n = localDraft.Count
+				}
+				for i := 0; i < n; i++ {
+					x1 := pos(float64(i) * L / float64(n))
+					x2 := pos(float64(i+1) * L / float64(n))
+					xm := (x1 + x2) / 2
+					drawLine(x1, roofY, xm, roofY-37, 0x222222)
+					drawLine(xm, roofY-37, x2, roofY, 0x222222)
+				}
+			case "mono":
+				if localDraft.Angle < 0 || localDraft.Rise < 0 {
+					drawLine(xLeft, roofY-35, xRight, roofY, 0x222222)
+				} else {
+					drawLine(xLeft, roofY, xRight, roofY-35, 0x222222)
+				}
+			case "vault", "multi_vault", "dome":
+				n := 1
+				if localDraft.Shape == "multi_vault" {
+					n = localDraft.Count
+					if n < 2 {
+						n = 2
+					}
+				}
+				for bay := 0; bay < n; bay++ {
+					for j := 0; j < 40; j++ {
+						u, v := float64(j)/40, float64(j+1)/40
+						x1 := xLeft + int((float64(bay)+u)*float64(plotW)/float64(n))
+						x2 := xLeft + int((float64(bay)+v)*float64(plotW)/float64(n))
+						y1 := roofY - int(math.Sin(u*math.Pi)*40)
+						y2 := roofY - int(math.Sin(v*math.Pi)*40)
+						drawLine(x1, y1, x2, y2, 0x222222)
+					}
+				}
+			case "parapet":
+				drawLine(xLeft, roofY-42, xLeft, roofY, 0x222222)
+				drawLine(xLeft, roofY, xRight, roofY, 0x222222)
+			case "shed":
+				n := localDraft.Count
 				if n < 2 {
 					n = 2
 				}
-			}
-			for bay := 0; bay < n; bay++ {
-				for j := 0; j < 40; j++ {
-					u, v := float64(j)/40, float64(j+1)/40
-					x1 := xLeft + int((float64(bay)+u)*float64(plotW)/float64(n))
-					x2 := xLeft + int((float64(bay)+v)*float64(plotW)/float64(n))
-					y1 := roofY - int(math.Sin(u*math.Pi)*40)
-					y2 := roofY - int(math.Sin(v*math.Pi)*40)
-					drawLine(x1, y1, x2, y2, 0x222222)
+				for j := 0; j < n; j++ {
+					a := pos(float64(j) * localDraft.Span)
+					b := pos(float64(j+1) * localDraft.Span)
+					drawLine(a, roofY, a+int(float64(b-a)*.95), roofY-35, 0x222222)
+					drawLine(a+int(float64(b-a)*.95), roofY-35, b, roofY, 0x222222)
 				}
-			}
-		case "parapet":
-			drawLine(xLeft, roofY-42, xLeft, roofY, 0x222222)
-			drawLine(xLeft, roofY, xRight, roofY, 0x222222)
-		case "shed":
-			n := localDraft.Count
-			if n < 2 {
-				n = 2
-			}
-			for j := 0; j < n; j++ {
-				a := pos(float64(j) * localDraft.Span)
-				b := pos(float64(j+1) * localDraft.Span)
-				drawLine(a, roofY, a+int(float64(b-a)*.95), roofY-35, 0x222222)
-				drawLine(a+int(float64(b-a)*.95), roofY-35, b, roofY, 0x222222)
-			}
-		case "wall", "step":
-			st := pos(0)
-			drawLine(st, roofY-48, st, roofY, 0x222222)
-			if localDraft.Shape == "step" {
-				upper, _ := localDraft.stepRoofs()
-				switch upper.Shape {
-				case "gable":
-					mid := (xLeft + st) / 2
-					drawLine(xLeft, roofY-48, mid, roofY-76, 0x222222)
-					drawLine(mid, roofY-76, st, roofY-48, 0x222222)
-				case "mono":
-					drawLine(xLeft, roofY-48, st, roofY-76, 0x222222)
-				default:
-					drawLine(xLeft, roofY-48, st, roofY-48, 0x222222)
+			case "wall", "step":
+				st := pos(0)
+				drawLine(st, roofY-48, st, roofY, 0x222222)
+				if localDraft.Shape == "step" {
+					upper, _ := localDraft.stepRoofs()
+					switch upper.Shape {
+					case "gable":
+						mid := (xLeft + st) / 2
+						drawLine(xLeft, roofY-48, mid, roofY-76, 0x222222)
+						drawLine(mid, roofY-76, st, roofY-48, 0x222222)
+					case "mono":
+						drawLine(xLeft, roofY-48, st, roofY-76, 0x222222)
+					default:
+						drawLine(xLeft, roofY-48, st, roofY-48, 0x222222)
+					}
 				}
-			}
-			_, lower := localDraft.stepRoofs()
-			if lower.Shape == "gable" {
-				mid := (st + xRight) / 2
-				drawLine(st, roofY, mid, roofY-25, 0x222222)
-				drawLine(mid, roofY-25, xRight, roofY, 0x222222)
-			}
-			if lower.Shape == "mono" {
-				drawLine(st, roofY, xRight, roofY-25, 0x222222)
-			}
-			if lower.Shape == "vault" {
-				for j := 1; j <= 64; j++ {
-					x1 := st + (j-1)*(xRight-st)/64
-					x2 := st + j*(xRight-st)/64
-					y1 := roofY - int(25*math.Sin(math.Pi*float64(j-1)/64))
-					y2 := roofY - int(25*math.Sin(math.Pi*float64(j)/64))
-					drawLine(x1, y1, x2, y2, 0x222222)
+				_, lower := localDraft.stepRoofs()
+				if lower.Shape == "gable" {
+					mid := (st + xRight) / 2
+					drawLine(st, roofY, mid, roofY-25, 0x222222)
+					drawLine(mid, roofY-25, xRight, roofY, 0x222222)
 				}
+				if lower.Shape == "mono" {
+					drawLine(st, roofY, xRight, roofY-25, 0x222222)
+				}
+				if lower.Shape == "vault" {
+					for j := 1; j <= 64; j++ {
+						x1 := st + (j-1)*(xRight-st)/64
+						x2 := st + j*(xRight-st)/64
+						y1 := roofY - int(25*math.Sin(math.Pi*float64(j-1)/64))
+						y2 := roofY - int(25*math.Sin(math.Pi*float64(j)/64))
+						drawLine(x1, y1, x2, y2, 0x222222)
+					}
+				}
+			case "skylight":
+				a := localDraft.SkylightWidth
+				left := pos((localDraft.Span - a) / 2)
+				right := pos((localDraft.Span + a) / 2)
+				drawLine(xLeft, roofY, left, roofY-18, 0x222222)
+				drawLine(left, roofY-18, left, roofY-52, 0x222222)
+				drawLine(left, roofY-52, (left+right)/2, roofY-68, 0x222222)
+				drawLine((left+right)/2, roofY-68, right, roofY-52, 0x222222)
+				drawLine(right, roofY-52, right, roofY-18, 0x222222)
+				drawLine(right, roofY-18, xRight, roofY, 0x222222)
+			case "sphere_cone":
+				// Cone ridge and rounded spherical shoulders, consistent with B.15a.
+				a := xLeft + plotW/6
+				b := xRight - plotW/6
+				m := (xLeft + xRight) / 2
+				for j := 0; j < 16; j++ {
+					xx1 := xLeft + j*(a-xLeft)/16
+					xx2 := xLeft + (j+1)*(a-xLeft)/16
+					y1 := roofY - int(18*math.Sin(float64(j)*math.Pi/32))
+					y2 := roofY - int(18*math.Sin(float64(j+1)*math.Pi/32))
+					drawLine(xx1, y1, xx2, y2, 0x222222)
+					drawLine(xRight-(xx1-xLeft), y1, xRight-(xx2-xLeft), y2, 0x222222)
+				}
+				drawLine(a, roofY-18, m, roofY-42, 0x222222)
+				drawLine(m, roofY-42, b, roofY-18, 0x222222)
+			case "cone":
+				drawLine(xLeft, roofY, xLeft+plotW/2, roofY-37, 0x222222)
+				drawLine(xLeft+plotW/2, roofY-37, xRight, roofY, 0x222222)
 			}
-		case "skylight":
-			a := localDraft.SkylightWidth
-			left := pos((localDraft.Span - a) / 2)
-			right := pos((localDraft.Span + a) / 2)
-			drawLine(xLeft, roofY, left, roofY-18, 0x222222)
-			drawLine(left, roofY-18, left, roofY-52, 0x222222)
-			drawLine(left, roofY-52, (left+right)/2, roofY-68, 0x222222)
-			drawLine((left+right)/2, roofY-68, right, roofY-52, 0x222222)
-			drawLine(right, roofY-52, right, roofY-18, 0x222222)
-			drawLine(right, roofY-18, xRight, roofY, 0x222222)
-		case "sphere_cone":
-			// Cone ridge and rounded spherical shoulders, consistent with B.15a.
-			a := xLeft + plotW/6
-			b := xRight - plotW/6
-			m := (xLeft + xRight) / 2
-			for j := 0; j < 16; j++ {
-				xx1 := xLeft + j*(a-xLeft)/16
-				xx2 := xLeft + (j+1)*(a-xLeft)/16
-				y1 := roofY - int(18*math.Sin(float64(j)*math.Pi/32))
-				y2 := roofY - int(18*math.Sin(float64(j+1)*math.Pi/32))
-				drawLine(xx1, y1, xx2, y2, 0x222222)
-				drawLine(xRight-(xx1-xLeft), y1, xRight-(xx2-xLeft), y2, 0x222222)
-			}
-			drawLine(a, roofY-18, m, roofY-42, 0x222222)
-			drawLine(m, roofY-42, b, roofY-18, 0x222222)
-		case "cone":
-			drawLine(xLeft, roofY, xLeft+plotW/2, roofY-37, 0x222222)
-			drawLine(xLeft+plotW/2, roofY-37, xRight, roofY, 0x222222)
 		}
 	}
 	drawText(xLeft, oy+132, "Эпюра μ и вертикальная снеговая нагрузка · "+view.Title, 0x222222)
@@ -2194,21 +2240,8 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			prevX, prevY = px, py
 		}
 	}
-	// Distances and numeric labels accompany the epure, not just the text box.
-	drawText(xLeft, zero+8, decimalInput(minX, 2)+" м", 0x444444)
-	drawText(xRight-72, zero+8, decimalInput(maxX, 2)+" м", 0x444444)
-	if minX < 0 && maxX > 0 {
-		drawLine(pos(0), zero, pos(0), zero+6, 0x555555)
-		drawText(pos(0)+4, zero+8, "0 м", 0x444444)
-	}
-	// Show true computed boundaries, not a guessed centre of the roof.
-	for _, edge := range snowEpureStartCoordinates(c) {
-		if edge > minX+1e-6 && edge < maxX-1e-6 {
-			x := pos(edge)
-			drawLine(x, zero, x, zero+6, 0x555555)
-			drawText(x-19, zero+9, decimalInput(edge, 2)+" м", 0x444444)
-		}
-	}
+	// Same physical dimensions as Word, independent of numerical sampling.
+	snowDrawDimensions(snowDisplayDimensions(localDraft, c), pos, zero, true, drawLine, drawText)
 	if !continuous && len(c.Intervals) <= 10 {
 		last := 0
 		for last < len(c.Intervals) {
@@ -2278,8 +2311,8 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 		low = snowUILoad(localDraft.QReduced(localDraft.MaxMu(c)))
 	}
 	_, unit := snowUIUnits()
-	drawText(xRight-116, oy+348, "Нагрузка, "+unit, 0x222222)
-	drawText(xLeft, oy+330, fmt.Sprintf("Sн,max = %s %s    Sр,max = %s %s    Sпониж = %s", snowUILoad(localDraft.Q(localDraft.MaxMu(c))), unit, snowUILoad(localDraft.QDesign(localDraft.MaxMu(c))), unit, low), 0x222222)
+	drawText(xRight-116, oy+385, "Нагрузка, "+unit, 0x222222)
+	drawText(xLeft, oy+364, fmt.Sprintf("Sн,max = %s %s    Sр,max = %s %s    Sпониж = %s", snowUILoad(localDraft.Q(localDraft.MaxMu(c))), unit, snowUILoad(localDraft.QDesign(localDraft.MaxMu(c))), unit, low), 0x222222)
 	return true
 }
 
@@ -2365,6 +2398,11 @@ func snowPaintSketch(wp, lp uintptr) bool {
 		s.H, _ = snowNumber(snowStep)
 		data, err := snowParapetGeometryImage(s)
 		return err == nil && snowPaintPNG(d.HDC, left, top, w, h, data)
+	}
+	if (shape == "flat" || shape == "mono" || shape == "gable" || shape == "vault" || shape == "skylight") && snowSel(snowRoofLShape) > 0 {
+		if s, ok := snowContextInput(shape); ok && snowContextDC(d.HDC, s, SnowCase{}, left+14, top+18, w-28, h-38) {
+			return true
+		}
 	}
 	if j := snowSel(snowRoofLShape); j > 0 && (shape == "flat" || shape == "mono" || shape == "gable" || shape == "vault" || shape == "skylight" || shape == "step") {
 		rshapes := []string{"none", "flat", "mono", "gable", "vault", "skylight"}
@@ -2461,6 +2499,14 @@ func snowPaintNormDiagram(wp, lp uintptr) bool {
 		return true
 	}
 	write(x+10, y+6, "Геометрическая схема")
+	if snowDraft.RightRoof != nil || shape == "step" {
+		views := snowDisplayViews(snowDraft)
+		if snowShownView >= 0 && snowShownView < len(views) && len(views[snowShownView].Cases) > 0 {
+			if snowContextDC(dc, snowDraft, views[snowShownView].Cases[0], x+12, y+45, w-24, 180) {
+				return true
+			}
+		}
+	}
 	if shape == "skylight" {
 		two := snowDraft.RightRoof != nil && snowDraft.RightRoof.Shape == "skylight"
 		snowPaintRoofAsset(dc, x+8, y+36, w-16, 170, shape, false)
@@ -2470,4 +2516,114 @@ func snowPaintNormDiagram(wp, lp uintptr) bool {
 		snowPaintRoofAsset(dc, x+8, y+40, w-16, tempMax(150, h-60), shape, false)
 	}
 	return true
+}
+
+// Draw the dimension chain from the same characteristic coordinates as Word.
+// Short labels remain available in the detail panel even if the plot is narrow.
+func snowDrawDimensions(d []float64, pos func(float64) int, base int, coordinates bool, line func(int, int, int, int, uint32), text func(int, int, string, uint32)) {
+	if len(d) < 2 {
+		return
+	}
+	last := -10000
+	for i, v := range d {
+		x := pos(v)
+		line(x, base, x, base+7, 0x777777)
+		if coordinates {
+			t := decimalInput(v, 2)
+			tx := x - len([]rune(t))*3
+			if i == 0 {
+				tx = x
+			}
+			if i == len(d)-1 {
+				tx = x - len([]rune(t))*7
+			}
+			if tx > last+3 {
+				text(tx, base+8, t, 0x555555)
+				last = tx + len([]rune(t))*7
+			}
+		}
+	}
+	y := base + 9
+	if coordinates {
+		y = base + 24
+	}
+	for i := 1; i < len(d); i++ {
+		a, b := pos(d[i-1]), pos(d[i])
+		t := decimalInput(d[i]-d[i-1], 2) + " м"
+		if b-a >= len([]rune(t))*7+8 {
+			text((a+b)/2-len([]rune(t))*3, y, t, 0x444444)
+		}
+	}
+}
+
+// Geometry-only preview. It does not calculate loads, validate climate, or
+// change the current input; incomplete geometry falls back to static assets.
+func snowContextInput(shape string) (SnowCalc, bool) {
+	s := SnowCalc{Shape: shape}
+	var e error
+	if s.Span, e = snowNumber(snowSpan); e != nil || s.Span <= 0 {
+		return s, false
+	}
+	if s.Width, e = snowNumber(snowWidth); e != nil || s.Width <= 0 {
+		return s, false
+	}
+	if s.RoofHeight, e = snowNumber(snowRoofHeight); e != nil || s.RoofHeight <= 0 {
+		return s, false
+	}
+	s.SlopeMode = "angle"
+	if shape != "flat" {
+		v, e := snowNumber(snowSlopeValue)
+		if e != nil {
+			return s, false
+		}
+		if snowSel(snowSlopeMode) == 1 || shape == "vault" {
+			s.SlopeMode = "height"
+			s.Rise = v
+		} else {
+			s.Angle = v
+		}
+	}
+	if shape == "skylight" {
+		s.SkylightWidth, e = snowNumber(snowSkylightA)
+		if e != nil || s.SkylightWidth <= 0 || s.SkylightWidth >= s.Span {
+			return s, false
+		}
+		s.H, e = snowNumber(snowStep)
+		if e != nil || s.H <= 0 {
+			return s, false
+		}
+		s.LanternRise, _ = snowNumber(snowLanternRise)
+	}
+	snowResolveSlope(&s)
+	if snowSel(snowRoofLShape) > 0 {
+		r, e := snowReadRoofPart(snowRoofLShape, snowRoofLSpan, snowRoofLMode, snowRoofLValue, snowRoofLLevel)
+		if e != nil {
+			return s, false
+		}
+		r.Width, e = snowNumber(snowUpper)
+		if e != nil || r.Width <= 0 {
+			return s, false
+		}
+		s.RightRoof = &r
+		s.StepGap, _ = snowNumber(snowRightGap)
+	}
+	return s, true
+}
+
+func snowContextDC(dc uintptr, s SnowCalc, c SnowCase, x, y, w, h int) bool {
+	line := func(x1, y1, x2, y2 int, c uint32) {
+		pen, _, _ := g32.NewProc("CreatePen").Call(0, 2, uintptr(c))
+		old, _, _ := g32.NewProc("SelectObject").Call(dc, pen)
+		g32.NewProc("MoveToEx").Call(dc, uintptr(x1), uintptr(y1), 0)
+		g32.NewProc("LineTo").Call(dc, uintptr(x2), uintptr(y2))
+		g32.NewProc("SelectObject").Call(dc, old)
+		g32.NewProc("DeleteObject").Call(pen)
+	}
+	text := func(x, y int, t string, c uint32) {
+		u := syscall.StringToUTF16(t)
+		g32.NewProc("SetBkMode").Call(dc, 1)
+		g32.NewProc("SetTextColor").Call(dc, uintptr(c))
+		g32.NewProc("TextOutW").Call(dc, uintptr(x), uintptr(y), uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1))
+	}
+	return snowDrawContext(s, c, x, y, w, h, true, line, text)
 }
