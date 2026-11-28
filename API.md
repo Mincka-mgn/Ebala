@@ -6,7 +6,7 @@
 
 Пример PowerShell (файлы UTF-8, в JSON десятичная точка):
 ~~~powershell
-$exe = 'C:\Ebala\Build\Ebala_0.65.24\Ebala_0.65.24.exe'
+$exe = 'C:\Ebala\Build\Ebala_0.66\Ebala_0.66.exe'
 $dir = 'C:\Ebala\API'
 New-Item -ItemType Directory -Force $dir | Out-Null
 $id = [guid]::NewGuid().ToString('N')

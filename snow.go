@@ -122,6 +122,8 @@ type SnowCalc struct {
 	DoubleStep             *SnowDoubleStep        `json:"double_step,omitempty"`
 	StepWallAtRight        bool                   `json:"step_wall_at_right,omitempty"`
 	LowerCanopy            bool                   `json:"lower_canopy,omitempty"`
+	LeftCanopy             bool                   `json:"left_canopy,omitempty"`
+	RightCanopy            bool                   `json:"right_canopy,omitempty"`
 	Upper                  float64                `json:"upper_catchment_m"`
 	Lower                  float64                `json:"lower_width_m"`
 	RoofSensitive          bool                   `json:"roof_sensitive,omitempty"`
@@ -791,6 +793,17 @@ func snowEdgeAtAbutment(p SnowRoofPart, rightEnd bool) float64 {
 		return p.RoofHeight - math.Abs(p.Rise)
 	}
 	return p.RoofHeight - math.Abs(p.Rise)
+}
+
+func snowLowerCanopyForPair(left, right SnowRoofPart, leftCanopy, rightCanopy bool) bool {
+	a, b := snowEdgeAtAbutment(left, true), snowEdgeAtAbutment(right, false)
+	if a < b-1e-6 {
+		return leftCanopy
+	}
+	if b < a-1e-6 {
+		return rightCanopy
+	}
+	return false
 }
 
 // snowPairedCases forms one horizontal axis for two independent neighbouring roof

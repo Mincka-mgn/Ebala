@@ -57,8 +57,17 @@ func Test0656AllSnowWordModes(t *testing.T) {
 					t.Fatalf("missing load count %q", count)
 				}
 				start := strings.Index(doc, count)
+				var groupCounts [3]int
 				for i, view := range views {
-					if !strings.HasPrefix(view.Title, fmt.Sprintf("Загружение %d. ", i+1)) {
+					expected := fmt.Sprintf("Загружение %d. ", i+1)
+					if out.RightRoof != nil && len(view.Cases) > 0 {
+						group := snowContextActive(out, view.Cases[0])
+						if group > 0 && group < 3 {
+							groupCounts[group]++
+							expected = fmt.Sprintf("Загружение %s%d. ", []string{"", "L", "R"}[group], groupCounts[group])
+						}
+					}
+					if !strings.HasPrefix(view.Title, expected) {
 						t.Fatalf("wrong load number: %q", view.Title)
 					}
 					next := strings.Index(doc[start:], ">"+tempXML(view.Title)+"</w:t>")
@@ -112,7 +121,7 @@ func TestSnowTwoSpanWordInputs(t *testing.T) {
 			t.Fatal(err)
 		}
 		doc, _ := readSnowWord0655(t, path)
-		left, right, common := strings.Index(doc, "Левый пролёт</w:t>"), strings.Index(doc, "Правый пролёт</w:t>"), strings.Index(doc, "Общие параметры</w:t>")
+		left, right, common := strings.Index(doc, "Левое покрытие</w:t>"), strings.Index(doc, "Правое покрытие</w:t>"), strings.Index(doc, "Общие параметры</w:t>")
 		if !strings.Contains(doc, "Двухпролётное покрытие</w:t>") || left < 0 || right <= left || common <= right {
 			t.Fatalf("%v: missing title or separated span sections", mode)
 		}

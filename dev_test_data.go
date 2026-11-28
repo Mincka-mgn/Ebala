@@ -340,6 +340,48 @@ func devSnowExample(shape, right string, n int, r *rand.Rand) (SnowCalc, int) {
 				p.LanternRise = float64(r.Intn(31)) / 10
 			}
 		}
+		if n <= count {
+			// Standard paired examples: unequal spans and longitudinal lengths,
+			// alternate which side is higher, and include a lower canopy.
+			p.Span = 18
+			p.Width = 36
+			if p.Shape == "skylight" {
+				p.SkylightWidth = 5
+				p.LanternHeight = 2
+				p.LanternRise = .5
+			}
+			snowResolveSlope(&s)
+			if p.SlopeMode != "height" {
+				run := p.Span
+				if p.Shape == "gable" {
+					run /= 2
+				}
+				if p.Shape == "skylight" {
+					run = (p.Span - p.SkylightWidth) / 2
+				}
+				p.Rise = run * math.Tan(p.Angle*math.Pi/180)
+			}
+			ref := math.Max(12, math.Max(math.Abs(s.Rise), math.Abs(p.Rise))+5)
+			lz, rz := ref+4, ref
+			if n%2 == 0 {
+				lz, rz = ref, ref+4
+			}
+			s.RoofHeight = lz
+			if s.Shape != "flat" && s.Shape != "mono" {
+				s.RoofHeight += math.Abs(s.Rise)
+			}
+			if s.Shape == "mono" && s.Angle < 0 {
+				s.RoofHeight += math.Abs(s.Rise)
+			}
+			p.RoofHeight = rz
+			if p.Shape != "flat" {
+				p.RoofHeight += math.Abs(p.Rise)
+			}
+			s.LeftCanopy = n == 2
+			s.RightCanopy = n == 3
+			left := SnowRoofPart{Shape: s.Shape, Span: s.Span, RoofHeight: s.RoofHeight, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode}
+			s.LowerCanopy = snowLowerCanopyForPair(left, p, s.LeftCanopy, s.RightCanopy)
+		}
 		s.RightRoof = &p
 	}
 	return s, count

@@ -252,8 +252,10 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 	}
 	inputHeaders, inputWidths := []string{"Параметр", "Значение"}, []int{5750, 3750}
 	if paired {
-		b.WriteString(snowWordTable("Левый пролёт", inputHeaders, geo, inputWidths))
-		b.WriteString(snowWordTable("Правый пролёт", inputHeaders, rightGeo, inputWidths))
+		geo = append(geo, []string{"Навес", yesSnow(s.LeftCanopy)})
+		rightGeo = append(rightGeo, []string{"Навес", yesSnow(s.RightCanopy)})
+		b.WriteString(snowWordTable("Левое покрытие", inputHeaders, geo, inputWidths))
+		b.WriteString(snowWordTable("Правое покрытие", inputHeaders, rightGeo, inputWidths))
 		b.WriteString(snowWordTable("Общие параметры", inputHeaders, commonGeo, inputWidths))
 	} else {
 		b.WriteString(snowWordTable("", inputHeaders, geo, inputWidths))

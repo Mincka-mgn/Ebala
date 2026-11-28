@@ -160,6 +160,10 @@ func compositionClick(row, sub int, double bool) bool {
 			}
 		case "snow":
 			if b.Snow != nil {
+				if snowDeferredShape(b.Snow.Shape) {
+					message("Редактирование этой снеговой схемы отложено до последующих версий. Сохранённый расчёт не изменён.", false)
+					return true
+				}
 				snowCurrentBlockID = blockID
 				v := *b.Snow
 				snowDraft = v

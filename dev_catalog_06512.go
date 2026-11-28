@@ -34,6 +34,21 @@ func devTestTitles(key string, count int) []string {
 		k = p[1]
 	}
 	src := devTestCatalog[k]
+	if p := strings.Split(key, "/"); len(p) == 3 && p[0] == "snow" && p[2] != "none" {
+		src = make([]string, count)
+		for i := range src {
+			src[i] = "Левое выше, разные размеры"
+			if i%2 == 1 {
+				src[i] = "Правое выше, разные размеры"
+			}
+		}
+		if count > 1 {
+			src[1] = "Правое выше, левое — навес"
+		}
+		if count > 2 {
+			src[2] = "Левое выше, правое — навес"
+		}
+	}
 	out := make([]string, 0, count+1)
 	for i := 0; i < count; i++ {
 		title := fmt.Sprintf("Тест %d", i+1)

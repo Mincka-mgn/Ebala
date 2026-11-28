@@ -90,6 +90,8 @@ const (
 	snowLanternRise       = 14291
 	snowRightLanternRise  = 14292
 	snowRightGap          = 14293
+	snowLeftCanopy        = 14294
+	snowRightCanopy       = 14295
 )
 
 // СТАТУС СХЕМЫ "ПЕРЕПАД ВЫСОТ" (shape="step"): ЗАГЛУШКА / ЭКСПЕРИМЕНТ.
@@ -110,6 +112,29 @@ var snowCurrentTab = 0 // 0 = input, 1 = results
 var snowInputHandles []uintptr
 var snowResultHandles []uintptr
 var snowBackButton uintptr
+var snowHomeResume bool
+var snowHomeGround string
+var snowHomeRegion int
+
+func snowRememberHome() {
+	snowHomeResume = true
+	snowHomeGround = get(snowGround)
+	snowHomeRegion = snowSel(snowRegion)
+}
+
+func snowRestoreHome() bool {
+	if !snowHomeResume {
+		return false
+	}
+	snowHomeResume = false
+	changingUnits = true
+	snowSetSel(snowRegion, snowHomeRegion)
+	set(snowGround, snowHomeGround)
+	changingUnits = false
+	snowSetTab(snowCurrentTab)
+	snowBringSelectorsForward()
+	return true
+}
 
 var snowSphereBelowGroundWarned bool
 var snowSphereInvalidAngleWarned bool
@@ -161,6 +186,14 @@ func snowGroundUpdateUnitLabel(unit string) {
 
 var invalidateSnow = u32.NewProc("InvalidateRect")
 
+func snowDeferredShape(shape string) bool {
+	switch shape {
+	case "double_step", "hanging", "superstructure", "snow_slide":
+		return true
+	}
+	return false
+}
+
 func snowIndex(shape string) int {
 	if shape == "wall" || shape == "step" || shape == "sphere_cone" {
 		// Hidden standalone B.8 prototype: do not expose it through the selector.
@@ -168,6 +201,9 @@ func snowIndex(shape string) int {
 	}
 	for i, k := range snowKindKeys {
 		if k == shape {
+			if i >= 11 {
+				return 0
+			}
 			return i
 		}
 	}
@@ -546,8 +582,8 @@ func snowLayout() {
 	parapet := shape == "parapet"
 	snowShow(snowRoofHeight, !parapet)
 	snowShow(snowFieldLabel(snowRoofHeight), !parapet)
-	snowShow(snowZonePlanCaption, !parapet)
-	snowShow(snowZonePlan, !parapet)
+	snowShow(snowZonePlanCaption, false)
+	snowShow(snowZonePlan, false)
 	snowShow(snowExposed, !parapet)
 	if parapet {
 		set(snowLeftRoofCaption, "Покрытие")
@@ -599,9 +635,53 @@ func snowLayout() {
 		snowShow(snowFieldLabel(snowWidth), false)
 	}
 	snowB8Show(rightOn && shape != "double_step")
+	snowShow(snowLeftCanopy, rightOn && shape != "double_step")
+	snowShow(snowRightCanopy, rightOn && shape != "double_step")
 	snowB9Show(shape == "double_step")
 	snowSpecialShow(shape)
 	snowAssemblyUILayout()
+	if !rightOn {
+		set(snowLeftRoofCaption, snowShapeTitle(shape))
+		snowShow(snowRightRoofCaption, pairAllowed)
+		if pairAllowed {
+			set(snowRightRoofCaption, "Смежное покрытие")
+		}
+		if !pairAllowed {
+			snowShow(snowRoofLShape, false)
+		}
+		set(snowFieldLabel(snowRoofHeight), "H, м (конёк)")
+		set(snowFieldLabel(snowWidth), "B, м (длина)")
+	} else {
+		set(snowLeftRoofCaption, "Левое покрытие")
+		set(snowRightRoofCaption, "Правое покрытие")
+		set(snowFieldLabel(snowRoofHeight), "H₁, м (конёк)")
+		set(snowFieldLabel(snowRoofLLevel), "H₂, м (конёк)")
+		set(snowFieldLabel(snowWidth), "B₁, м (длина)")
+		set(snowFieldLabel(snowUpper), "B₂, м (длина)")
+	}
+	if shape == "skylight" {
+		i := 0
+		if rightOn {
+			i = 1
+		}
+		set(snowFieldLabel(snowSkylightA), snowInputPairLabel("a", i))
+		set(snowFieldLabel(snowStep), snowInputPairLabel("hф", i))
+		set(snowFieldLabel(snowLanternRise), snowInputPairLabel("fф", i))
+	}
+	if rightShape == "skylight" {
+		set(snowFieldLabel(snowRightA), snowInputPairLabel("a", 2))
+		set(snowFieldLabel(snowRightHF), snowInputPairLabel("hф", 2))
+		set(snowFieldLabel(snowRightLanternRise), snowInputPairLabel("fф", 2))
+	}
+	if rightOn {
+		set(snowSlopeMainLabel, "Уклон α₁ / f₁")
+		set(snowRoofLModeLabel, "Уклон α₂ / f₂")
+	}
+	if parapet {
+		snowShow(snowSpan, true)
+		snowShow(snowFieldLabel(snowSpan), true)
+		set(snowFieldLabel(snowWidth), "B, м")
+	}
 	if controls[snowSketch] != 0 {
 		invalidateSnow.Call(controls[snowSketch], 0, 1)
 	}
@@ -611,6 +691,11 @@ func snowLayout() {
 // navigation remain visible, without embedding a browser or modal window.
 func snowSetTab(n int) {
 	snowCurrentTab = n
+	if n == 0 {
+		set(snowTabResults, "В результаты расчёта")
+	} else {
+		set(snowTabResults, "В исходные данные")
+	}
 	if activePage != "snow" {
 		return
 	}
@@ -627,9 +712,6 @@ func snowSetTab(n int) {
 	// Back is hierarchical: results -> inputs -> home.
 	if snowBackButton != 0 {
 		caption := "← На главную"
-		if n == 1 {
-			caption = "← К исходным данным"
-		}
 		pSetText.Call(snowBackButton, uintptr(unsafe.Pointer(ptr(caption))))
 	}
 	if n == 0 {
@@ -676,7 +758,7 @@ func snowResize() {
 		tempMove(snowCalcButton, 24, h-69, 495, 40)
 	}
 	// The geometry panels on the inputs tab consume free horizontal space.
-	tempMove(snowSketch, 547, 164, w-571, 260)
+	tempMove(snowSketch, 547, 164, w-571, tempMax(260, h-250))
 	tempMove(snowZonePlan, 547, 480, w-571, tempMax(150, h-560))
 	// Results: normative geometry fills the LEFT, chart + selection stay RIGHT.
 	listTop := btnTop - 128
@@ -693,7 +775,7 @@ func snowResize() {
 	tempMove(snowDetail, chartX+listW, listTop, chartW-listW, 101)
 	// Units and tabs follow the expanding window.
 	tempMove(snowUnits, w-151, 125, 126, 220)
-	tempMove(snowTabInputs, w-574, 91, 269, 33)
+	// No separate input tab button.
 	tempMove(snowTabResults, w-293, 91, 269, 33)
 	if controls[snowNormDiagram] != 0 {
 		invalidateSnow.Call(controls[snowNormDiagram], 0, 1)
@@ -723,8 +805,8 @@ func buildSnowUI() {
 	create("STATIC", "Горный район: НЕТ", WS_CHILD|WS_VISIBLE, 405, 116, 114, 22, snowMountainState)
 	button(snowMountainButton, "Горные районы", 405, 139, 114, 29)
 	label("Тип местности (п. 11.1.6 СП 20.13330.2016)", 24, 174, 491, 18)
-	button(helpSnowTerrainID, "?", 490, 166, 29, 24)
-	combo(snowTerrain, []string{"А — открытые побережья, степи, тундра", "В — города и леса, препятствия выше 10 м", "С — плотная застройка, здания выше 25 м"}, 24, 192, 495)
+	button(helpSnowTerrainID, "?", 490, 192, 29, 24)
+	combo(snowTerrain, []string{"А — открытые побережья, степи, тундра", "В — города и леса, препятствия выше 10 м", "С — плотная застройка, здания выше 25 м"}, 24, 192, 459)
 	button(14038, "Температура и ветер по СП", 24, 230, 194, 28)
 	label("T января, °C", 228, 215, 130, 18)
 	edit(snowJanuary, "", 228, 234, 129, 25)
@@ -740,7 +822,7 @@ func buildSnowUI() {
 	label("ГЕОМЕТРИЯ КРОВЛИ", 24, 321, 495, 23)
 	create("STATIC", "ЛЕВАЯ КРОВЛЯ", WS_CHILD|WS_VISIBLE, 24, 345, 237, 22, snowLeftRoofCaption)
 	create("STATIC", "ПРАВАЯ КРОВЛЯ", WS_CHILD|WS_VISIBLE, 271, 345, 248, 22, snowRightRoofCaption)
-	combo(snowShape, snowKinds, 24, 369, 235)
+	combo(snowShape, snowKinds[:11], 24, 369, 235)
 	combo(snowRoofLShape, []string{"Нет", "Плоская", "Односкатная", "Двускатная", "Сводчатая", "С фонарём"}, 271, 369, 248)
 	// Same rows and sizes, no overlapping controls.
 	field := func(id int, name string, x, y int, ww int) {
@@ -755,8 +837,8 @@ func buildSnowUI() {
 	field(snowUpper, "B, м (длина)", 271, 474, 248)
 	create("STATIC", "Уклон / подъём", WS_CHILD|WS_VISIBLE, 24, 504, 112, 22, snowSlopeMainLabel)
 	create("STATIC", "Уклон / подъём", WS_CHILD|WS_VISIBLE, 271, 504, 112, 22, snowRoofLModeLabel)
-	combo(snowSlopeMode, []string{"α, град", "h / f, м"}, 136, 499, 72)
-	combo(snowRoofLMode, []string{"α, град", "h / f, м"}, 383, 499, 76)
+	combo(snowSlopeMode, []string{"α, град", "f, м"}, 136, 499, 72)
+	combo(snowRoofLMode, []string{"α, град", "f, м"}, 383, 499, 76)
 	edit(snowSlopeValue, "", 211, 499, 48, 26)
 	edit(snowRoofLValue, "", 462, 499, 57, 26)
 	field(snowSkylightA, "a фонаря, м", 24, 541, 235)
@@ -766,6 +848,8 @@ func buildSnowUI() {
 	field(snowLanternRise, "f фонаря, м", 24, 650, 235)
 	field(snowRightLanternRise, "f фонаря, м", 271, 650, 248)
 	field(snowRightGap, "Разрыв δ, м", 271, 688, 248)
+	create("BUTTON", "Навес", WS_CHILD|WS_VISIBLE|0x00000003, 24, 722, 235, 25, snowLeftCanopy)
+	create("BUTTON", "Навес", WS_CHILD|WS_VISIBLE|0x00000003, 271, 722, 248, 25, snowRightCanopy)
 	create("BUTTON", "Неутеплённая с повышенным тепловыделением", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 24, 607, 237, 38, snowWarm)
 	create("BUTTON", "Неутеплённая с повышенным тепловыделением", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 271, 607, 248, 38, snowRightWarm)
 	create("BUTTON", "Купол: препятствия, шероховатость, защита от ветра", WS_CHILD|WS_VISIBLE|0x00000003, 24, 647, 495, 25, snowDomeObstacles)
@@ -806,8 +890,8 @@ func buildSnowUI() {
 	button(snowExportWord, "Word кратко", 547, 805, 270, 36)
 	button(snowExportWordFull, "Word полный", 832, 805, 275, 36)
 	snowResultHandles = append([]uintptr(nil), pageControls["snow"][startResult:]...)
-	button(snowTabInputs, "ИСХОДНЫЕ ДАННЫЕ", 547, 91, 269, 33)
-	button(snowTabResults, "РЕЗУЛЬТАТЫ РАСЧЁТА", 828, 91, 279, 33)
+	// Single navigation button, both calculate and return.
+	button(snowTabResults, "В результаты расчёта", 828, 91, 279, 33)
 	snowSetTab(0)
 }
 func snowFill(s SnowCalc) {
@@ -976,6 +1060,12 @@ func snowPageEntered() {
 	if project.SnowCalc != nil {
 		s = *project.SnowCalc
 	}
+	if snowDeferredShape(s.Shape) {
+		message("Эта расчётная схема отложена до последующих версий. Сохранённый расчёт не изменён.", false)
+		s = snowBlankDraft()
+		snowCurrentBlockID = 0
+		editingReportBlockID = 0
+	}
 	// The Snow module always inherits an existing site's zone unless a user explicitly overrode it.
 	zone, sg, over := project.SnowInputs()
 	if !s.GroundLocal && sg > 0 {
@@ -1042,6 +1132,7 @@ func snowRead() (SnowCalc, error) {
 	s.DoubleStep = nil
 	s.LeftTransport = nil
 	s.LowerCanopy = false
+	s.LeftCanopy, s.RightCanopy = false, false
 	var err error
 	fields := []struct {
 		id   int
@@ -1204,7 +1295,17 @@ func snowRead() (SnowCalc, error) {
 		if e != nil {
 			return s, e
 		}
-		s.LowerCanopy = snowIsChecked(snowB8Canopy)
+		s.LeftCanopy, s.RightCanopy = snowIsChecked(snowLeftCanopy), snowIsChecked(snowRightCanopy)
+		if s.Shape == "step" {
+			s.LowerCanopy = snowIsChecked(snowB8Canopy)
+		} else {
+			geometry := s
+			snowResolveSlope(&geometry)
+			left.Rise = geometry.Rise
+			left.Angle = geometry.Angle
+			left.RoofHeight = geometry.RoofHeight
+			s.LowerCanopy = snowLowerCanopyForPair(left, r, s.LeftCanopy, s.RightCanopy)
+		}
 		s.StepGap = 0
 		if strings.TrimSpace(get(snowRightGap)) != "" {
 			s.StepGap, e = snowNumber(snowRightGap)
@@ -1385,16 +1486,17 @@ func snowAction(id int) bool {
 	if snowAssemblyUIAction(id) {
 		return true
 	}
-	if snowAssemblyUseModel() && id == snowTabResults && snowCurrentTab == 0 {
-		snowCalculate(true)
-		return true
-	}
+
 	switch id {
 	case snowTabInputs:
 		snowSetTab(0)
 		return true
 	case snowTabResults:
-		snowSetTab(1)
+		if snowCurrentTab == 0 {
+			snowCalculate(true)
+		} else {
+			snowSetTab(0)
+		}
 		return true
 	case snowWarm, snowDomeObstacles, snowExposed, snowSphereStrict:
 		return true
@@ -1708,9 +1810,9 @@ func snowNotification(id, code int) bool {
 		snowLayout()
 		return true
 	}
-	if code == EN_KILLFOCUS {
+	if code == EN_KILLFOCUS || code == 0x0300 {
 		switch id {
-		case snowRoofHeight, snowSpan, snowWidth, snowSkylightA, snowStep, snowSlopeValue, snowLanternRise, snowRoofLLevel, snowRoofLSpan, snowUpper, snowRoofLValue, snowRightA, snowRightHF, snowRightLanternRise, snowRightGap:
+		case snowCount, snowRoofHeight, snowSpan, snowWidth, snowSkylightA, snowStep, snowSlopeValue, snowLanternRise, snowRoofLLevel, snowRoofLSpan, snowUpper, snowRoofLValue, snowRightA, snowRightHF, snowRightLanternRise, snowRightGap:
 			if controls[snowSketch] != 0 {
 				invalidateSnow.Call(controls[snowSketch], 0, 1)
 			}
@@ -1893,7 +1995,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 		}
 		n := len(view.Cases)
 		contextH := 0
-		if snowDrawContext(snowDraft, view.Cases[0], x1, oy+28, x2-x1, 65, false, drawLine, drawText) {
+		if snowDrawActiveProfile(snowDraft, view.Cases[0], x1, oy+28, x2-x1, 65, drawLine, drawText) {
 			contextH = 66
 		}
 		rowH := (410 - 54 - contextH) / n
@@ -2050,8 +2152,12 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	plotW := xRight - xLeft
 	pos := func(x float64) int { return xLeft + int((x-minX)/L*float64(plotW)) }
 	roofY := oy + 104
-	drawText(xLeft, oy+12, snowShapeTitle(localDraft.Shape), 0x222222)
-	if !snowDrawContext(snowDraft, c, xLeft, oy+28, plotW, 86, false, drawLine, drawText) {
+	heading := view.Title
+	if i := strings.Index(heading, ". "); i >= 0 {
+		heading = heading[:i] + " · " + snowShapeTitle(localDraft.Shape)
+	}
+	drawText(xLeft, oy+12, heading, 0x222222)
+	if !snowDrawActiveProfile(snowDraft, c, xLeft, oy+28, plotW, 86, drawLine, drawText) {
 		drawLine(xLeft, roofY, xRight, roofY, 0x888888)
 		if localDraft.RightRoof != nil && localDraft.RightRoof.Shape != "none" {
 			leftLength := localDraft.Span
@@ -2399,6 +2505,9 @@ func snowPaintSketch(wp, lp uintptr) bool {
 		data, err := snowParapetGeometryImage(s)
 		return err == nil && snowPaintPNG(d.HDC, left, top, w, h, data)
 	}
+	if snowPaintInputGeometry(d.HDC, left, top, w, h, shape) {
+		return true
+	}
 	if (shape == "flat" || shape == "mono" || shape == "gable" || shape == "vault" || shape == "skylight") && snowSel(snowRoofLShape) > 0 {
 		if s, ok := snowContextInput(shape); ok && snowContextDC(d.HDC, s, SnowCase{}, left+14, top+18, w-28, h-38) {
 			return true
@@ -2503,6 +2612,11 @@ func snowPaintNormDiagram(wp, lp uintptr) bool {
 		views := snowDisplayViews(snowDraft)
 		if snowShownView >= 0 && snowShownView < len(views) && len(views[snowShownView].Cases) > 0 {
 			if snowContextDC(dc, snowDraft, views[snowShownView].Cases[0], x+12, y+45, w-24, 180) {
+				if shape == "skylight" || (snowDraft.RightRoof != nil && snowDraft.RightRoof.Shape == "skylight") {
+					two := shape == "skylight" && snowDraft.RightRoof != nil && snowDraft.RightRoof.Shape == "skylight"
+					write(x+10, y+233, "Схема зон снегового загружения у фонаря")
+					snowPaintLanternPlan(dc, x+5, y+258, w-10, h-268, two)
+				}
 				return true
 			}
 		}
@@ -2510,7 +2624,7 @@ func snowPaintNormDiagram(wp, lp uintptr) bool {
 	if shape == "skylight" {
 		two := snowDraft.RightRoof != nil && snowDraft.RightRoof.Shape == "skylight"
 		snowPaintRoofAsset(dc, x+8, y+36, w-16, 170, shape, false)
-		write(x+10, y+223, "План зон A, B, C")
+		write(x+10, y+223, "Схема зон снегового загружения у фонаря")
 		snowPaintLanternPlan(dc, x+5, y+250, w-10, h-260, two)
 	} else {
 		snowPaintRoofAsset(dc, x+8, y+40, w-16, tempMax(150, h-60), shape, false)

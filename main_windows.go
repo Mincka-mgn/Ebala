@@ -40,7 +40,7 @@ var (
 	pGetOpen     = c32.NewProc("GetOpenFileNameW")
 )
 
-const ebalaVersion = "0.65.24"
+const ebalaVersion = "0.66"
 const ebalaTitle = "Ebala " + ebalaVersion + " (бета)"
 
 const (
@@ -366,6 +366,11 @@ func switchPage(next string) {
 		persistReportBlockEdit()
 	}
 	snowAssemblyStoreDraft()
+	if activePage == "snow" && next == "home" {
+		snowRememberHome()
+	} else if next != "home" && next != "snow" {
+		snowHomeResume = false
+	}
 	if activePage == "site" && next != "site" {
 		if s, err := readSiteManual(); err == nil {
 			project.SetSite(s)
@@ -481,6 +486,7 @@ func runAction(id int) {
 			project.Weight = &WeightCalc{Rows: []WeightRow{}}
 			tempSections.Sections = nil
 			snowDraft = snowBlankDraft()
+			snowHomeResume = false
 			iceDraft = iceBlankDraft()
 			snowCurrentBlockID = 0
 			iceCurrentBlockID = 0
@@ -494,7 +500,9 @@ func runAction(id int) {
 		}
 	case 503:
 		switchPage("snow")
-		snowPageEntered()
+		if !snowRestoreHome() {
+			snowPageEntered()
+		}
 	case 505:
 		switchPage("ice")
 		icePageEntered()
@@ -571,8 +579,8 @@ func runAction(id int) {
 			}
 		} else if activePage == "wind" && windCurrentTab == 1 {
 			windSetTab(0)
-		} else if activePage == "snow" && snowCurrentTab == 1 {
-			snowSetTab(0)
+		} else if activePage == "snow" {
+			switchPage("home")
 		} else if activePage == "ice_extra" {
 			if iceAdvancedStore() {
 				icePreserveDraft = true

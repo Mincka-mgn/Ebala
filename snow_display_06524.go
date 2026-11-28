@@ -54,6 +54,7 @@ func snowDisplayViews(s SnowCalc) []SnowLoadView {
 		out = append(out, v)
 	}
 	if s.RoofAssembly == nil {
+		var counts [3]int
 		for i := range out {
 			t := out[i].Title
 			if strings.HasPrefix(t, "Загружение ") {
@@ -61,7 +62,30 @@ func snowDisplayViews(s SnowCalc) []SnowLoadView {
 					t = t[p+2:]
 				}
 			}
-			out[i].Title = fmt.Sprintf("Загружение %d. %s", i+1, t)
+			group := 0
+			if len(out[i].Cases) > 0 && (s.RightRoof != nil || s.Shape == "step") {
+				group = snowContextActive(s, out[i].Cases[0])
+			}
+			if group > 0 && group < 3 {
+				counts[group]++
+				name := []string{"", "Левое покрытие", "Правое покрытие"}[group]
+				if out[i].RoofGroup != "" {
+					physical := out[i].RoofGroup
+					if strings.Contains(physical, "Верхнее") || strings.Contains(physical, "Нижнее") {
+						out[i].RoofGroup = name + " (" + physical + ")"
+					} else {
+						out[i].RoofGroup = name
+					}
+				}
+				t = strings.ReplaceAll(t, "Левый пролёт:", "Левое покрытие:")
+				t = strings.ReplaceAll(t, "Правый пролёт:", "Правое покрытие:")
+				t = strings.ReplaceAll(t, "Верхнее покрытие", name)
+				t = strings.ReplaceAll(t, "Нижнее покрытие", name)
+				prefix := []string{"", "L", "R"}[group]
+				out[i].Title = fmt.Sprintf("Загружение %s%d. %s", prefix, counts[group], t)
+			} else {
+				out[i].Title = fmt.Sprintf("Загружение %d. %s", i+1, t)
+			}
 		}
 	}
 	return out
@@ -478,7 +502,31 @@ func snowWordContextImage(s SnowCalc, c SnowCase, data []byte) ([]byte, int, err
 	draw.Draw(f.img, f.img.Bounds(), &image.Uniform{color.White}, image.Point{}, draw.Src)
 	draw.Draw(f.img, image.Rect(0, 145, w, height+145), old, old.Bounds().Min, draw.Src)
 	col := func(c uint32) color.RGBA { return color.RGBA{uint8(c), uint8(c >> 8), uint8(c >> 16), 255} }
-	snowDrawContext(s, c, 85, 13, w-175, 125, true, func(x1, y1, x2, y2 int, c uint32) { f.line(x1, y1, x2, y2, col(c)) }, func(x, y int, t string, c uint32) { f.text(x, y, 3, t, col(c)) })
+	snowDrawActiveProfile(s, c, 85, 13, w-175, 125, func(x1, y1, x2, y2 int, c uint32) { f.line(x1, y1, x2, y2, col(c)) }, func(x, y int, t string, c uint32) { f.text(x, y, 3, t, col(c)) })
 	b, e := f.png()
 	return b, height + 145, e
+}
+
+func snowDrawActiveProfile(s SnowCalc, c SnowCase, x0, y0, w, h int, line func(int, int, int, int, uint32), text func(int, int, string, uint32)) bool {
+	if c.LocalRoof == nil {
+		s.StepGap = 0 // Combined epures use the contiguous calculation axis.
+		return snowDrawContext(s, c, x0, y0, w, h, false, line, text)
+	}
+	p := *c.LocalRoof
+	if p.Span <= 0 || w < 80 || h < 35 {
+		return false
+	}
+	v := snowContextProfile(p)
+	zmin, zmax := math.Inf(1), math.Inf(-1)
+	for _, q := range v {
+		zmin = math.Min(zmin, q.Z)
+		zmax = math.Max(zmax, q.Z)
+	}
+	scale := math.Min(float64(h-24)/math.Max(zmax-zmin, .2), float64(w)/p.Span)
+	px := func(x float64) int { return x0 + int(x/p.Span*float64(w)) }
+	py := func(z float64) int { return y0 + h - 12 - int((z-zmin)*scale) }
+	for i := 1; i < len(v); i++ {
+		line(px(v[i-1].X), py(v[i-1].Z), px(v[i].X), py(v[i].Z), 0x222222)
+	}
+	return true
 }

@@ -54,8 +54,7 @@ func snowParapetGeometryImage(s SnowCalc) ([]byte, error) {
 	f.line(bX+57, bY+37, cX+57, cY+37, snowDim)
 	snowParapetTick(f, bX+57, bY+37)
 	snowParapetTick(f, cX+57, cY+37)
-	snowParapetCentered(f, 1190, 105, 5, snowParapetDimension("B", s.Width))
-	f.line(1190, 148, 1208, 225, snowDim)
+	snowParapetCentered(f, 1200, 225, 5, snowParapetDimension("B", s.Width))
 	// h above the roof, not above ground.
 	f.line(aX-7, aY-100, 130, aY-100, snowDim)
 	f.line(aX-7, aY, 130, aY, snowDim)

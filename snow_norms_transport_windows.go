@@ -99,6 +99,16 @@ func snowB8Fill(s SnowCalc) {
 		set(snowB8ID(i, 9), snowFormatTransportProfiles(g.Profiles))
 	}
 	snowBox(snowB8Canopy, s.LowerCanopy)
+	left, rightCanopy := s.LeftCanopy, s.RightCanopy
+	if s.LowerCanopy && !left && !rightCanopy && s.RightRoof != nil {
+		g := s
+		snowResolveSlope(&g)
+		l := SnowRoofPart{Shape: g.Shape, Span: g.Span, Angle: g.Angle, Rise: g.Rise, SlopeMode: g.SlopeMode, RoofHeight: g.RoofHeight}
+		left = snowLowerCanopyForPair(l, *s.RightRoof, true, false)
+		rightCanopy = snowLowerCanopyForPair(l, *s.RightRoof, false, true)
+	}
+	snowBox(snowLeftCanopy, left)
+	snowBox(snowRightCanopy, rightCanopy)
 }
 func snowB8ReadTransport(p SnowRoofPart, col int) (*SnowTransportGeometry, error) {
 	var fields [6]string
