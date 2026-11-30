@@ -85,6 +85,8 @@ func word68Math(s string) string {
 					tag, child = "sSup", "sup"
 				}
 				out.WriteString("<m:" + tag + "><m:e>" + a + "</m:e><m:" + child + ">" + b + "</m:" + child + "></m:" + tag + ">")
+			case 'c':
+				out.WriteString("<m:rad><m:deg><m:r><m:t>3</m:t></m:r></m:deg><m:e>" + a + "</m:e></m:rad>")
 			case 'r':
 				out.WriteString("<m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/><m:e>" + a + "</m:e></m:rad>")
 			case 'd':
@@ -113,3 +115,22 @@ func word68Sign(a, b float64) string {
 }
 
 func word68Close(a, b float64) bool { return math.Abs(a-b) <= 1e-9 }
+
+func snow68MainMath(t string) string {
+	return strings.Replace(word68Math(t), "</m:oMath>", "<m:r><m:t xml:space=\"preserve\">    (SNOW68_FORMULA)</m:t></m:r></m:oMath>", 1)
+}
+
+func snow68NumberBody(body string) string {
+	for _, key := range []string{"SNOW68_TABLE", "SNOW68_FIGURE", "SNOW68_FORMULA"} {
+		i := 1
+		for strings.Contains(body, key) {
+			body = strings.Replace(body, key, strconv.Itoa(i), 1)
+			i++
+		}
+	}
+	return body
+}
+
+func snow68FigureCaption(title string) string {
+	return snowWordHeading("Рисунок SNOW68_FIGURE. " + title)
+}

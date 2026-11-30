@@ -16,17 +16,17 @@ func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
 			if p.Zone > 0 {
 				zone = fmt.Sprint(p.Zone)
 			}
-			out = append(out, []string{decimalInput(p.Beta, 3), decimalInput(s.Span/2-p.Radius, 3), zone, decimalInput(p.Mu, 5), snowWordLoad(s.Q(p.Mu)), snowWordLoad(s.QDesign(p.Mu)), snowReducedCell(s, p.Mu)})
+			out = append(out, []string{word68Number(p.Beta, 2), decimalInput(s.Span/2-p.Radius, 3), zone, word68Number(p.Mu, 3), snowWordLoad(s.Q(p.Mu)), snowWordLoad(s.QDesign(p.Mu)), snowReducedCell(s, p.Mu)})
 		}
 		return out
 	}
 	appendRow := func(radius, sector string, mu float64) {
-		out = append(out, []string{radius, sector, decimalInput(mu, 4), snowWordLoad(s.Q(mu)), snowWordLoad(s.QDesign(mu)), snowReducedCell(s, mu)})
+		out = append(out, []string{radius, sector, word68Number(mu, 3), snowWordLoad(s.Q(mu)), snowWordLoad(s.QDesign(mu)), snowReducedCell(s, mu)})
 	}
 	if len(c.Polar) == 0 {
 		// Axisymmetric loading: no angular dependence; show characteristic radii.
 		if len(c.Intervals) == 1 {
-			appendRow(fmt.Sprintf("0…%s", decimalInput(s.Span/2, 2)), "0…360", c.Intervals[0].Mu)
+			appendRow(fmt.Sprintf("0…%s", word68Number(s.Span/2, 3)), "0…360", c.Intervals[0].Mu)
 			return out
 		}
 		_, D, _ := snowCaseBounds(c)

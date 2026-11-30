@@ -1873,7 +1873,7 @@
                       "file":  "snow_0655_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "986698C46DF5A44F6808C60500C144DA24E5F188D6E0CD86EE867A5CD8E271F4",
+                      "sha256":  "E1AF6F556A82EF3563679D3ABB2C8660DB405076F60247665A5C64252E91F19C",
                       "tests":  [
                                     {
                                         "name":  "Test0655ParapetWordModes",

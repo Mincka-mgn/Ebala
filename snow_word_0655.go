@@ -8,7 +8,7 @@ import (
 
 // Load precision is a presentation rule only. Keep coefficients and
 // coordinates independently precise, and never round the calculated model.
-func snowWordLoad(v float64) string { return decimalInput(v, 2) }
+func snowWordLoad(v float64) string { return word68Number(v, 3) }
 
 func snowWordParapetRows(s SnowCalc, c SnowCase) ([][]string, []string, []int) {
 	s = snowCaseCalc(s, c)
@@ -149,7 +149,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		para(warning)
 	}
 	table := func(headers []string, rows [][]string, widths []int) {
-		b.WriteString(snowWordTable("", headers, rows, widths))
+		b.WriteString(snow68Table("", headers, rows, widths))
 	}
 	picture := func(data []byte, geometry, keepNext bool) {
 		*imageCount++
@@ -173,6 +173,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		{"Размер вдоль снегопереноса L, м", word68Number(s.Span, 3)},
 		{"Размер поперёк снегопереноса B, м", word68Number(s.Width, 3)},
 		{"Высота парапета h, м", word68Number(s.H, 3)},
+		{"Угол наклона покрытия α, °", word68Number(s.Angle, 2)},
 		{"Снеговой район", s.SiteLabel()},
 		{"Sg, кПа", word68Number(s.Ground, 3)},
 		{"ce / ct / γf", word68Number(s.CE, 3) + " / " + word68Number(s.CT, 3) + " / " + word68Number(s.Gamma, 3)},
@@ -189,6 +190,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 	if err != nil {
 		return "", err
 	}
+	b.WriteString(snow68FigureCaption("Геометрия покрытия"))
 	picture(roof, true, false)
 	views := snowDisplayViews(s)
 	if !brief {
@@ -196,16 +198,26 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		b.WriteString(snowParapetFullMethod068(s))
 	}
 	resultSection := snowWordResultSection0673(mode)
-	heading(resultSection + ". Результаты расчёта")
+	if brief {
+		heading(resultSection + ". Результаты расчёта")
+	} else {
+		heading("3.1. Расчётные загружения и правила их совместного применения")
+	}
 	para(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views)))
 	para("Нагрузки отнесены к горизонтальной проекции. Варианты независимые; между собой не суммируются. Определяющий вариант устанавливается по результатам расчёта конструкций.")
 	if status := snowParapetStatus(s); status != "" {
 		para(status)
 	}
+	if !brief {
+		heading(resultSection + ". Результаты расчёта")
+	}
 	for _, section := range snowWordViews0673(s, views, resultSection) {
 		view := section.View
 		c := view.Cases[0]
 		heading(section.Number + ". " + view.Title)
+		if brief {
+			para("Самостоятельное загружение; с другими вариантами не суммировать.")
+		}
 		if !brief {
 			para("Нормативное основание: " + snowNormReference(c.Source) + ".")
 			b.WriteString(snowParapetCase068(s, c))
@@ -216,7 +228,8 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		if e != nil {
 			return "", e
 		}
-		picture(img, false, true)
+		b.WriteString(snow68FigureCaption("Эпюра снеговой нагрузки. " + view.Title))
+		picture(img, false, false)
 		values, headers, widths := snowWordParapetRows(s, c)
 		table(headers, values, widths)
 	}

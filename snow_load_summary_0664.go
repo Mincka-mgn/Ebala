@@ -105,7 +105,7 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 			rows = append(rows, []string{label, strconv.Itoa(count[1][i]), strconv.Itoa(count[2][i])})
 		}
 		rows = append(rows, []string{"Итого", strconv.Itoa(total(1)), strconv.Itoa(total(2))})
-		b.WriteString(snowWordTable("", []string{"Расчётные загружения", "Левое покрытие", "Правое покрытие"}, rows, []int{4500, 2500, 2500}))
+		b.WriteString(snow68Table("", []string{"Расчётные загружения", "Левое покрытие", "Правое покрытие"}, rows, []int{4500, 2500, 2500}))
 		if total(0) > 0 {
 			b.WriteString(snowWordParagraph(fmt.Sprintf("Совместные схемы для обоих покрытий (не входят в число независимых загружений): %d, в том числе полных — %d, частичных — %d, местных — %d.", total(0), count[0][0], count[0][1], count[0][2])))
 		}
