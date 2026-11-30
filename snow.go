@@ -439,7 +439,7 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 		add("1. Равномерная", "рисунок Б.1, вариант 1", "μ по таблице Б.1", snowMuInterval(0, L, mu))
 		{
 			title, source, note := snowUnevenSource(s)
-			add(title, source, note, snowMuInterval(0, L/2, .9*mu), snowMuInterval(L/2, L, 1.1*mu))
+			add(title, source, note, snowMuInterval(0, L/2, .9), snowMuInterval(L/2, L, 1.1))
 		}
 	case "gable":
 		add("1. Равномерная", "рисунок Б.1, вариант 1", "μ по таблице Б.1", snowMuInterval(0, L, mu))

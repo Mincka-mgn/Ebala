@@ -1905,7 +1905,7 @@
                       "file":  "snow_0656_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "AC9182E7D013DDCC8C9C82D1B71EE5A4183B84F68593AF883EEF58954BC472AF",
+                      "sha256":  "3AA3EC8D0A64086D374DA4C4BDBE376803E017431299758C6560573819791013",
                       "tests":  [
                                     {
                                         "name":  "Test0656AllSnowWordModes",
@@ -1913,6 +1913,10 @@
                                     },
                                     {
                                         "name":  "TestSnowTwoSpanWordInputs",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "Test068B1LiteralCoefficientsAndReport",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     }
                                 ]

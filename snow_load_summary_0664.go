@@ -99,7 +99,7 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 	if paired {
 		rows := [][]string{}
 		for i, label := range []string{"Полные", "Частичные", "Местные (перепад высот и др.)"} {
-			if i == 2 && count[1][i]+count[2][i] == 0 {
+			if i > 0 && count[1][i]+count[2][i] == 0 {
 				continue
 			}
 			rows = append(rows, []string{label, strconv.Itoa(count[1][i]), strconv.Itoa(count[2][i])})
@@ -123,7 +123,10 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 		}
 	} else {
 		b.WriteString(snowWordParagraph(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))))
-		t := fmt.Sprintf("В том числе полных — %d, частичных — %d", count[0][0], count[0][1])
+		t := fmt.Sprintf("В том числе полных — %d", count[0][0])
+		if count[0][1] > 0 {
+			t += fmt.Sprintf(", частичных — %d", count[0][1])
+		}
 		if count[0][2] > 0 {
 			t += fmt.Sprintf(", местных — %d", count[0][2])
 		}

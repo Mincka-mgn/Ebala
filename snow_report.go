@@ -127,7 +127,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	var b strings.Builder
 	title := snowShapeTitle(s.Shape)
 	paired := s.RightRoof != nil && s.RightRoof.Shape != "none" && s.RoofAssembly == nil
-	if paired && s.StepGap == 0 && !snowHasStepGroups(s) {
+	if paired {
 		title = "Двухпролётное покрытие"
 	}
 	b.WriteString(snowWordHeading("1. Общие положения"))
@@ -225,7 +225,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if s.Shape == "skylight" {
 		geo = append(geo, []string{"Ширина фонаря lф, м", decimalInput(s.SkylightWidth, 3)}, []string{"Высота стенки фонаря hф, м", decimalInput(s.H, 3)}, []string{"Подъём покрытия фонаря fф, м", decimalInput(s.LanternRise, 3)}, []string{"Уклон основного покрытия α, °", word68Number(s.Angle, 2)}, []string{"Подъём основного ската f, м", decimalInput(s.Rise, 3)})
 	}
-	if s.Shape == "mono" || s.Shape == "gable" {
+	if s.Shape == "flat" || s.Shape == "mono" || s.Shape == "gable" {
 		geo = append(geo, []string{"Уклон покрытия α, °", word68Number(s.Angle, 2)}, []string{"Подъём f, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "vault" || s.Shape == "multi_vault" {
@@ -353,13 +353,21 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if !brief {
 		b.WriteString(snowWordHeading("3. Методика расчёта"))
 		b.WriteString(snowWordHeading("3.1. Расчётные формулы и коэффициенты"))
-		b.WriteString(snow68Common(s))
+		if s.RoofAssembly == nil && (s.Shape == "flat" || s.Shape == "mono" || s.Shape == "gable") {
+			b.WriteString(snowWordParagraph("Расчёт выполняем по разделу 10 и приложению Б СП 20.13330.2016 на горизонтальную проекцию покрытия. Значения в подстановках округлены; вычисления выполняем без промежуточного округления."))
+			b.WriteString(snow68B1Common(s))
+		} else {
+			b.WriteString(snow68Common(s))
+		}
 		seenMethod := map[string]bool{}
 		for _, c := range s.Cases {
 			if c.StepDrift {
 				continue
 			}
 			local := snowCaseCalc(s, c)
+			if snow68B1(local, c) {
+				continue
+			}
 			method := snow68ShapeMethod(local)
 			if method != "" && !seenMethod[method] {
 				seenMethod[method] = true
@@ -440,7 +448,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 				b.WriteString(snowWordParagraph("Коэффициент сноса для данного загружения ce=" + word68Number(local.CE, 3) + ". Пункты 10.8–10.9 СП 20.13330.2016."))
 			}
 			if !brief {
-				if s.Shape == "cone" {
+				if snow68B1(local, c) {
+					b.WriteString(snow68B1Method(local, c, false))
+				} else if s.Shape == "cone" {
 					b.WriteString(snow68ConeMethod(s, c, coneBaseRef))
 				} else {
 					for _, line := range snowWordMuTrace(s, c, zone == "") {
@@ -454,10 +464,14 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 					}
 				}
 				exampleKey := fmt.Sprintf("%g/%g/%g/%g/%t", local.Ground, local.CE, local.CT, local.Gamma, local.ReducedApplicable())
-				if !seenExample[exampleKey] || s.Shape == "cone" && len(c.Polar) > 0 && c.Sector == nil && !strings.Contains(c.Title, "Частичное") {
+				if snow68B1(local, c) {
+					b.WriteString(snow68B1Load(local, c))
+				} else if !seenExample[exampleKey] || s.Shape == "cone" && len(c.Polar) > 0 && c.Sector == nil && !strings.Contains(c.Title, "Частичное") {
 					b.WriteString(snow68CaseExample(s, c))
 					seenExample[exampleKey] = true
 				}
+			} else if snow68B1(local, c) {
+				b.WriteString(snow68B1Method(local, c, true))
 			} else if c.Note != "" {
 				// Preserve placement notes, even if they contain coefficients.
 				b.WriteString(snowWordParagraph(c.Note))

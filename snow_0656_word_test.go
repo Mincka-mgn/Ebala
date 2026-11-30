@@ -149,3 +149,75 @@ func TestSnowTwoSpanWordInputs(t *testing.T) {
 		}
 	}
 }
+
+func Test068B1LiteralCoefficientsAndReport(t *testing.T) {
+	dir := t.TempDir()
+	if v := os.Getenv("EBALA_QA_B1"); v != "" {
+		dir = v
+	}
+	for _, tc := range []struct {
+		name, shape string
+		angle, L, B float64
+	}{
+		{"flat", "flat", 0, 18, 40},
+		{"mono45", "mono", 45, 18, 40},
+		{"mono65", "mono", 65, 18, 40},
+		{"mono45large", "mono", 45, 110, 120},
+		{"gable45", "gable", 45, 18, 40},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := sampleSnow(tc.shape)
+			s.Angle = tc.angle
+			s.Span = tc.L
+			s.Width = tc.B
+			s.SlopeMode = "angle"
+			s.JanuarySet = true
+			s.JanuaryTemp = -10
+			c, e := SnowCompute(s)
+			if e != nil {
+				t.Fatal(e)
+			}
+			found := 0
+			for _, v := range c.Cases {
+				if !strings.Contains(v.Source, "Б.1, примечание") {
+					continue
+				}
+				found++
+				if len(v.Intervals) != 2 {
+					t.Fatalf("expected 2 regions: %+v", v)
+				}
+				a, b := v.Intervals[0].Mu, v.Intervals[1].Mu
+				if !(a == .9 && b == 1.1 || a == 1.1 && b == .9) {
+					t.Fatalf("B.1 notes prescribe literal coefficients: %g %g", a, b)
+				}
+			}
+			if found == 0 {
+				t.Fatal("missing B.1 check")
+			}
+			for _, mode := range []wordReportMode{wordReportFull, wordReportBrief} {
+				name := tc.name + "_full.docx"
+				if mode == wordReportBrief {
+					name = tc.name + "_brief.docx"
+				}
+				path := filepath.Join(dir, name)
+				if e := ExportSnowWordMode(c, path, mode); e != nil {
+					t.Fatal(e)
+				}
+				doc, _ := readSnowWord0655(t, path)
+				for _, bad := range []string{"Для примера определяем нагрузку", "Дополнительные условия выбранной схемы", "В принятой расчётной методике значения 0,9", "Базовый коэффициент μ0 =", "SNOW68_"} {
+					if strings.Contains(doc, bad) {
+						t.Errorf("legacy report text: %s", bad)
+					}
+				}
+				if tc.shape != "gable" && strings.Contains(doc, snowPartialReportNote0664) {
+					t.Fatal("irrelevant partial load note")
+				}
+				if mode == wordReportFull {
+					if !strings.Contains(doc, "непосредственно по примечанию 1 к Б.1") || !strings.Contains(doc, "0,9·") || !strings.Contains(doc, "1,1·") {
+						t.Fatal("missing coefficient origin or load substitution")
+					}
+				}
+			}
+		})
+	}
+}
