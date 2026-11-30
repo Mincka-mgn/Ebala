@@ -121,7 +121,7 @@ func snowParapetPlotLayout(s SnowCalc, c SnowCase) (snowParapetPlot, error) {
 	}
 	return p, nil
 }
-func snowParapetEpureImage(s SnowCalc, c SnowCase, factor float64, unit string) ([]byte, error) {
+func snowParapetEpureImage(s SnowCalc, c SnowCase, factor float64, unit string, report ...bool) ([]byte, error) {
 	p, err := snowParapetPlotLayout(s, c)
 	if err != nil {
 		return nil, err
@@ -153,7 +153,12 @@ func snowParapetEpureImage(s SnowCalc, c SnowCase, factor float64, unit string) 
 			}
 		}
 	}
-	num := func(v float64) string { return decimalInput(v*factor, 2) }
+	num := func(v float64) string {
+		if len(report) > 0 && report[0] {
+			return word68Number(v*factor, 3)
+		}
+		return decimalInput(v*factor, 2)
+	}
 	load := func(mu float64) string {
 		t := num(s.Q(mu)) + " (" + num(s.QDesign(mu))
 		if s.ReducedApplicable() {
@@ -176,6 +181,15 @@ func snowParapetEpureImage(s SnowCalc, c SnowCase, factor float64, unit string) 
 		w := snowCaptionWidth(load(mu), 6) + 16
 		x := int(math.Max(8, math.Min(float64(1392-w), float64(center-w/2))))
 		colored(x, y, mu)
+	}
+	dimension := snowParapetDimension
+	if len(report) > 0 && report[0] {
+		dimension = func(name string, value float64) string {
+			if value <= 0 || math.IsNaN(value) || math.IsInf(value, 0) {
+				return name
+			}
+			return name + " = " + word68Number(value, 3) + " м"
+		}
 	}
 	first, last := p.points[0], p.points[len(p.points)-1]
 	if len(p.points) == 2 && first.Mu == last.Mu {
@@ -209,12 +223,12 @@ func snowParapetEpureImage(s SnowCalc, c SnowCase, factor float64, unit string) 
 	}
 	if len(p.points) == 3 {
 		b := p.points[1].X - first.X
-		snowParapetDim(f, p.x[0], p.x[1], 342, snowParapetDimension("b", b))
-		snowParapetDim(f, p.x[1], p.x[2], 342, snowParapetDimension("L−b", p.span-b))
+		snowParapetDim(f, p.x[0], p.x[1], 342, dimension("b", b))
+		snowParapetDim(f, p.x[1], p.x[2], 342, dimension("L−b", p.span-b))
 	} else if first.Mu != last.Mu {
-		snowParapetDim(f, 100, 1300, 342, snowParapetDimension("b (на кровле)", p.span))
+		snowParapetDim(f, 100, 1300, 342, dimension("b (на кровле)", p.span))
 	}
-	snowParapetDim(f, 100, 1300, 409, snowParapetDimension("L", p.span))
+	snowParapetDim(f, 100, 1300, 409, dimension("L", p.span))
 	legend := "Sн (Sр), " + unit
 	if s.ReducedApplicable() {
 		legend = "Sн (Sр/Sпониж), " + unit
