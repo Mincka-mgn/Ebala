@@ -10,7 +10,7 @@ import (
 
 func Test0657DevSnow(t *testing.T) {
 	r := rand.New(rand.NewSource(20261127))
-	for _, shape := range []string{"flat", "mono", "gable", "vault", "skylight", "cone", "dome", "multi_gable", "multi_vault", "shed", "parapet", "double_step", "hanging", "superstructure", "snow_slide"} {
+	for _, shape := range []string{"flat", "mono", "gable", "vault", "skylight", "cone", "dome", "multi_gable", "multi_vault", "shed", "parapet"} {
 		for i := 1; i <= 24; i++ {
 			s, _ := devSnowExample(shape, "none", i, r)
 			out, e := SnowCompute(s)

@@ -129,7 +129,7 @@ func apiDescribe() any {
 		schemas[name] = apiSchema(reflect.TypeOf(v), map[reflect.Type]bool{})
 	}
 	return map[string]any{"operations": schemas, "report_modes": []string{"brief", "full"},
-		"snow_shapes":   []string{"flat", "mono", "gable", "vault", "skylight", "shed", "multi_gable", "multi_vault", "cone", "dome", "sphere_cone", "wall", "step", "double_step", "parapet", "hanging", "superstructure", "snow_slide"},
+		"snow_shapes":   []string{"flat", "mono", "gable", "vault", "skylight", "shed", "multi_gable", "multi_vault", "cone", "dome", "parapet"},
 		"documentation": "API.md", "units": "JSON uses decimal point; lengths and loads use units in field names or API.md. Engineer supplies zoning and actual geometry."}
 }
 func apiReportMode(r *apiReport) (wordReportMode, error) {

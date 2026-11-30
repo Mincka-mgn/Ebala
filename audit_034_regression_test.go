@@ -1,10 +1,7 @@
 package main
 
 import (
-	"archive/zip"
-	"io"
 	"math"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -37,40 +34,6 @@ func TestAudit034A01ExcelAndGoPaired(t *testing.T) {
 	}
 	if out.CE != 1 || out.CT != 1 || math.Abs(out.Q(1)-2) > 1e-10 {
 		t.Fatalf("A01 core mismatch ce=%v ct=%v q=%v", out.CE, out.CT, out.Q(1))
-	}
-	fn := filepath.Join(t.TempDir(), "two_roofs.xlsx")
-	if err = ExportSnowExcel(out, fn); err != nil {
-		t.Fatal(err)
-	}
-	z, err := zip.OpenReader(fn)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer z.Close()
-	found := false
-	for _, f := range z.File {
-		if !strings.Contains(f.Name, "worksheets/snow") {
-			continue
-		}
-		rc, e := f.Open()
-		if e != nil {
-			t.Fatal(e)
-		}
-		content, e := io.ReadAll(rc)
-		rc.Close()
-		if e != nil {
-			t.Fatal(e)
-		}
-		x := string(content)
-		if strings.Contains(x, "На этом листе вычисляются коэффициенты ce") {
-			found = true
-			if !strings.Contains(x, "Исходные данные") || !strings.Contains(x, "Таблица 11.2") || !strings.Contains(x, "Таблица 10.2") {
-				t.Fatalf("A01: Excel ce/ct must compute from source cells and SP tables: %s", f.Name)
-			}
-		}
-	}
-	if !found {
-		t.Fatal("coefficient sheet not found")
 	}
 }
 
@@ -187,7 +150,7 @@ func TestAudit034LanternAtStepNoSilentOmission(t *testing.T) {
 	s.SlopeMode = "angle"
 	s.SkylightWidth = 6
 	s.H = 2
-	s.Rise = (18 - 6) / 2 * math.Tan(5*math.Pi/180)
+	s.Rise = 18.0 / 2 * math.Tan(5*math.Pi/180)
 	s.RightRoof = &SnowRoofPart{Shape: "skylight", Span: 18, Width: 24, SkylightWidth: 6, LanternHeight: 2, Angle: 5, SlopeMode: "angle", Rise: s.Rise, RoofHeight: 7}
 	out, e := SnowCompute(s)
 	if e != nil {
@@ -212,6 +175,33 @@ func TestAudit034LanternAtStepNoSilentOmission(t *testing.T) {
 	}
 	if count != 1 {
 		t.Fatal("expected one local B.8 variant for aligned lanterns", count)
+	}
+}
+
+// The angle input must be sufficient on both roofs, as in the ordinary left roof.
+func TestSnowRightRoofAngleOnly(t *testing.T) {
+	s := auditedSnow()
+	s.Shape, s.Span, s.Width, s.Ground, s.RoofHeight = "skylight", 18, 24, 2, 10
+	s.Angle, s.SlopeMode, s.SkylightWidth, s.H = 5, "angle", 6, 2
+	s.RightRoof = &SnowRoofPart{Shape: "skylight", Span: 18, Width: 24, SkylightWidth: 6, LanternHeight: 2, Angle: 5, SlopeMode: "angle", RoofHeight: 7}
+	out, e := SnowCompute(s)
+	if e != nil {
+		t.Fatal(e)
+	}
+	found := 0
+	for _, c := range out.Cases {
+		if !c.StepDrift {
+			continue
+		}
+		found++
+		// h=10-7=3 for identical roof profiles; l1=l2=6-2*2=2.
+		want := 1 + (.4*2+.4*2)/3
+		if math.Abs(c.Intervals[0].Mu-want) > 1e-9 {
+			t.Errorf("right angle-only input: B.8 peak %.12g, want %.12g; %s", c.Intervals[0].Mu, want, c.Note)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("expected one B.8 case, got %d", found)
 	}
 }
 

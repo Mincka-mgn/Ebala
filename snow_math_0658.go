@@ -79,3 +79,29 @@ func snowLargeRoofWarning(s SnowCalc) string {
 	}
 	return ""
 }
+
+const snowPurlinUINote = "Для локальной проверки прогонов на равномерно распределённую снеговую нагрузку: дополнительно ×1,1 (примечание 4 к п. 10.4 СП 20.13330.2016)."
+
+// The original warning intentionally excludes B.1/B.5. Explain the
+// exception on large standard roofs, rather than leaving the user guessing.
+func snowLargeRoofNotice(s SnowCalc) string {
+	if warning := snowLargeRoofWarning(s); warning != "" {
+		return warning
+	}
+	if s.RoofAssembly != nil || (s.RightRoof != nil && s.RightRoof.Shape != "none") {
+		return ""
+	}
+	l, b, clause := s.Span, s.Width, "Б.1"
+	switch s.Shape {
+	case "flat", "mono", "gable":
+	case "multi_gable":
+		l *= float64(s.Count)
+		clause = "Б.5"
+	default:
+		return ""
+	}
+	if l <= 100 || b <= 100 {
+		return ""
+	}
+	return fmt.Sprintf("Габариты покрытия %s × %s м превышают 100 м в обоих направлениях. Для схемы %s действует исключение п. 10.4 СП 20.13330.2016; дополнительные загружения определяются по %s.", decimalInput(l, 3), decimalInput(b, 3), clause, clause)
+}

@@ -26,13 +26,10 @@ func Test038CombinedIceAndSnowExports(t *testing.T) {
 	}
 	doc := TempReport{Version: 1, Project: "Контрольный объект", Snow: &calculatedSnow, Ice: &ice}
 	dir := t.TempDir()
-	if e = exportTempExcel(doc, filepath.Join(dir, "общий_расчёт.xlsx")); e != nil {
-		t.Fatal(e)
-	}
 	if e = exportTempWord(doc, filepath.Join(dir, "общий_расчёт.docx")); e != nil {
 		t.Fatal(e)
 	}
-	for _, name := range []string{"общий_расчёт.xlsx", "общий_расчёт.docx"} {
+	for _, name := range []string{"общий_расчёт.docx"} {
 		r, e := zip.OpenReader(filepath.Join(dir, name))
 		if e != nil {
 			t.Fatal(e)
@@ -45,7 +42,7 @@ func Test038CombinedIceAndSnowExports(t *testing.T) {
 		r.Close()
 	}
 	if os.Getenv("EBALA_QA_OUT") != "" {
-		for _, name := range []string{"общий_расчёт.xlsx", "общий_расчёт.docx"} {
+		for _, name := range []string{"общий_расчёт.docx"} {
 			content, e := os.ReadFile(filepath.Join(dir, name))
 			if e != nil {
 				t.Fatal(e)

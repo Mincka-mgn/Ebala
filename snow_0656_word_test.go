@@ -25,7 +25,6 @@ func Test0656AllSnowWordModes(t *testing.T) {
 		}
 		items[shape] = s
 	}
-	items["sphere_cone"] = snow048SphereConeSample()
 	s := sampleSnow("gable")
 	s.RightRoof = &SnowRoofPart{Shape: "vault", Span: 22, Width: 24, Rise: 2.8, SlopeMode: "height", EdgeLevel: 6, RoofHeight: 8.8}
 	items["paired"] = s
@@ -52,7 +51,19 @@ func Test0656AllSnowWordModes(t *testing.T) {
 			b, bi := readSnowWord0655(t, long)
 			views := snowDisplayViews(out)
 			count := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
-			for _, doc := range []string{a, b} {
+			if out.RightRoof != nil && out.RightRoof.Shape != "none" {
+				count = "Расчётные загружения"
+			}
+			for docIndex, doc := range []string{a, b} {
+				root := []string{"3", "4"}[docIndex]
+				for _, head := range []string{"1. Общие положения", "2. Исходные данные", root + ". Результаты расчёта"} {
+					if !strings.Contains(doc, ">"+tempXML(head)+"</w:t>") {
+						t.Fatalf("missing section %q", head)
+					}
+				}
+				if (docIndex == 1) != strings.Contains(doc, ">3. Методика расчёта</w:t>") {
+					t.Fatal("wrong report detail structure")
+				}
 				if !strings.Contains(doc, count) {
 					t.Fatalf("missing load count %q", count)
 				}
@@ -70,9 +81,17 @@ func Test0656AllSnowWordModes(t *testing.T) {
 					if !strings.HasPrefix(view.Title, expected) {
 						t.Fatalf("wrong load number: %q", view.Title)
 					}
-					next := strings.Index(doc[start:], ">"+tempXML(view.Title)+"</w:t>")
+				}
+				for _, section := range snowWordViews0673(out, views, root) {
+					if section.GroupHeading != "" {
+						if !strings.Contains(doc[start:], ">"+tempXML(section.GroupHeading)+"</w:t>") {
+							t.Fatalf("missing group heading %q", section.GroupHeading)
+						}
+					}
+					title := section.Number + ". " + section.View.Title
+					next := strings.Index(doc[start:], ">"+tempXML(title)+"</w:t>")
 					if next < 0 {
-						t.Fatalf("missing Word load heading %q", view.Title)
+						t.Fatalf("missing Word load heading %q", title)
 					}
 					start += next + 1
 				}

@@ -256,10 +256,15 @@ func snowSpecialWord(s SnowCalc, imageCount *int, rel *strings.Builder, entries 
 	}
 	s = v
 	var b strings.Builder
-	b.WriteString(snowWordHeading(snowShapeTitle(s.Shape)))
-	views := snowPresentations(s)
-	b.WriteString(snowWordParagraph(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))))
-	b.WriteString(snowWordHeading(views[0].Title))
+	b.WriteString(snowWordHeading("1. Общие положения"))
+	b.WriteString(snowWordParagraph(snowShapeTitle(s.Shape)))
+	views := snowDisplayViews(s)
+	resultSection := snowWordResultSection0673(mode)
+	resultHead := func() {
+		b.WriteString(snowWordHeading(resultSection + ". Результаты расчёта"))
+		b.WriteString(snowWordParagraph(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))))
+		b.WriteString(snowWordHeading(resultSection + ".1. " + views[0].Title))
+	}
 	rows := [][]string{}
 	add := func(k string, x float64, unit string) {
 		rows = append(rows, []string{k, decimalInput(x, 4) + " " + unit})
@@ -275,12 +280,14 @@ func snowSpecialWord(s SnowCalc, imageCount *int, rel *strings.Builder, entries 
 		add("Угол β", g.Beta, "°")
 		add("γf", s.Gamma, "")
 		rows = append(rows, []string{"Примыкание к парапету", yesSnow(g.AdjacentParapet)})
-		b.WriteString(snowWordTable("Исходные данные", []string{"Параметр", "Значение"}, rows, []int{5900, 3100}))
+		b.WriteString(snowWordTable("2. Исходные данные", []string{"Параметр", "Значение"}, rows, []int{5900, 3100}))
 		if mode != wordReportBrief {
+			b.WriteString(snowWordHeading("3. Методика расчёта"))
 			for _, x := range []string{"d = √(a²+b²); hэфф=h+h₁/2.", "При d≤1,5 м: μ=1. При 1,5<d≤15 м: μ=max(1,min(2hэфф/S₀, μпред)); μпред=1,5 / 2 / 2,5 при d≤5 / 10 / 15 м.", "b₁=min(2hэфф,2d,16 м). Sн=μ·Sg при ce=ct=1; Sр=γf·Sн."} {
 				b.WriteString(snowWordParagraph(x))
 			}
 		}
+		resultHead()
 		for _, line := range snowSpecialNotes(s) {
 			b.WriteString(snowWordParagraph(line))
 		}
@@ -297,11 +304,13 @@ func snowSpecialWord(s SnowCalc, imageCount *int, rel *strings.Builder, entries 
 		add("L (горизонтальная проекция)", g.Length, "м")
 		rows = append(rows, []string{"Материал", snowSlideMaterialName(g)}, []string{"Источник ν", g.FrictionSource})
 		add("ν", g.Friction, "")
-		b.WriteString(snowWordTable("Исходные данные", []string{"Параметр", "Значение"}, rows, []int{5900, 3100}))
+		b.WriteString(snowWordTable("2. Исходные данные", []string{"Параметр", "Значение"}, rows, []int{5900, 3100}))
 		if mode != wordReportBrief {
+			b.WriteString(snowWordHeading("3. Методика расчёта"))
 			b.WriteString(snowWordFormula("T = 0,9·S₀·(sin α − ν·cos α)·L (10.4)"))
 			b.WriteString(snowWordFormula("α = max(12°, αфакт); Tр = 1,4·T"))
 		}
+		resultHead()
 		for _, line := range snowSpecialNotes(s) {
 			b.WriteString(snowWordParagraph(line))
 		}

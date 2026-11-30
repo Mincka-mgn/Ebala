@@ -37,8 +37,8 @@ func Test013IndustryAndOrder(t *testing.T) {
 	if d, ok := blank.Params["is_defined"].(bool); !ok || d {
 		t.Fatal("blank should not be zero loading")
 	}
-	out := filepath.Join(t.TempDir(), "blank.xlsx")
-	if e := exportTempExcel(TempReport{Version: 1, Sections: []TempSelection{blank}}, out); e != nil {
+	out := filepath.Join(t.TempDir(), "blank.docx")
+	if e := exportTempWord(TempReport{Version: 1, Sections: []TempSelection{blank}}, out); e != nil {
 		t.Fatal(e)
 	}
 	z, e := zip.OpenReader(out)
@@ -47,7 +47,7 @@ func Test013IndustryAndOrder(t *testing.T) {
 	}
 	defer z.Close()
 	for _, f := range z.File {
-		if f.Name == "xl/worksheets/sheet1.xml" {
+		if f.Name == "word/document.xml" {
 			r, _ := f.Open()
 			b, _ := io.ReadAll(r)
 			r.Close()

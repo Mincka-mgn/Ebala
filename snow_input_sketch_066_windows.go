@@ -4,6 +4,9 @@ package main
 
 import (
 	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
 	"math"
 	"strings"
 )
@@ -37,12 +40,32 @@ func snowInputRoofData(shape string, right, pair bool) snowInputSketch {
 	}
 	v.height, v.span, v.width, v.slope = get(h), get(l), get(b), get(sv)
 	v.a, v.hf, v.ff, v.count = get(a), get(hf), get(ff), get(snowCount)
+	if shape == "skylight" {
+		mode := snowLanternMode
+		if right {
+			mode = snowRightLanternMode
+		}
+		if n, e := snowLanternRiseValue(a, ff, mode); e == nil {
+			v.ff = decimalInput(n, 3)
+		} else if snowSel(mode) == 1 {
+			v.ff = ""
+		}
+	}
 	v.angle = snowSel(sm) == 0 && shape != "vault" && shape != "multi_vault" && shape != "dome"
 	return v
 }
 
 func snowInputGeometryImage(v snowInputSketch) ([]byte, error) {
+	if snowCADTemplate(v.shape) != nil {
+		return snowCADImage(v)
+	}
+	if v.shape == "skylight" {
+		return snowLanternCADImage(v)
+	}
 	f := newSnowFigure()
+	// Reserve a separate bottom band for the note and the dimension chain.
+	f.img = image.NewRGBA(image.Rect(0, 0, 1400, 540))
+	draw.Draw(f.img, f.img.Bounds(), &image.Uniform{C: color.White}, image.Point{}, draw.Src)
 	label := func(name, value, unit string) string { return snowInputLabel(name+v.suffix, value, unit) }
 	center := func(x, y int, t string) { snowParapetCentered(f, x, y, 4, t) }
 	hDim := func(x1, x2, y, from int, t string) {
@@ -51,7 +74,7 @@ func snowInputGeometryImage(v snowInputSketch) ([]byte, error) {
 		f.line(x1, y, x2, y, snowDim)
 		snowParapetTick(f, x1, y)
 		snowParapetTick(f, x2, y)
-		center((x1+x2)/2, y-37, t)
+		center((x1+x2)/2, y-53, t)
 	}
 	vDim := func(x, y1, y2, from int, t string, left bool) {
 		f.line(from, y1, x, y1, snowDim)
@@ -66,7 +89,7 @@ func snowInputGeometryImage(v snowInputSketch) ([]byte, error) {
 		if tx < 5 {
 			tx = 5
 		}
-		f.text(tx, (y1+y2)/2-13, 4, t, snowInk)
+		f.text(tx, (y1+y2)/2-22, 4, t, snowInk)
 	}
 	const x0, x1, eave, crest, ground = 260, 1050, 270, 175, 365
 	const dx, dy = 100, -55
@@ -143,7 +166,7 @@ func snowInputGeometryImage(v snowInputSketch) ([]byte, error) {
 		f.line(b0x, b0y, b1x, b1y, snowDim)
 		snowParapetTick(f, b0x, b0y)
 		snowParapetTick(f, b1x, b1y)
-		center(1245, 335, label("B", v.width, " м"))
+		center(1215, 340, label("B", v.width, " м"))
 	}
 	spanName := "L"
 	if round {
@@ -186,7 +209,7 @@ func snowInputGeometryImage(v snowInputSketch) ([]byte, error) {
 	}
 	if v.shape == "skylight" {
 		a, b := mid-135, mid+135
-		hDim(a, b, 48, crest-65, label("a", v.a, " м"))
+		hDim(a, b, 65, crest-65, label("lф", v.a, " м"))
 		vDim(a-75, crest-65, crest, a, label("hф", v.hf, " м"), true)
 		vDim(b+55, crest-100, crest-65, b, label("fф", v.ff, " м"), false)
 	}
@@ -196,7 +219,7 @@ func snowInputGeometryImage(v snowInputSketch) ([]byte, error) {
 	if v.shape == "mono" {
 		center(mid, 25, "При отрицательном уклоне направление обратное")
 	}
-	f.text(260, 440, 3, "Схема не в масштабе", snowInk)
+
 	return f.png()
 }
 
@@ -223,34 +246,33 @@ func snowPaintInputGeometry(dc uintptr, x, y, w, h int, shape string) bool {
 		right = []string{"", "flat", "mono", "gable", "vault", "skylight"}[i]
 		pair = true
 	}
-	l, e := snowInputGeometryImage(snowInputRoofData(shape, false, pair))
+	l, e := snowPreviewGeometry(snowInputRoofData(shape, false, pair))
 	if e != nil {
 		return false
 	}
 	if !pair {
 		return snowPaintPNG(dc, x, y, w, h, l)
 	}
-	r, e := snowInputGeometryImage(snowInputRoofData(right, true, true))
+	r, e := snowPreviewGeometry(snowInputRoofData(right, true, true))
 	if e != nil {
 		return false
 	}
-	g, e := snowInputGapImage(get(snowRightGap))
+	g, e := snowPreviewPair(snowInputRoofData(shape, false, true), snowInputRoofData(right, true, true), get(snowRightGap))
 	if e != nil {
 		return false
 	}
-	// Keep the explanatory profiles readable even on a narrow window.
-	if w >= 1120 {
-		a := snowPaintPNG(dc, x, y, w/2, h*3/4, l)
-		b := snowPaintPNG(dc, x+w/2, y, w-w/2, h*3/4, r)
-		c := snowPaintPNG(dc, x, y+h*3/4, w, h/4, g)
-		return a && b && c
-	}
-	a := snowPaintPNG(dc, x, y, w, h*2/5, l)
-	b := snowPaintPNG(dc, x, y+h*2/5, w, h*2/5, r)
-	c := snowPaintPNG(dc, x, y+h*4/5, w, h/5, g)
+	topH := h / 7
+	remain := h - topH
+	c := snowPaintPNG(dc, x, y, w, topH, g)
+	a := snowPaintPNG(dc, x, y+topH, w, remain/2, l)
+	b := snowPaintPNG(dc, x, y+topH+remain/2, w, remain-remain/2, r)
 	return a && b && c
 }
 
 func snowInputPairLabel(name string, i int) string {
-	return fmt.Sprintf("%s%s, м", name, []string{"", "₁", "₂"}[i])
+	if name == "Уклон фонаря" {
+		return "Уклон покрытия фонаря"
+	}
+	t := map[string]string{"lф": " (ширина фонаря)", "hф": " (высота стенки фонаря)"}[name]
+	return fmt.Sprintf("%s%s, м%s", name, []string{"", "₁", "₂"}[i], t)
 }

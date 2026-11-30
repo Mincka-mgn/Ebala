@@ -37,14 +37,10 @@ func Test010UserTextPreservedButNoHeightUplift(t *testing.T) {
 			t.Fatalf("raw not faithfully reported: %q %#v", raw, rows)
 		}
 		doc := filepath.Join(t.TempDir(), "site.docx")
-		xls := filepath.Join(t.TempDir(), "site.xlsx")
 		if err := ExportSiteWord(s, doc); err != nil {
 			t.Fatal(err)
 		}
-		if err := ExportSiteExcel(s, xls); err != nil {
-			t.Fatal(err)
-		}
-		if raw != "" && (!strings.Contains(zipPart(t, doc, "word/document.xml"), raw) || !strings.Contains(zipPart(t, xls, "xl/worksheets/sheet1.xml"), raw)) {
+		if raw != "" && (!strings.Contains(zipPart(t, doc, "word/document.xml"), raw)) {
 			t.Fatalf("raw lost in file %q", raw)
 		}
 		s.MountainID = ""

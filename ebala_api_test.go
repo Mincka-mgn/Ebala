@@ -77,3 +77,21 @@ func TestEbalaAPIContract(t *testing.T) {
 		t.Fatal("invalid JSON accepted")
 	}
 }
+
+func TestAPIAdvertisedSnowShapes(t *testing.T) {
+	d := apiDescribe().(map[string]any)
+	shapes, ok := d["snow_shapes"].([]string)
+	if !ok {
+		t.Fatal("missing advertised snow shapes")
+	}
+	want := map[string]bool{"flat": true, "mono": true, "gable": true, "vault": true, "skylight": true, "shed": true, "multi_gable": true, "multi_vault": true, "cone": true, "dome": true, "parapet": true}
+	for _, shape := range shapes {
+		if !want[shape] {
+			t.Fatalf("unexpected or duplicate advertised shape %s", shape)
+		}
+		delete(want, shape)
+	}
+	if len(want) != 0 {
+		t.Fatalf("missing advertised shapes: %v", want)
+	}
+}

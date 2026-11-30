@@ -31,11 +31,7 @@ func TestWind062ZeroRoofHasNoRoofCasesInAnyOutput(t *testing.T) {
 	dir := t.TempDir()
 	report := TempReport{Version: 1, Winds: []WindCalculation{c}, WindTitles: []string{"Здание без подъёма кровли"}}
 	doc := filepath.Join(dir, "Проверка.docx")
-	xls := filepath.Join(dir, "Проверка.xlsx")
 	if err = exportTempWord(report, doc); err != nil {
-		t.Fatal(err)
-	}
-	if err = exportTempExcel(report, xls); err != nil {
 		t.Fatal(err)
 	}
 	r, err := zip.OpenReader(doc)
@@ -52,20 +48,6 @@ func TestWind062ZeroRoofHasNoRoofCasesInAnyOutput(t *testing.T) {
 				t.Fatal("h=0 roof escaped into DOCX")
 			}
 		}
-	}
-	r2, err := zip.OpenReader(xls)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer r2.Close()
-	sheets := 0
-	for _, f := range r2.File {
-		if strings.HasPrefix(f.Name, "xl/worksheets/") && strings.HasSuffix(f.Name, ".xml") {
-			sheets++
-		}
-	}
-	if sheets < 5 {
-		t.Fatalf("Excel missing calculated wall sheets: %d", sheets)
 	}
 }
 

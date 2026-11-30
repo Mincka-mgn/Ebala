@@ -174,7 +174,7 @@ func snowAssemblyStoreDraft() {
 	if !devTestEnabled || activePage != "snow" || snowCurrentTab != 0 {
 		return
 	}
-	if !snowAssemblyUIAllowed() {
+	if !snowAssemblyMultiUIEnabled || !snowAssemblyUIAllowed() {
 		project.SnowDraft = nil
 		return
 	}
@@ -261,7 +261,11 @@ func snowAssemblyUseModel() bool {
 	return right > 0 && (left == 4 || right == 5) || left == 4 && snowSel(snowAssemblyLanternLeft) == 1
 }
 
-func snowAssemblyUIActive() bool { return devTestEnabled && len(snowAssemblyRawSpans) >= 3 }
+const snowAssemblyMultiUIEnabled = false
+
+func snowAssemblyUIActive() bool {
+	return snowAssemblyMultiUIEnabled && devTestEnabled && len(snowAssemblyRawSpans) >= 3
+}
 func snowAssemblyUIAllowed() bool {
 	i := snowSel(snowShape)
 	return i >= 0 && i < 5
@@ -464,7 +468,7 @@ func snowAssemblyUILayout() {
 		}
 	}
 	for _, id := range []int{snowAssemblyPlus, snowAssemblyMinus} {
-		snowShow(id, on)
+		snowShow(id, on && snowAssemblyMultiUIEnabled)
 	}
 	for _, id := range []int{snowAssemblySlider, snowAssemblyRange} {
 		snowShow(id, multi)
@@ -516,7 +520,7 @@ func snowAssemblyUIAction(id int) bool {
 	if id != snowAssemblyPlus && id != snowAssemblyMinus {
 		return false
 	}
-	if !snowAssemblyUIAllowed() {
+	if !snowAssemblyMultiUIEnabled || !snowAssemblyUIAllowed() {
 		return true
 	}
 	if id == snowAssemblyPlus {

@@ -92,6 +92,10 @@ const (
 	snowRightGap          = 14293
 	snowLeftCanopy        = 14294
 	snowRightCanopy       = 14295
+	snowRightRidge        = 14296
+	snowRoofDivider       = 14297
+	snowLanternMode       = 14298
+	snowRightLanternMode  = 14299
 )
 
 // СТАТУС СХЕМЫ "ПЕРЕПАД ВЫСОТ" (shape="step"): ЗАГЛУШКА / ЭКСПЕРИМЕНТ.
@@ -100,7 +104,7 @@ const (
 // в том числе для внутренней проверки двух соседних пролётов.
 // Не путать с самостоятельной схемой "Покрытие с парапетом" (shape="parapet", Б.13):
 // её скрывать нельзя. При аудите НЕ считать код "step" готовым функционалом.
-var snowKinds = []string{"Плоская", "Односкатная", "Двускатная", "Сводчатая", "С фонарём", "Резервуар: коническая", "Резервуар: сферическая", "Многопролётная двускатная (одинаковые)", "Многопролётная сводчатая (одинаковые)", "Шедовое покрытие", "Покрытие с парапетом", "Два перепада высот (Б.9)", "Висячее цилиндрическое (Б.10)", "Надстройки и шахты (Б.14)", "Сползание снега (10.13)"}
+var snowKinds = []string{"Плоская", "Односкатная", "Двускатная", "Сводчатая", "С фонарём", "Резервуар: коническая", "Резервуар: сферическая", "Многопролётная двускатная (одинаковые)", "Многопролётная сводчатая (одинаковые)", "Шедовое покрытие", "Плоское покрытие с парапетом", "Два перепада высот (Б.9)", "Висячее цилиндрическое (Б.10)", "Надстройки и шахты (Б.14)", "Сползание снега (10.13)"}
 var snowKindKeys = []string{"flat", "mono", "gable", "vault", "skylight", "cone", "dome", "multi_gable", "multi_vault", "shed", "parapet", "double_step", "hanging", "superstructure", "snow_slide"}
 var snowDraft = snowBlankDraft()
 var snowCurrentBlockID int
@@ -339,7 +343,7 @@ func snowReadRoofPart(shapeCtrl, spanCtrl, modeCtrl, valueCtrl, heightCtrl int) 
 		p.Angle = 0
 		p.Rise = 0
 	} else if p.SlopeMode == "angle" {
-		if v < 0 || v >= 90 {
+		if math.Abs(v) >= 90 || (p.Shape != "mono" && v < 0) {
 			return p, fmt.Errorf("угол α должен быть в пределах 0–90°")
 		}
 		run := p.Span
@@ -355,13 +359,13 @@ func snowReadRoofPart(shapeCtrl, spanCtrl, modeCtrl, valueCtrl, heightCtrl int) 
 		p.SkylightWidth, _ = snowNumber(snowRightA)
 		p.LanternHeight, _ = snowNumber(snowRightHF)
 		if strings.TrimSpace(get(snowRightLanternRise)) != "" {
-			p.LanternRise, err = snowNumber(snowRightLanternRise)
+			p.LanternRise, err = snowLanternRiseValue(snowRightA, snowRightLanternRise, snowRightLanternMode)
 			if err != nil || p.LanternRise < 0 {
 				return p, fmt.Errorf("подъём покрытия фонаря f должен быть неотрицательным")
 			}
 		}
-		run := (p.Span - p.SkylightWidth) / 2
-		if run <= 0 || p.LanternHeight <= 0 {
+		run := p.Span / 2
+		if p.SkylightWidth <= 0 || p.SkylightWidth >= p.Span || p.LanternHeight <= 0 {
 			return p, fmt.Errorf("фонарь: требуются 0 < a < L и hf > 0")
 		}
 		if p.SlopeMode == "angle" {
@@ -369,11 +373,12 @@ func snowReadRoofPart(shapeCtrl, spanCtrl, modeCtrl, valueCtrl, heightCtrl int) 
 		}
 	}
 	p.Angle = p.resolvedAngle()
-	p.EdgeLevel = p.RoofHeight - p.Rise
+	p.EdgeLevel = p.RoofHeight - math.Abs(p.Rise)
 	if p.EdgeLevel < 0 {
 		return p, fmt.Errorf("H конька должна быть не меньше подъёма кровли")
 	}
 	p.WarmRoof = snowIsChecked(snowRightWarm)
+	p.RidgeEquipment = p.Shape == "gable" && snowIsChecked(snowRightRidge)
 	return p, nil
 }
 func snowFieldList(shape string) []int {
@@ -454,6 +459,10 @@ func snowLayout() {
 	enable := u32.NewProc("EnableWindow")
 	enable.Call(controls[snowRoofLShape], snowEnableArg(pairAllowed))
 	rightOn := (pairAllowed || stepMode) && snowSel(snowRoofLShape) > 0
+	// Removing the right roof must not carry its ridge checkbox into a newly added roof.
+	if !rightOn {
+		snowBox(snowRightRidge, false)
+	}
 	for _, id := range []int{snowRoofLSpan, snowRoofLLevel, snowRoofLMode, snowRoofLValue, snowRightWarm, snowUpper} {
 		enable.Call(controls[id], snowEnableArg(rightOn))
 	}
@@ -484,7 +493,11 @@ func snowLayout() {
 	if controls[snowZonePlan] != 0 {
 		invalidateSnow.Call(controls[snowZonePlan], 0, 1)
 	}
-	snowShow(snowRidge, shape == "gable" && !rightOn)
+	snowShow(snowRidge, shape == "gable")
+	snowShow(snowRightRidge, rightShape == "gable")
+	snowShow(snowRoofDivider, rightOn)
+	snowShow(snowLanternMode, shape == "skylight")
+	snowShow(snowRightLanternMode, rightShape == "skylight")
 	snowShow(snowCount, shape == "multi_gable" || shape == "multi_vault" || shape == "shed")
 	snowShow(snowFieldLabel(snowCount), shape == "multi_gable" || shape == "multi_vault" || shape == "shed")
 	isVault := shape == "vault" || shape == "dome" || shape == "multi_vault"
@@ -507,7 +520,7 @@ func snowLayout() {
 	if reservoir {
 		set(snowFieldLabel(snowSpan), "D, м (диаметр)")
 	} else if shape == "shed" {
-		set(snowFieldLabel(snowSpan), "l, м (шаг шеда)")
+		set(snowFieldLabel(snowSpan), "L, м (шаг шеда)")
 	} else {
 		if rightOn {
 			set(snowFieldLabel(snowSpan), "L₁, м (пролёт)")
@@ -664,14 +677,14 @@ func snowLayout() {
 		if rightOn {
 			i = 1
 		}
-		set(snowFieldLabel(snowSkylightA), snowInputPairLabel("a", i))
+		set(snowFieldLabel(snowSkylightA), snowInputPairLabel("lф", i))
 		set(snowFieldLabel(snowStep), snowInputPairLabel("hф", i))
-		set(snowFieldLabel(snowLanternRise), snowInputPairLabel("fф", i))
+		set(snowFieldLabel(snowLanternRise), snowInputPairLabel("Уклон фонаря", i))
 	}
 	if rightShape == "skylight" {
-		set(snowFieldLabel(snowRightA), snowInputPairLabel("a", 2))
+		set(snowFieldLabel(snowRightA), snowInputPairLabel("lф", 2))
 		set(snowFieldLabel(snowRightHF), snowInputPairLabel("hф", 2))
-		set(snowFieldLabel(snowRightLanternRise), snowInputPairLabel("fф", 2))
+		set(snowFieldLabel(snowRightLanternRise), snowInputPairLabel("Уклон фонаря", 2))
 	}
 	if rightOn {
 		set(snowSlopeMainLabel, "Уклон α₁ / f₁")
@@ -681,6 +694,63 @@ func snowLayout() {
 		snowShow(snowSpan, true)
 		snowShow(snowFieldLabel(snowSpan), true)
 		set(snowFieldLabel(snowWidth), "B, м")
+	}
+	// Shape-dependent height terminology; preserve mode selection.
+	snowCADModeCaption(snowSlopeMode, shape == "multi_gable")
+	snowCADModeCaption(snowRoofLMode, false)
+	if shape == "multi_gable" {
+		set(snowSlopeMainLabel, "Уклон / высота")
+	}
+	if rightShape == "skylight" {
+		set(snowRoofLModeLabel, "Уклон / подъём")
+	}
+	if isVault {
+		snowShow(snowSlopeMode, false)
+		set(snowSlopeMainLabel, "Стрела f, м")
+		tempMove(snowSlopeValue, 137, 499, 122, 26)
+	} else if shape != "sphere_cone" {
+		snowShow(snowSlopeMode, !isFlat && shape != "hanging")
+		set(snowSlopeMainLabel, map[bool]string{true: "Уклон / высота", false: "Уклон / подъём"}[shape == "multi_gable"])
+	}
+	if rightOn && rightShape == "vault" {
+		snowShow(snowRoofLMode, false)
+		set(snowRoofLModeLabel, "Стрела f, м")
+		tempMove(snowRoofLValue, 384, 499, 135, 26)
+	} else if rightOn {
+		tempMove(snowRoofLValue, 462, 499, 57, 26)
+	}
+	if reservoir {
+		set(snowFieldLabel(snowRoofHeight), "H, м (вершина)")
+	}
+	// Keep the heat-emission control last in each visible roof column.
+	tempMove(snowWarm, 24, 752, 235, 38)
+	tempMove(snowRightWarm, 271, 752, 248, 38)
+	for _, f := range []struct {
+		shape                     string
+		x, w, a, wall, rise, mode int
+	}{
+		{shape, 24, 235, snowSkylightA, snowStep, snowLanternRise, snowLanternMode},
+		{rightShape, 271, 248, snowRightA, snowRightHF, snowRightLanternRise, snowRightLanternMode},
+	} {
+		if f.shape != "skylight" {
+			continue
+		}
+		// Full-width label above each value: retain the normal interface font.
+		for _, field := range []struct{ id, y int }{{f.a, 529}, {f.wall, 578}} {
+			tempMove(snowFieldLabel(field.id), f.x, field.y, f.w, 22)
+			tempMove(field.id, f.x, field.y+22, f.w, 26)
+		}
+		tempMove(snowFieldLabel(f.rise), f.x, 627, f.w, 22)
+		tempMove(f.mode, f.x, 649, 110, 160)
+		tempMove(f.rise, f.x+113, 649, f.w-113, 26)
+		suffix := ""
+		if rightOn {
+			suffix = "₁"
+			if f.mode == snowRightLanternMode {
+				suffix = "₂"
+			}
+		}
+		snowLanternModeCaption0673(f.mode, suffix)
 	}
 	if controls[snowSketch] != 0 {
 		invalidateSnow.Call(controls[snowSketch], 0, 1)
@@ -712,6 +782,9 @@ func snowSetTab(n int) {
 	// Back is hierarchical: results -> inputs -> home.
 	if snowBackButton != 0 {
 		caption := "← На главную"
+		if n == 1 {
+			caption = "← К исходным данным"
+		}
 		pSetText.Call(snowBackButton, uintptr(unsafe.Pointer(ptr(caption))))
 	}
 	if n == 0 {
@@ -853,7 +926,13 @@ func buildSnowUI() {
 	create("BUTTON", "Неутеплённая с повышенным тепловыделением", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 24, 607, 237, 38, snowWarm)
 	create("BUTTON", "Неутеплённая с повышенным тепловыделением", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 271, 607, 248, 38, snowRightWarm)
 	create("BUTTON", "Купол: препятствия, шероховатость, защита от ветра", WS_CHILD|WS_VISIBLE|0x00000003, 24, 647, 495, 25, snowDomeObstacles)
-	create("BUTTON", "Ходовые мостики или светоаэрационные устройства по коньку", WS_CHILD|0x00000003, 24, 645, 495, 30, snowRidge)
+	create("BUTTON", "Ходовые мостики или светоаэрационные устройства по коньку", WS_CHILD|0x00000003|BS_MULTILINE, 24, 607, 235, 75, snowRidge)
+	create("BUTTON", "Ходовые мостики или светоаэрационные устройства по коньку", WS_CHILD|0x00000003|BS_MULTILINE, 271, 607, 248, 75, snowRightRidge)
+	create("STATIC", "", WS_CHILD|0x00000011, 264, 345, 2, 480, snowRoofDivider)
+	combo(snowLanternMode, []string{"fф, м", "αф, °"}, 143, 607, 70)
+	combo(snowRightLanternMode, []string{"fф, м", "αф, °"}, 390, 607, 70)
+	snowSetSel(snowLanternMode, 0)
+	snowSetSel(snowRightLanternMode, 0)
 	create("STATIC", "n пролётов", WS_CHILD|WS_VISIBLE, 24, 647, 130, 22, snowFieldLabel(snowCount))
 	edit(snowCount, "2", 156, 645, 101, 26)
 	label("ОБОЗНАЧЕНИЯ РАЗМЕРОВ", 547, 136, 560, 22)
@@ -935,6 +1014,8 @@ func snowFill(s SnowCalc) {
 	} else {
 		set(snowStep, decimalInput(s.H, 3))
 	}
+	snowSetSel(snowLanternMode, 0)
+	snowSetSel(snowRightLanternMode, 0)
 	set(snowLanternRise, decimalInput(s.LanternRise, 3))
 	if s.BetaStep <= 0 {
 		s.BetaStep = 15
@@ -1009,6 +1090,7 @@ func snowFill(s SnowCalc) {
 		set(snowRightLanternRise, decimalInput(s.RightRoof.LanternRise, 3))
 		set(snowRightGap, decimalInput(s.StepGap, 3))
 		snowBox(snowRightWarm, s.RightRoof.WarmRoof)
+		snowBox(snowRightRidge, s.RightRoof.RidgeEquipment)
 		snowPrevRightSlopeMode = snowSel(snowRoofLMode)
 	} else {
 		snowSetSel(snowRoofLShape, 0)
@@ -1023,6 +1105,7 @@ func snowFill(s SnowCalc) {
 		set(snowRightLanternRise, "0")
 		set(snowRightGap, "0")
 		snowBox(snowRightWarm, false)
+		snowBox(snowRightRidge, false)
 	}
 
 	snowB9Fill(s)
@@ -1259,7 +1342,7 @@ func snowRead() (SnowCalc, error) {
 		}
 		s.LanternRise = 0
 		if strings.TrimSpace(get(snowLanternRise)) != "" {
-			s.LanternRise, e = snowNumber(snowLanternRise)
+			s.LanternRise, e = snowLanternRiseValue(snowSkylightA, snowLanternRise, snowLanternMode)
 			if e != nil || s.LanternRise < 0 {
 				return s, fmt.Errorf("Подъём покрытия фонаря f должен быть неотрицательным")
 			}
@@ -1270,7 +1353,7 @@ func snowRead() (SnowCalc, error) {
 	}
 	s.DomeObstacles = snowIsChecked(snowDomeObstacles)
 	s.WarmRoof = snowIsChecked(snowWarm)
-	s.RidgeEquipment = s.Shape == "gable" && (snowSel(snowRoofLShape) <= 0) && snowIsChecked(snowRidge)
+	s.RidgeEquipment = s.Shape == "gable" && snowIsChecked(snowRidge)
 	s.RoofSensitive = false
 	if err := snowReadClimateControls(&s); err != nil {
 		return s, err
@@ -1409,6 +1492,9 @@ func snowShowCase() {
 		if status := snowParapetStatus(snowDraft); status != "" {
 			note = status + "\r\n" + note
 		}
+		if v.MultiSpan {
+			note = v.Title + "\r\n" + v.JointNote + "\r\n" + note
+		}
 		if note != "" {
 			note += "\r\n"
 		}
@@ -1439,6 +1525,13 @@ func snowShowCase() {
 			}
 			note += "\r\n\r\nСправочная информация:\r\n" + strings.Join(snowParapetMethodNotes(), "\r\n")
 		}
+		if notice := snowLargeRoofNotice(snowDraft); notice != "" {
+			note = notice + "\r\n" + note
+		}
+		if notice := snowRidgeNotice(snowDraft); notice != "" {
+			note = notice + "\r\n" + note
+		}
+		note = snowPurlinUINote + "\r\n" + note
 		set(snowDetail, note)
 	}
 	if controls[snowDiagram] != 0 {
@@ -1498,7 +1591,7 @@ func snowAction(id int) bool {
 			snowSetTab(0)
 		}
 		return true
-	case snowWarm, snowDomeObstacles, snowExposed, snowSphereStrict:
+	case snowWarm, snowRightWarm, snowRidge, snowRightRidge, snowDomeObstacles, snowExposed, snowSphereStrict:
 		return true
 	case snowGammaReset:
 		set(snowGamma, "1,4")
@@ -1643,7 +1736,7 @@ func snowSlopeRun(shape string, span, lantern float64) float64 {
 	case "sphere_cone":
 		return lantern
 	case "skylight":
-		return (span - lantern) / 2
+		return span / 2
 	default:
 		return span
 	}
@@ -1777,6 +1870,10 @@ func snowNotification(id, code int) bool {
 			}
 		}
 		snowLayout()
+		return true
+	}
+	if (id == snowLanternMode || id == snowRightLanternMode) && code == CBN_SELCHANGE {
+		snowChangeLanternMode(id)
 		return true
 	}
 	if id == snowSlopeMode && code == CBN_SELCHANGE {
@@ -2152,11 +2249,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	plotW := xRight - xLeft
 	pos := func(x float64) int { return xLeft + int((x-minX)/L*float64(plotW)) }
 	roofY := oy + 104
-	heading := view.Title
-	if i := strings.Index(heading, ". "); i >= 0 {
-		heading = heading[:i] + " · " + snowShapeTitle(localDraft.Shape)
-	}
-	drawText(xLeft, oy+12, heading, 0x222222)
+	drawText(xLeft, oy+12, view.Title, 0x222222)
 	if !snowDrawActiveProfile(snowDraft, c, xLeft, oy+28, plotW, 86, drawLine, drawText) {
 		drawLine(xLeft, roofY, xRight, roofY, 0x888888)
 		if localDraft.RightRoof != nil && localDraft.RightRoof.Shape != "none" {
@@ -2308,7 +2401,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			}
 		}
 	}
-	drawText(xLeft, oy+132, "Эпюра μ и вертикальная снеговая нагрузка · "+view.Title, 0x222222)
+	drawText(xLeft, oy+132, "Эпюра μ и вертикальная снеговая нагрузка", 0x222222)
 	zero := oy + 306
 	drawLine(xLeft, zero, xRight+8, zero, 0x555555)
 	drawLine(xRight+2, zero-4, xRight+8, zero, 0x555555)
@@ -2502,7 +2595,7 @@ func snowPaintSketch(wp, lp uintptr) bool {
 		s.Span, _ = snowNumber(snowSpan)
 		s.Width, _ = snowNumber(snowWidth)
 		s.H, _ = snowNumber(snowStep)
-		data, err := snowParapetGeometryImage(s)
+		data, err := snowPreviewCAD(snowInputRoofData(shape, false, false))
 		return err == nil && snowPaintPNG(d.HDC, left, top, w, h, data)
 	}
 	if snowPaintInputGeometry(d.HDC, left, top, w, h, shape) {
@@ -2594,14 +2687,6 @@ func snowPaintNormDiagram(wp, lp uintptr) bool {
 		}
 		return true
 	}
-	if shape == "parapet" {
-		write(x+10, y+6, "Геометрия покрытия")
-		data, err := snowParapetGeometryImage(snowDraft)
-		if err == nil {
-			snowPaintPNG(dc, x+4, y+30, w-8, h-34, data)
-		}
-		return true
-	}
 	if shape == "cone" || shape == "dome" || shape == "sphere_cone" {
 		write(x+10, y+6, "Схема-пояснение из СП")
 		snowPaintNormativeAsset(dc, x+4, y+31, w-8, h-36, shape)
@@ -2623,11 +2708,19 @@ func snowPaintNormDiagram(wp, lp uintptr) bool {
 	}
 	if shape == "skylight" {
 		two := snowDraft.RightRoof != nil && snowDraft.RightRoof.Shape == "skylight"
-		snowPaintRoofAsset(dc, x+8, y+36, w-16, 170, shape, false)
+		if data, err := snowResultCADImage0665(snowDraft); err == nil {
+			snowPaintPNG(dc, x+8, y+30, w-16, 190, data)
+		} else {
+			snowPaintRoofAsset(dc, x+8, y+36, w-16, 170, shape, false)
+		}
 		write(x+10, y+223, "Схема зон снегового загружения у фонаря")
 		snowPaintLanternPlan(dc, x+5, y+250, w-10, h-260, two)
 	} else {
-		snowPaintRoofAsset(dc, x+8, y+40, w-16, tempMax(150, h-60), shape, false)
+		if data, err := snowResultCADImage0665(snowDraft); err == nil {
+			snowPaintPNG(dc, x+8, y+30, w-16, tempMax(150, h-40), data)
+		} else {
+			snowPaintRoofAsset(dc, x+8, y+40, w-16, tempMax(150, h-60), shape, false)
+		}
 	}
 	return true
 }
@@ -2706,7 +2799,7 @@ func snowContextInput(shape string) (SnowCalc, bool) {
 		if e != nil || s.H <= 0 {
 			return s, false
 		}
-		s.LanternRise, _ = snowNumber(snowLanternRise)
+		s.LanternRise, _ = snowLanternRiseValue(snowSkylightA, snowLanternRise, snowLanternMode)
 	}
 	snowResolveSlope(&s)
 	if snowSel(snowRoofLShape) > 0 {
@@ -2740,4 +2833,26 @@ func snowContextDC(dc uintptr, s SnowCalc, c SnowCase, x, y, w, h int) bool {
 		g32.NewProc("TextOutW").Call(dc, uintptr(x), uintptr(y), uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1))
 	}
 	return snowDrawContext(s, c, x, y, w, h, true, line, text)
+}
+
+func snowCADModeCaption(id int, height bool) {
+	if controls[id] == 0 {
+		return
+	}
+	want := "f, м"
+	if height {
+		want = "h, м"
+	}
+	if int32(send(id, CB_FINDSTRINGEXACT, ^uintptr(0), uintptr(unsafe.Pointer(ptr(want))))) >= 0 {
+		return
+	}
+	old := snowSel(id)
+	send(id, CB_RESETCONTENT, 0, 0)
+	for _, t := range []string{"α, град", want} {
+		pSend.Call(controls[id], CB_ADDSTRING, 0, uintptr(unsafe.Pointer(ptr(t))))
+	}
+	if old < 0 {
+		old = 0
+	}
+	snowSetSel(id, old)
 }

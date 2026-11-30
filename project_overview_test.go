@@ -46,14 +46,10 @@ func TestProjectSummaryAndExports017(t *testing.T) {
 	r := TempReport{Version: 1, Project: "Контрольный объект", SiteLines: lines, WeightRows: wr}
 	dir := t.TempDir()
 	doc := filepath.Join(dir, "report.docx")
-	sheet := filepath.Join(dir, "report.xlsx")
 	if e := exportTempWord(r, doc); e != nil {
 		t.Fatal(e)
 	}
-	if e := exportTempExcel(r, sheet); e != nil {
-		t.Fatal(e)
-	}
-	for _, v := range []struct{ path, name string }{{doc, "word/document.xml"}, {sheet, "xl/worksheets/sheet1.xml"}} {
+	for _, v := range []struct{ path, name string }{{doc, "word/document.xml"}} {
 		s := readZipText(t, v.path, v.name)
 		for _, value := range []string{"Тестовая область", "Монолитная плита"} {
 			if !strings.Contains(s, value) {

@@ -24,7 +24,7 @@ func snowPartCalc(s SnowCalc, p SnowRoofPart) SnowCalc {
 	s.H = p.LanternHeight
 	s.SkylightWidth = p.SkylightWidth
 	s.LanternRise = p.LanternRise
-	s.RidgeEquipment = false
+	s.RidgeEquipment = p.Shape == "gable" && p.RidgeEquipment
 	s.WarmRoof = p.WarmRoof
 	s.StepGap = 0
 	s.StepWallAtRight = false
@@ -150,6 +150,9 @@ func snowStepRule(s SnowCalc) string {
 	}
 	if s.StepGap > 1.5 {
 		return snowStepIndependent
+	}
+	if snowRidgeNotice(s) != "" {
+		return "Обычные эпюры нижнего покрытия и местный снеговой мешок являются альтернативами. Совместность эпюр верхнего и нижнего покрытий определяется отдельно с учётом направления снегопереноса; СП не устанавливает универсального правила сочетания варианта 3 Б.1 с Б.8."
 	}
 	return snowStepConcurrence
 }

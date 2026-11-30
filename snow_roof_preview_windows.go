@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/binary"
 	"image/png"
 	"os"
@@ -56,14 +57,14 @@ func snowPaintPlanAsset(dc uintptr, left, top, width, height int) bool {
 	}
 	return false
 }
-func snowPaintPNG(dc uintptr, left, top, width, height int, data []byte) bool {
+func snowDecodeDIB(data []byte) (snowPreviewDIB, bool) {
 	im, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
-		return false
+		return snowPreviewDIB{}, false
 	}
 	w, h := im.Bounds().Dx(), im.Bounds().Dy()
 	if w <= 0 || h <= 0 {
-		return false
+		return snowPreviewDIB{}, false
 	}
 	bits := make([]byte, w*h*4)
 	for y := 0; y < h; y++ {
@@ -79,6 +80,20 @@ func snowPaintPNG(dc uintptr, left, top, width, height int, data []byte) bool {
 			bits[j+3] = 0
 		}
 	}
+	return snowPreviewDIB{w: w, h: h, bits: bits}, true
+}
+
+func snowPaintPNG(dc uintptr, left, top, width, height int, data []byte) bool {
+	key := sha256.Sum256(data)
+	dib, ok := snowDIBCache.get(key)
+	if !ok {
+		dib, ok = snowDecodeDIB(data)
+		if !ok {
+			return false
+		}
+		snowDIBCache.put(key, dib, len(dib.bits))
+	}
+	w, h, bits := dib.w, dib.h, dib.bits
 	// BITMAPINFOHEADER, 32-bit top-down DIB: 40 bytes.
 	info := make([]byte, 40)
 	binary.LittleEndian.PutUint32(info[0:], 40)

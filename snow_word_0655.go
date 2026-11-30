@@ -166,8 +166,9 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		}
 		b.WriteString(xml)
 	}
-	heading("Покрытие с парапетом")
-	heading("Исходные данные")
+	heading("1. Общие положения")
+	para("Плоское покрытие с парапетом")
+	heading("2. Исходные данные")
 	rows := [][]string{
 		{"Размер вдоль снегопереноса L, м", decimalInput(s.Span, 3)},
 		{"Размер поперёк снегопереноса B, м", decimalInput(s.Width, 3)},
@@ -183,20 +184,15 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		rows = append(rows, []string{"Пониженная нормативная нагрузка", "Не определяется"})
 	}
 	table([]string{"Параметр", "Значение"}, rows, []int{5750, 3750})
-	heading("Геометрия покрытия")
-	roof, err := snowRoofImage(s)
+	heading("2.1. Геометрия покрытия")
+	roof, err := snowWordInputGeometrySingle(s)
 	if err != nil {
 		return "", err
 	}
 	picture(roof, true, false)
 	views := snowDisplayViews(s)
-	heading("Снеговые загружения")
-	para(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views)))
-	para("Нагрузки отнесены к горизонтальной проекции. Варианты независимые; между собой не суммируются. Определяющий вариант устанавливается по результатам расчёта конструкций.")
-	if status := snowParapetStatus(s); status != "" {
-		para(status)
-	}
 	if !brief {
+		heading("3. Методика расчёта")
 		para("СП 20.13330.2016, раздел 10, приложение Б. Sg — нормативный вес снегового покрова (таблица 10.1); в приложении Б S0 = Sg (примечание 2 к п. 10.4).")
 		para(fmt.Sprintf("ce = %s: уменьшение за счёт сноса в принятой модели парапета не учитывается (пп. 10.6–10.9). ct = %s: плоское покрытие, условия снижения по п. 10.10 не выполнены. γf = %s (п. 10.12).", decimalInput(s.CE, 3), decimalInput(s.CT, 3), decimalInput(s.Gamma, 3)))
 		if s.JanuarySet {
@@ -215,9 +211,17 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 			para(line)
 		}
 	}
-	for _, view := range views {
+	resultSection := snowWordResultSection0673(mode)
+	heading(resultSection + ". Результаты расчёта")
+	para(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views)))
+	para("Нагрузки отнесены к горизонтальной проекции. Варианты независимые; между собой не суммируются. Определяющий вариант устанавливается по результатам расчёта конструкций.")
+	if status := snowParapetStatus(s); status != "" {
+		para(status)
+	}
+	for _, section := range snowWordViews0673(s, views, resultSection) {
+		view := section.View
 		c := view.Cases[0]
-		heading(view.Title)
+		heading(section.Number + ". " + view.Title)
 		if !brief {
 			para("Нормативное основание: " + snowNormReference(c.Source) + ".")
 			for _, line := range snowParapetWordTrace(s, c) {

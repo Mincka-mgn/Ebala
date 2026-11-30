@@ -138,18 +138,11 @@ func TestSaveNewClimateLegacy(t *testing.T) {
 func TestClimateExcelWordExport(t *testing.T) {
 	p := initialProject()
 	p.SetSite(climateFromRecord(pickCity(t, "Казань")))
-	x := filepath.Join(t.TempDir(), "result.xlsx")
 	w := filepath.Join(t.TempDir(), "result.docx")
-	if err := ExportExcel(p, x); err != nil {
-		t.Fatal(err)
-	}
 	if err := ExportWord(p, w); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ file, part, needle string }{
-		{x, "xl/worksheets/sheet2.xml", "&#39;Местность&#39;!B7"},
-		{x, "xl/worksheets/sheet3.xml", "Казань"},
-		{x, "xl/workbook.xml", "Местность"},
 		{w, "word/document.xml", "Казань"},
 	} {
 		z, err := zip.OpenReader(tc.file)

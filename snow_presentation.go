@@ -13,6 +13,9 @@ type SnowLoadView struct {
 	Cases     []SnowCase
 	Zones     []string
 	RoofGroup string
+	// Presentation-only classification. The numerical cases are unchanged.
+	MultiSpan bool
+	JointNote string
 }
 
 func snowPresentations(s SnowCalc) []SnowLoadView {

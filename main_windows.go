@@ -40,7 +40,7 @@ var (
 	pGetOpen     = c32.NewProc("GetOpenFileNameW")
 )
 
-const ebalaVersion = "0.66"
+const ebalaVersion = "0.67.5"
 const ebalaTitle = "Ebala " + ebalaVersion + " (бета)"
 
 const (
@@ -579,8 +579,8 @@ func runAction(id int) {
 			}
 		} else if activePage == "wind" && windCurrentTab == 1 {
 			windSetTab(0)
-		} else if activePage == "snow" {
-			switchPage("home")
+		} else if activePage == "snow" && snowCurrentTab == 1 {
+			snowSetTab(0)
 		} else if activePage == "ice_extra" {
 			if iceAdvancedStore() {
 				icePreserveDraft = true
@@ -908,7 +908,9 @@ func buildAbout() {
 	editReadOnlyLink(15011, "https://tips.yandex.ru/guest/payment/3749434", 724, 643, 380, 26)
 	button(512, "Отзывы, замечания, поздравления с днём рождения", 30, 680, 675, 32)
 	editReadOnlyLink(15012, "mincka@yandex.ru", 724, 683, 350, 26)
-	heading("И да пребудет с вами Сила!", 29, 758, 1015, 41)
+	heading("И да пребудет с вами Сила!", 29, 733, 1015, 41)
+	heading("Благодарности", 28, 790, 1050, 34)
+	label("Благодарность за тестирование Кувшинову Владимиру Николаевичу", 30, 829, 1060, 26)
 }
 func buildWeight() { buildWeightNative() }
 

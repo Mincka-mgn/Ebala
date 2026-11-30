@@ -68,6 +68,7 @@ func snowAssemblySections(a SnowRoofAssembly) ([]snowAssemblySection, error) {
 				arc(0, u, 24)
 				z = vaultZ(u)
 			} else {
+				z = p.RoofHeight - math.Abs(p.Rise)*p.SkylightWidth/p.Span
 				add(0, edge)
 				add(u, z)
 			}
@@ -153,7 +154,7 @@ func snowAssemblyReportRows(a SnowRoofAssembly) [][]string {
 			[]string{"Геометрия", fmt.Sprintf("x = %s…%s м; L = %s м; B = %s м; H = %s м", decimalInput(offset, 3), decimalInput(offset+p.Span, 3), decimalInput(p.Span, 3), decimalInput(p.Width, 3), decimalInput(p.RoofHeight, 3))},
 			[]string{"Профиль", fmt.Sprintf("α = %s°; подъём %s м; условия п. 10.10: %s", decimalInput(p.Angle, 3), decimalInput(p.Rise, 3), yesSnow(p.WarmRoof))})
 		if p.Shape == "skylight" {
-			rows = append(rows, []string{"Продольный фонарь", fmt.Sprintf("a = %s м; h₁ = %s м; f = %s м", decimalInput(p.SkylightWidth, 3), decimalInput(p.LanternHeight, 3), decimalInput(p.LanternRise, 3))})
+			rows = append(rows, []string{"Продольный фонарь", fmt.Sprintf("a = %s м; hф = %s м; fф = %s м", decimalInput(p.SkylightWidth, 3), decimalInput(p.LanternHeight, 3), decimalInput(p.LanternRise, 3))})
 		}
 		offset += p.Span
 	}

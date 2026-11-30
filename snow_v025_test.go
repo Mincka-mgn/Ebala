@@ -1,10 +1,7 @@
 package main
 
 import (
-	"archive/zip"
-	"io"
 	"math"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -75,8 +72,9 @@ func TestSnowV025ExposureAndThermal(t *testing.T) {
 	if out.CT != 1 {
 		t.Fatal("flat roof must not have thermal reduction")
 	}
-	s.Shape = "step"
-	s.H = 3
+	s.Shape = "flat"
+	s.RoofHeight = 10
+	s.RightRoof = &SnowRoofPart{Shape: "flat", Span: s.Span, Width: s.Width, RoofHeight: 7}
 	out, e = SnowCompute(s)
 	if e != nil {
 		t.Fatal(e)
@@ -104,63 +102,20 @@ func TestSnowV025LanternAndExports(t *testing.T) {
 		t.Fatalf("B.3 lantern coefficient %.3f", s.MaxMu(s.Cases[2]))
 	}
 	dir := t.TempDir()
-	excel := filepath.Join(dir, "snow.xlsx")
 	word := filepath.Join(dir, "snow.docx")
 	if e = ExportSnowWord(s, word); e != nil {
 		t.Fatal(e)
 	}
 	// Word acceptance is independent of the disabled Excel exporter.
 	doc := normsDocXML(t, word)
-	for _, v := range snowPresentations(s) {
+	for _, v := range snowDisplayViews(s) {
 		if !strings.Contains(doc, v.Title) {
 			t.Fatal("missing loading heading", v.Title)
 		}
 	}
-	if e = ExportSnowExcel(s, excel); e != nil {
-		t.Fatal(e)
+
+	_, images := readSnowWord0655(t, word)
+	if len(images) < 2 {
+		t.Fatal("empty Word document")
 	}
-	for _, file := range []string{excel, word} {
-		z, e := zip.OpenReader(file)
-		if e != nil {
-			t.Fatal(e)
-		}
-		n := 0
-		for _, f := range z.File {
-			if strings.Contains(f.Name, "/snow_") && strings.HasSuffix(f.Name, ".png") {
-				n++
-			}
-		}
-		z.Close()
-		expected := 1 // Excel retains only the roof plan; epures are native charts.
-		if file == word {
-			expected = len(s.Cases) + 4
-		} // two joint-zone B sections and the approved plan
-		if n != expected {
-			t.Fatalf("%s images %d expected %d", file, n, expected)
-		}
-	}
-	z, e := zip.OpenReader(excel)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer z.Close()
-	for _, f := range z.File {
-		if strings.HasSuffix(f.Name, "sheet1.xml") {
-			r, e := f.Open()
-			if e != nil {
-				t.Fatal(e)
-			}
-			b, e := io.ReadAll(r)
-			r.Close()
-			if e != nil {
-				t.Fatal(e)
-			}
-			text := string(b)
-			// The main load sheet must take its outputs from the independently computed coefficient and variant sheets.
-			if !strings.Contains(text, "Коэффициенты") || !strings.Contains(text, "Перечень загружений") {
-				t.Fatal("main load sheet not linked to formulas")
-			}
-		}
-	}
-	_ = os.Stdout
 }

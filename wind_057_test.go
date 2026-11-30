@@ -246,7 +246,7 @@ func TestWind057WordAndIndependentExcel(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		f    func(TempReport, string) error
-	}{{"wind.docx", exportTempWord}, {"wind.xlsx", exportTempExcel}} {
+	}{{"wind.docx", exportTempWord}} {
 		p := filepath.Join(dir, tc.name)
 		if e := tc.f(report, p); e != nil {
 			t.Fatalf("%s: %v", tc.name, e)

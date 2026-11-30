@@ -53,6 +53,17 @@ func snowDisplayViews(s SnowCalc) []SnowLoadView {
 		}
 		out = append(out, v)
 	}
+	// The 0.9/1.1 review case must retain its actual B.1 reference even
+	// in the short report and after merging mirror-equivalent views.
+	for i := range out {
+		for _, c := range out[i].Cases {
+			if strings.Contains(c.Source, "Б.1, примечание 1") {
+				snowAppendViewNote(&out[i], "Основание: Б.1, примечание 1 СП 20.13330.2016.")
+			} else if strings.Contains(c.Source, "Б.1, примечание 2") {
+				snowAppendViewNote(&out[i], "Основание: Б.1, примечание 2 СП 20.13330.2016.")
+			}
+		}
+	}
 	if s.RoofAssembly == nil {
 		var counts [3]int
 		for i := range out {
@@ -82,9 +93,18 @@ func snowDisplayViews(s SnowCalc) []SnowLoadView {
 				t = strings.ReplaceAll(t, "Верхнее покрытие", name)
 				t = strings.ReplaceAll(t, "Нижнее покрытие", name)
 				prefix := []string{"", "L", "R"}[group]
-				out[i].Title = fmt.Sprintf("Загружение %s%d. %s", prefix, counts[group], t)
+				out[i].Title = fmt.Sprintf("Загружение %s%d. %s", prefix, counts[group], snowCleanLoadName0664(t))
 			} else {
-				out[i].Title = fmt.Sprintf("Загружение %d. %s", i+1, t)
+				out[i].Title = fmt.Sprintf("Загружение %d. %s", i+1, snowCleanLoadName0664(t))
+			}
+		}
+	}
+	for i := range out {
+		if snowPairInfluence0673(s, out[i]) {
+			out[i].MultiSpan = true
+			out[i].Title += " (обусловлено многопролётностью)"
+			if math.Abs(s.Width-s.RightRoof.Width) > 1e-6 && s.Width > 0 && s.RightRoof.Width > 0 {
+				out[i].JointNote = snowJointNote0673
 			}
 		}
 	}
@@ -411,8 +431,12 @@ func snowContextProfile(p SnowRoofPart) []snowContextPoint {
 	case "skylight":
 		a := math.Min(l, math.Max(0, p.SkylightWidth))
 		x1, x2 := (l-a)/2, (l+a)/2
-		top := h + p.LanternHeight
-		return []snowContextPoint{{0, base}, {x1, h}, {x1, top}, {l / 2, top + p.LanternRise}, {x2, top}, {x2, h}, {l, base}}
+		z := h
+		if l > 0 {
+			z -= r * a / l
+		}
+		top := z + p.LanternHeight
+		return []snowContextPoint{{0, base}, {x1, z}, {x1, top}, {l / 2, top + p.LanternRise}, {x2, top}, {x2, z}, {l, base}}
 	}
 	return []snowContextPoint{{0, h}, {l, h}}
 }

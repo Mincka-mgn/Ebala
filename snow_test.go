@@ -47,27 +47,8 @@ func TestSnowBasicAndVariation(t *testing.T) {
 	}
 }
 func TestSnowStepAndVault(t *testing.T) {
-	s := sampleSnow("wall")
-	s.H = .25
+	s := sampleSnow("vault")
 	ss, e := SnowCompute(s)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if len(ss.Cases) != 1 {
-		t.Fatalf("drift not applicable at low h: %d", len(ss.Cases))
-	}
-	s.H = 2
-	s.LowerShape = "gable"
-	s.Angle = 20
-	ss, e = SnowCompute(s)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if len(ss.Cases) < 3 || !strings.Contains(ss.Cases[len(ss.Cases)-1].Title, "перепада") {
-		t.Fatalf("missing bag: %v", ss.Cases)
-	}
-	s = sampleSnow("vault")
-	ss, e = SnowCompute(s)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -109,13 +90,9 @@ func TestSnowExports(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	for _, ext := range []string{"docx", "xlsx"} {
+	for _, ext := range []string{"docx"} {
 		path := filepath.Join(dir, "snow."+ext)
-		if ext == "docx" {
-			e = ExportSnowWord(s, path)
-		} else {
-			e = ExportSnowExcel(s, path)
-		}
+		e = ExportSnowWord(s, path)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -123,15 +100,13 @@ func TestSnowExports(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		images, charts, found := 0, 0, false
+		images, found := 0, false
 		for _, f := range r.File {
 			if strings.HasSuffix(f.Name, ".png") {
 				images++
 			}
-			if strings.HasPrefix(f.Name, "xl/charts/chart") && strings.HasSuffix(f.Name, ".xml") {
-				charts++
-			}
-			if strings.HasSuffix(f.Name, "document.xml") || strings.HasSuffix(f.Name, "sheet1.xml") {
+
+			if strings.HasSuffix(f.Name, "document.xml") {
 				handle, er := f.Open()
 				if er != nil {
 					t.Fatal(er)
@@ -146,7 +121,7 @@ func TestSnowExports(t *testing.T) {
 		}
 		r.Close()
 		// Word carries static epures; Excel contains only geometry PNG and formula-driven charts.
-		if !found || (ext == "docx" && images != len(snowDisplayViews(s))+1) || (ext == "xlsx" && (images != 1 || charts != len(snowExcelVariants(s)))) {
+		if !found || images != len(snowDisplayViews(s))+1 {
 			t.Fatalf("%s: images=%d, cases=%d, found=%v", ext, images, len(s.Cases), found)
 		}
 		fi, _ := os.Stat(path)

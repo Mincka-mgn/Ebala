@@ -59,18 +59,15 @@ func snowRenderPlatformText(dst *image.RGBA, texts []snowTextCmd) error {
 		}
 	}
 	bk.Call(dc, 1)
-	name, _ := syscall.UTF16PtrFromString("Segoe UI")
+	name, _ := syscall.UTF16PtrFromString("Arial")
 	fonts := map[int]uintptr{}
 	defer func() {
 		for _, f := range fonts {
 			delObj.Call(f)
 		}
 	}()
-	for _, t := range texts {
-		if t.Text == "" {
-			continue
-		}
-		sz := snowPointSize(t.Size)
+	measure := dll.NewProc("GetTextExtentPoint32W")
+	selectFont := func(sz int) error {
 		font := fonts[sz]
 		if font == 0 {
 			font, _, _ = fontProc.Call(uintptr(int32(-sz)), 0, 0, 0, 400, 0, 0, 0, 1, 0, 0, 4, 0, uintptr(unsafe.Pointer(name)))
@@ -80,13 +77,57 @@ func snowRenderPlatformText(dst *image.RGBA, texts []snowTextCmd) error {
 			fonts[sz] = font
 		}
 		sel.Call(dc, font)
+		return nil
+	}
+	for _, t := range texts {
+		if t.Text == "" {
+			continue
+		}
+		sz := snowPointSize(t.Size)
 		col := uintptr(t.Ink.R) | uintptr(t.Ink.G)<<8 | uintptr(t.Ink.B)<<16
 		tc.Call(dc, col)
-		str, err := syscall.UTF16FromString(t.Text)
-		if err != nil {
+		x := t.X
+		// Use ordinary decimal glyphs in a separate smaller, lowered run.
+		// Do not depend on the selected font containing Unicode subscripts.
+		writeRun := func(s string, sub bool) error {
+			if s == "" {
+				return nil
+			}
+			size, y := sz, t.Y
+			if sub {
+				size = sz * 68 / 100
+				y += sz * 40 / 100
+			}
+			if err := selectFont(size); err != nil {
+				return err
+			}
+			str, err := syscall.UTF16FromString(s)
+			if err != nil {
+				return err
+			}
+			out.Call(dc, uintptr(x), uintptr(y), uintptr(unsafe.Pointer(&str[0])), uintptr(len(str)-1))
+			var extent struct{ CX, CY int32 }
+			measure.Call(dc, uintptr(unsafe.Pointer(&str[0])), uintptr(len(str)-1), uintptr(unsafe.Pointer(&extent)))
+			x += int(extent.CX)
+			return nil
+		}
+		run := ""
+		for _, r := range t.Text {
+			if r >= '₀' && r <= '₉' {
+				if err := writeRun(run, false); err != nil {
+					return err
+				}
+				run = ""
+				if err := writeRun(string('0'+r-'₀'), true); err != nil {
+					return err
+				}
+			} else {
+				run += string(r)
+			}
+		}
+		if err := writeRun(run, false); err != nil {
 			return err
 		}
-		out.Call(dc, uintptr(t.X), uintptr(t.Y), uintptr(unsafe.Pointer(&str[0])), uintptr(len(str)-1))
 	}
 	for y := 0; y < h; y++ {
 		for x := 0; x < w; x++ {

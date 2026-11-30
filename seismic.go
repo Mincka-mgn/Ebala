@@ -208,8 +208,11 @@ func seismicMatches(region, term string) (rows []SeismicRecord, regionAvailable 
 	return
 }
 func seismicAutoMatch(region, place string) (SeismicRecord, bool) {
+	// Check the cheaper place key first: region canonicalization scans all
+	// known regions and is necessary only for matching place names.
+	wanted := normalizeGeo(place)
 	for _, r := range seismicCatalog {
-		if canonicalRegionMatch(r.Region, region) && normalizeGeo(r.Place) == normalizeGeo(place) {
+		if normalizeGeo(r.Place) == wanted && canonicalRegionMatch(r.Region, region) {
 			return r, true
 		}
 	}

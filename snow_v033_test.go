@@ -2,7 +2,6 @@ package main
 
 import (
 	"math"
-	"strings"
 	"testing"
 )
 
@@ -16,10 +15,10 @@ func TestSnowV033TwoIndependentSkylights(t *testing.T) {
 	s.H = 2
 	s.RoofHeight = 9
 	s.Angle = 10
-	s.Rise = (s.Span - s.SkylightWidth) / 2 * math.Tan(10*math.Pi/180)
+	s.Rise = s.Span / 2 * math.Tan(10*math.Pi/180)
 	s.WarmRoof = false
 	s.RightRoof = &SnowRoofPart{Shape: "skylight", Span: 24, Width: 23, SkylightWidth: 8, LanternHeight: 1.5,
-		Angle: 5, SlopeMode: "angle", Rise: 16.0 / 2 * math.Tan(5*math.Pi/180), RoofHeight: 9, EdgeLevel: 9 - 16.0/2*math.Tan(5*math.Pi/180)}
+		Angle: 5, SlopeMode: "angle", Rise: 24.0 / 2 * math.Tan(5*math.Pi/180), RoofHeight: 9, EdgeLevel: 9 - 24.0/2*math.Tan(5*math.Pi/180)}
 	// Keep the two eave levels the same, avoiding an additional step drift case.
 	s.RightRoof.RoofHeight = s.RoofHeight - s.Rise + s.RightRoof.Rise
 	s.RightRoof.EdgeLevel = s.RoofHeight - s.Rise
@@ -35,7 +34,10 @@ func TestSnowV033TwoIndependentSkylights(t *testing.T) {
 			t.Errorf("empty case %s", c.Title)
 			continue
 		}
-		if !strings.Contains(c.Title, "перепада") { // base and asymmetric cases cover both spans
+		if c.StepDrift {
+			t.Fatal("equal eaves must not create a step case")
+		}
+		{ // base and asymmetric cases cover both spans
 			m := 0.
 			for _, v := range c.Intervals {
 				if v.X2 > m {
@@ -71,9 +73,9 @@ func TestSnowV033ExportPairLanterns(t *testing.T) {
 	s.H = 2
 	s.SkylightWidth = 6
 	s.Angle = 10
-	s.Rise = (s.Span - s.SkylightWidth) / 2 * math.Tan(s.Angle*math.Pi/180)
+	s.Rise = s.Span / 2 * math.Tan(s.Angle*math.Pi/180)
 	r := SnowRoofPart{Shape: "skylight", Span: 24, Width: 24, RoofHeight: s.RoofHeight, SkylightWidth: 7, LanternHeight: 1.5, Angle: 12, SlopeMode: "angle"}
-	r.Rise = (r.Span - r.SkylightWidth) / 2 * math.Tan(r.Angle*math.Pi/180)
+	r.Rise = r.Span / 2 * math.Tan(r.Angle*math.Pi/180)
 	r.RoofHeight = s.RoofHeight - s.Rise + r.Rise
 	r.EdgeLevel = r.RoofHeight - r.Rise
 	s.RightRoof = &r
@@ -87,9 +89,6 @@ func TestSnowV033ExportPairLanterns(t *testing.T) {
 	// Main check: neither document writer may panic on two independent lanterns.
 	d := t.TempDir()
 	if err = ExportSnowWord(out, d+"/two_lanterns.docx"); err != nil {
-		t.Fatal(err)
-	}
-	if err = ExportSnowExcel(out, d+"/two_lanterns.xlsx"); err != nil {
 		t.Fatal(err)
 	}
 }

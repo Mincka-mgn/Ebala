@@ -154,16 +154,33 @@ func Test06513Placement(t *testing.T) {
 	}
 }
 func Test06513HelpTargets(t *testing.T) {
-	for _, v := range []struct {
-		page, shape string
-		paired      bool
-	}{{"snow", "parapet", false}, {"snow", "vault", false}, {"snow", "flat", false}, {"snow", "gable", true}, {"wind", "", false}, {"ice", "", false}, {"weight", "", false}, {"temp_cranes", "", false}, {"temp_crane_place", "", false}, {"temp_sp20", "", false}, {"about", "", false}} {
+	type route struct {
+		page, shape    string
+		paired         bool
+		path, fragment string
+	}
+	routes := []route{
+		{"snow", "", true, "Snow/index.html", "paired"},
+		{"snow", "", false, "Snow/index.html", "snow"},
+		{"snow", "mono", false, "Snow/index.html", "flat"},
+		{"about", "", false, "index.html", ""},
+	}
+	for _, shape := range []string{"flat", "gable", "vault", "skylight", "shed", "multi_gable", "multi_vault", "parapet", "dome", "cone"} {
+		routes = append(routes, route{"snow", shape, false, "Snow/index.html", strings.ReplaceAll(shape, "_", "-")})
+	}
+	for page, fragment := range map[string]string{"site": "site", "seismic": "site", "seismic_help": "site", "wind": "wind", "ice": "ice", "ice_extra": "ice", "weight": "weight", "temporary": "temporary", "temp_sp20": "temporary", "temp_sp35": "temporary", "temp_cranes": "cranes", "temp_crane_pick": "cranes", "temp_crane_place": "placement"} {
+		routes = append(routes, route{page, "", false, "Modules/index.html", fragment})
+	}
+	for _, v := range routes {
 		path, fragment := helpTarget(v.page, v.shape, v.paired)
-		b, e := os.ReadFile(filepath.Join("Help", filepath.FromSlash(path)))
+		if path != v.path || fragment != v.fragment {
+			t.Fatal(v, path, fragment)
+		}
+		data, e := os.ReadFile(filepath.Join("Help", filepath.FromSlash(path)))
 		if e != nil {
 			t.Fatal(e)
 		}
-		if fragment != "" && !strings.Contains(string(b), fmt.Sprintf("id=%q", fragment)) {
+		if fragment != "" && !strings.Contains(string(data), fmt.Sprintf("id=%q", fragment)) {
 			t.Fatal(v, path, fragment)
 		}
 	}

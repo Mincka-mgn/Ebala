@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
 )
@@ -36,11 +35,8 @@ func TestTemp012GeneratedSamples(t *testing.T) {
 		t.Fatalf("steps: %s", tempSteps(c))
 	}
 	report := TempReport{Version: 1, Project: "Проверочный объект", Sections: []TempSelection{a, c}}
-	base := filepath.Join(os.TempDir(), "ebala012_demo")
+	base := filepath.Join(t.TempDir(), "ebala012_demo")
 	if e = exportTempWord(report, base+".docx"); e != nil {
-		t.Fatal(e)
-	}
-	if e = exportTempExcel(report, base+".xlsx"); e != nil {
 		t.Fatal(e)
 	}
 }

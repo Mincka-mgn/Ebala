@@ -24,7 +24,7 @@ func (sp SnowAssemblySpan) resolved() SnowAssemblySpan {
 		case "gable":
 			run /= 2
 		case "skylight":
-			run = (run - p.SkylightWidth) / 2
+			run /= 2
 		}
 		p.Rise = run * math.Tan(p.Angle*math.Pi/180)
 	}

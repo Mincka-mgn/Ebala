@@ -31,14 +31,10 @@ func Test011IndependentElevationAndNoDiagnosticInReport(t *testing.T) {
 			t.Fatalf("lost height %q", raw)
 		}
 		word := filepath.Join(t.TempDir(), "check.docx")
-		xlsx := filepath.Join(t.TempDir(), "check.xlsx")
 		if e := ExportSiteWord(s, word); e != nil {
 			t.Fatal(e)
 		}
-		if e := ExportSiteExcel(s, xlsx); e != nil {
-			t.Fatal(e)
-		}
-		for _, tc := range []struct{ file, part string }{{word, "word/document.xml"}, {xlsx, "xl/worksheets/sheet1.xml"}} {
+		for _, tc := range []struct{ file, part string }{{word, "word/document.xml"}} {
 			data := zipPart(t, tc.file, tc.part)
 			if !strings.Contains(data, raw) {
 				t.Fatalf("lost %q in %s", raw, tc.file)

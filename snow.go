@@ -40,20 +40,21 @@ type SnowCase struct {
 	PlanMask     *SnowPlanMask    `json:"plan_mask,omitempty"`
 }
 type SnowRoofPart struct {
-	Shape         string                 `json:"shape,omitempty"`  // flat, mono, gable, vault
-	Span          float64                `json:"span_m,omitempty"` // transverse length
-	Angle         float64                `json:"angle_degrees,omitempty"`
-	Rise          float64                `json:"rise_m,omitempty"`
-	EdgeLevel     float64                `json:"edge_level_m,omitempty"` // roof elevation at abutment
-	RoofHeight    float64                `json:"ridge_height_m,omitempty"`
-	Width         float64                `json:"width_m,omitempty"`
-	SkylightWidth float64                `json:"skylight_width_m,omitempty"`
-	LanternHeight float64                `json:"lantern_height_m,omitempty"`
-	LanternRise   float64                `json:"lantern_rise_m,omitempty"`
-	Transport     *SnowTransportGeometry `json:"transport_geometry,omitempty"`
-	Count         int                    `json:"count,omitempty"`
-	WarmRoof      bool                   `json:"warm_roof,omitempty"`
-	SlopeMode     string                 `json:"slope_mode,omitempty"`
+	Shape          string                 `json:"shape,omitempty"`  // flat, mono, gable, vault
+	Span           float64                `json:"span_m,omitempty"` // transverse length
+	Angle          float64                `json:"angle_degrees,omitempty"`
+	Rise           float64                `json:"rise_m,omitempty"`
+	EdgeLevel      float64                `json:"edge_level_m,omitempty"` // roof elevation at abutment
+	RoofHeight     float64                `json:"ridge_height_m,omitempty"`
+	Width          float64                `json:"width_m,omitempty"`
+	SkylightWidth  float64                `json:"skylight_width_m,omitempty"`
+	LanternHeight  float64                `json:"lantern_height_m,omitempty"`
+	LanternRise    float64                `json:"lantern_rise_m,omitempty"`
+	RidgeEquipment bool                   `json:"ridge_equipment,omitempty"`
+	Transport      *SnowTransportGeometry `json:"transport_geometry,omitempty"`
+	Count          int                    `json:"count,omitempty"`
+	WarmRoof       bool                   `json:"warm_roof,omitempty"`
+	SlopeMode      string                 `json:"slope_mode,omitempty"`
 }
 
 func (p SnowRoofPart) resolvedAngle() float64 {
@@ -62,7 +63,7 @@ func (p SnowRoofPart) resolvedAngle() float64 {
 		if p.Shape == "gable" {
 			run = p.Span / 2
 		} else if p.Shape == "skylight" {
-			run = (p.Span - p.SkylightWidth) / 2
+			run = p.Span / 2
 		}
 		return math.Atan2(p.Rise, run) * 180 / math.Pi
 	}
@@ -186,7 +187,7 @@ func snowShapeTitle(t string) string {
 	case "snow_slide":
 		return "Сползание снега (п. 10.13)"
 	case "parapet":
-		return "Покрытие с парапетом"
+		return "Плоское покрытие с парапетом"
 	case "cone":
 		return "Резервуар с конической крышей"
 	case "dome":
@@ -211,7 +212,7 @@ func snowMainRun(s SnowCalc) float64 {
 	case "mono":
 		return s.Span
 	case "skylight":
-		return math.Max(0, (s.Span-s.SkylightWidth)/2)
+		return s.Span / 2
 	case "sphere_cone":
 		return s.SkylightWidth
 	case "wall", "step":
@@ -223,7 +224,33 @@ func snowMainRun(s SnowCalc) float64 {
 		return s.Span / 2
 	}
 }
+
+// Resolve both roofs before computing actual abutment levels. Copy the
+// right part so calculating a draft never mutates its input.
 func snowResolveSlope(s *SnowCalc) {
+	if s.RightRoof != nil && s.RightRoof.Shape != "none" {
+		p := *s.RightRoof
+		if p.Shape == "mono" || p.Shape == "gable" || p.Shape == "skylight" {
+			run := p.Span
+			if p.Shape != "mono" {
+				run /= 2
+			}
+			if run > 0 {
+				if p.SlopeMode == "" {
+					p.SlopeMode = "angle"
+				}
+				if p.SlopeMode == "height" {
+					p.Angle = math.Atan(p.Rise/run) * 180 / math.Pi
+				} else {
+					p.Rise = run * math.Tan(p.Angle*math.Pi/180)
+				}
+			}
+		}
+		if p.RoofHeight > 0 {
+			p.EdgeLevel = snowEdgeAtAbutment(p, false)
+		}
+		s.RightRoof = &p
+	}
 	if s.SlopeMode == "" {
 		s.SlopeMode = "angle"
 	}
@@ -810,7 +837,7 @@ func snowLowerCanopyForPair(left, right SnowRoofPart, leftCanopy, rightCanopy bo
 // profiles. The same-level and step cases remain alternatives, never added.
 func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	right := *s.RightRoof
-	left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight, Width: s.Width, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, LanternRise: s.LanternRise, WarmRoof: s.WarmRoof, Transport: s.LeftTransport}
+	left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight, Width: s.Width, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, LanternRise: s.LanternRise, WarmRoof: s.WarmRoof, RidgeEquipment: s.RidgeEquipment, Transport: s.LeftTransport}
 	// The abutment is at the RIGHT end of the left roof and LEFT end of the right roof.
 	left.EdgeLevel = snowEdgeAtAbutment(left, true)
 	if right.RoofHeight > 0 {
@@ -822,9 +849,7 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	individual := func(p SnowRoofPart) ([]SnowCase, error) {
 		x := s
 		x.RightRoof = nil
-		// Ridge-access accumulation in B.1 is an option of a standalone
-		// single-span gable, not a generic option for adjoining roof parts.
-		x.RidgeEquipment = false
+		x.RidgeEquipment = p.RidgeEquipment && !snowRidgeSharedJoint(s)
 		x.Shape = p.Shape
 		x.Span = p.Span
 		x.Angle = p.resolvedAngle()
@@ -851,7 +876,9 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	}
 	if s.StepGap > 1.5 && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 {
 		var independent []SnowCase
-		for i, p := range []SnowRoofPart{left, right} {
+		for i, part := range []SnowRoofPart{left, right} {
+			// Keep a distinct roof value per iteration, including Go 1.20.
+			p := part
 			group := []string{"Левое покрытие (независимое)", "Правое покрытие (независимое)"}[i]
 			x := snowPartCalc(s, p)
 			if i == 0 {

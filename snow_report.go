@@ -24,14 +24,16 @@ func snowGeometryNarrative(s SnowCalc) string {
 		u, l := s.stepRoofs()
 		return fmt.Sprintf("Верхняя кровля: %s, L1=%s м, α1=%s°, h1=%s м, Z1=%s м. Нижняя кровля: %s, L2=%s м, α2=%s°, h2=%s м, Z2=%s м. Перепад H=%s м. Длина B=%s м.", snowShapeTitle(u.Shape), decimalInput(u.Span, 2), decimalInput(u.resolvedAngle(), 2), decimalInput(u.Rise, 2), decimalInput(u.EdgeLevel, 2), snowShapeTitle(l.Shape), decimalInput(l.Span, 2), decimalInput(l.resolvedAngle(), 2), decimalInput(l.Rise, 2), decimalInput(l.EdgeLevel, 2), decimalInput(s.H, 2), decimalInput(s.Width, 2))
 	case "skylight":
-		return fmt.Sprintf("Кровля с фонарём: L=%s м, B=%s м, a=%s м (ширина фонаря), h1=%s м (высота стенки), f=%s м (подъём покрытия фонаря), α=%s° или h=%s м (основной скат).", decimalInput(s.Span, 2), decimalInput(s.Width, 2), decimalInput(s.SkylightWidth, 2), decimalInput(s.H, 2), decimalInput(s.LanternRise, 2), decimalInput(s.Angle, 2), decimalInput(s.Rise, 2))
+		return fmt.Sprintf("Кровля с фонарём: L=%s м, B=%s м, lф=%s м (ширина фонаря), hф=%s м (высота стенки), fф=%s м (подъём покрытия фонаря), α=%s° или f=%s м (основной скат).", decimalInput(s.Span, 2), decimalInput(s.Width, 2), decimalInput(s.SkylightWidth, 2), decimalInput(s.H, 2), decimalInput(s.LanternRise, 2), decimalInput(s.Angle, 2), decimalInput(s.Rise, 2))
 	case "shed":
-		return fmt.Sprintf("Шедовое покрытие: n=%d пролётов с шагом l=%s м; длина кровли B=%s м; отметка конька H=%s м над землёй.", s.Count, decimalInput(s.Span, 2), decimalInput(s.Width, 2), decimalInput(s.RoofHeight, 2))
+		return fmt.Sprintf("Шедовое покрытие: n=%d пролётов с шагом L=%s м; длина кровли B=%s м; отметка конька H=%s м над землёй.", s.Count, decimalInput(s.Span, 2), decimalInput(s.Width, 2), decimalInput(s.RoofHeight, 2))
 	case "sphere_cone":
 		return fmt.Sprintf("Сфера с конусом: H=%s м, f=%s м, D=%s м, α=%s°, r=%s м. Модель: касательное сопряжение сферической и конической частей; α₁=%s°, отметка стенки H−f=%s м; шаг β=%s°.", decimalInput(s.RoofHeight, 3), decimalInput(s.H, 3), decimalInput(s.Span, 3), decimalInput(s.Angle, 3), decimalInput(s.SkylightWidth, 3), decimalInput(sphereConeTangentAngle(s), 3), decimalInput(s.RoofHeight-s.H, 3), decimalInput(s.BetaStep, 3))
 	case "parapet":
 		return fmt.Sprintf("Плоское покрытие с парапетом: высота парапета h=%s м; длина участка L=%s м; ширина B=%s м.", decimalInput(s.H, 2), decimalInput(s.Span, 2), decimalInput(s.Width, 2))
-	case "multi_gable", "multi_vault":
+	case "multi_gable":
+		return fmt.Sprintf("Число пролётов n=%d, L одного пролёта=%s м, B=%s м, уклон α=%s°, высота ската h=%s м.", s.Count, decimalInput(s.Span, 2), decimalInput(s.Width, 2), decimalInput(s.Angle, 2), decimalInput(s.Rise, 2))
+	case "multi_vault":
 		return fmt.Sprintf("Число пролётов n=%d, L одного пролёта=%s м, B=%s м, уклон α=%s°, подъём f=%s м.", s.Count, decimalInput(s.Span, 2), decimalInput(s.Width, 2), decimalInput(s.Angle, 2), decimalInput(s.Rise, 2))
 	default:
 		return fmt.Sprintf("Размеры: L=%s м, B=%s м, α=%s°, f/h=%s м.", decimalInput(s.Span, 2), decimalInput(s.Width, 2), decimalInput(s.Angle, 2), decimalInput(s.Rise, 2))
@@ -98,21 +100,31 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 	if paired && s.StepGap == 0 && !snowHasStepGroups(s) {
 		title = "Двухпролётное покрытие"
 	}
-	b.WriteString(snowWordHeading(title))
-	if warning := snowLargeRoofWarning(s); warning != "" {
+	b.WriteString(snowWordHeading("1. Общие положения"))
+	b.WriteString(snowWordParagraph(title))
+	if notice := snowRidgeNotice(s); notice != "" {
+		b.WriteString(snowWordParagraph(notice))
+	}
+	if warning := snowLargeRoofNotice(s); warning != "" {
 		b.WriteString(snowWordParagraph(warning))
 	}
-	b.WriteString(snowWordHeading("Исходные данные"))
+	b.WriteString(snowWordHeading("2. Исходные данные"))
 	var figures strings.Builder
-	roof, err := snowRoofImage(s)
+	roofFigures, err := snowWordInputGeometry(s)
 	if err != nil {
 		return "", err
 	}
-	*imageCount++
-	imgID := *imageCount
-	entries[fmt.Sprintf("word/media/snow_%d.png", imgID)] = string(roof)
-	fmt.Fprintf(rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/snow_%d.png"/>`, imgID, imgID)
-	figures.WriteString(snowWordGeometryPicture(imgID, roof))
+	for _, fig := range roofFigures {
+		roof := fig.data
+		if fig.title != "" {
+			figures.WriteString(snowWordHeading(fig.title))
+		}
+		*imageCount++
+		imgID := *imageCount
+		entries[fmt.Sprintf("word/media/snow_%d.png", imgID)] = string(roof)
+		fmt.Fprintf(rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/snow_%d.png"/>`, imgID, imgID)
+		figures.WriteString(snowWordGeometryPicture(imgID, roof))
+	}
 	// Plan of the longitudinal lantern zones is a separately approved resource.
 	// The PNG preview is embedded in the DOCX; the editable original is shipped as SVG.
 	if s.Shape == "skylight" {
@@ -165,6 +177,9 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 			geo = append(geo, []string{"Частичные загружения", "По п. 10.4: половины и четверти плана; для варианта 3 только сторона 1,25μ₂. Исходные коэффициенты сохранены. Зеркальные положения не дублируются."})
 		}
 	}
+	if s.Shape == "cone" || s.Shape == "dome" || s.Shape == "sphere_cone" {
+		geo[1][0] = "Высота до вершины H, м"
+	}
 	if s.Shape == "cone" {
 		geo = append(geo, []string{"Уклон конуса α, °", decimalInput(s.Angle, 3)}, []string{"Подъём кровли f, м", decimalInput(s.Rise, 3)})
 	}
@@ -175,16 +190,16 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 		geo = append(geo, []string{"Подъём сферического купола f, м", decimalInput(s.Rise, 3)}, []string{"f/D", decimalInput(s.Rise/s.Span, 4)})
 	}
 	if s.Shape == "skylight" {
-		geo = append(geo, []string{"Ширина фонаря a, м", decimalInput(s.SkylightWidth, 3)}, []string{"Высота фонаря h1, м", decimalInput(s.H, 3)}, []string{"Подъём покрытия фонаря f, м", decimalInput(s.LanternRise, 3)}, []string{"Уклон основного покрытия α, °", decimalInput(s.Angle, 3)})
+		geo = append(geo, []string{"Ширина фонаря lф, м", decimalInput(s.SkylightWidth, 3)}, []string{"Высота стенки фонаря hф, м", decimalInput(s.H, 3)}, []string{"Подъём покрытия фонаря fф, м", decimalInput(s.LanternRise, 3)}, []string{"Уклон основного покрытия α, °", decimalInput(s.Angle, 3)}, []string{"Подъём основного ската f, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "mono" || s.Shape == "gable" {
-		geo = append(geo, []string{"Уклон покрытия α, °", decimalInput(s.Angle, 3)}, []string{"Подъём h, м", decimalInput(s.Rise, 3)})
+		geo = append(geo, []string{"Уклон покрытия α, °", decimalInput(s.Angle, 3)}, []string{"Подъём f, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "vault" || s.Shape == "multi_vault" {
 		geo = append(geo, []string{"Стрела подъёма f, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "multi_gable" {
-		geo = append(geo, []string{"Уклон α, °", decimalInput(s.Angle, 3)}, []string{"Подъём, м", decimalInput(s.Rise, 3)})
+		geo = append(geo, []string{"Уклон α, °", decimalInput(s.Angle, 3)}, []string{"Высота ската h, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "multi_gable" || s.Shape == "multi_vault" {
 		geo = append(geo, []string{"Число пролётов n", fmt.Sprint(s.Count)}, []string{"Полная ширина n·L, м", decimalInput(float64(s.Count)*s.Span, 3)})
@@ -213,8 +228,12 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 				row[0] = "Длина покрытия B1, м"
 			case "Уклон покрытия α, °", "Уклон основного покрытия α, °":
 				row[0] = "Уклон покрытия α1, °"
-			case "Ширина фонаря a, м":
-				row[0] = "Ширина фонаря a1, м"
+			case "Высота стенки фонаря hф, м":
+				row[0] = "Высота стенки фонаря hф₁, м"
+			case "Подъём покрытия фонаря fф, м":
+				row[0] = "Подъём покрытия фонаря fф₁, м"
+			case "Ширина фонаря lф, м":
+				row[0] = "Ширина фонаря lф₁, м"
 			}
 		}
 		p := *s.RightRoof
@@ -228,7 +247,10 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 			{"Отметка кромки, м", decimalInput(p.EdgeLevel, 3)},
 		}
 		if p.Shape == "skylight" {
-			rightGeo = append(rightGeo, []string{"Ширина фонаря a2, м", decimalInput(p.SkylightWidth, 3)}, []string{"Высота фонаря h1, м", decimalInput(p.LanternHeight, 3)}, []string{"Подъём покрытия фонаря f, м", decimalInput(p.LanternRise, 3)})
+			rightGeo = append(rightGeo, []string{"Ширина фонаря lф₂, м", decimalInput(p.SkylightWidth, 3)}, []string{"Высота стенки фонаря hф₂, м", decimalInput(p.LanternHeight, 3)}, []string{"Подъём покрытия фонаря fф₂, м", decimalInput(p.LanternRise, 3)})
+		}
+		if p.Shape == "gable" {
+			rightGeo = append(rightGeo, []string{"Устройства по коньку", yesSnow(p.RidgeEquipment)})
 		}
 		rightGeo = append(rightGeo, []string{"Тепловыделение (условия п. 10.10)", yesSnow(p.WarmRoof)})
 	}
@@ -251,15 +273,6 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 		}
 	}
 	inputHeaders, inputWidths := []string{"Параметр", "Значение"}, []int{5750, 3750}
-	if paired {
-		geo = append(geo, []string{"Навес", yesSnow(s.LeftCanopy)})
-		rightGeo = append(rightGeo, []string{"Навес", yesSnow(s.RightCanopy)})
-		b.WriteString(snowWordTable("Левое покрытие", inputHeaders, geo, inputWidths))
-		b.WriteString(snowWordTable("Правое покрытие", inputHeaders, rightGeo, inputWidths))
-		b.WriteString(snowWordTable("Общие параметры", inputHeaders, commonGeo, inputWidths))
-	} else {
-		b.WriteString(snowWordTable("", inputHeaders, geo, inputWidths))
-	}
 	climate := [][]string{{"Снеговой район", s.SiteLabel(), "СП 20.13330.2016, таблица 10.1"}, {"Вес снегового покрова Sg, кПа", snowWordLoad(s.Ground), "СП 20.13330.2016, таблица 10.1"}, {"Тип местности", s.Terrain, "СП 20.13330.2016, пункт 11.1.6"}, {"Средняя температура января, °C", snowTemperatureLabelCommon(s), snowClimateOrigin(s)}, {"Скорость ветра холодного периода, м/с", snowWindLabelCommon(s), snowClimateOrigin(s)}, {"Коэффициент сноса снега ce", decimalInput(s.CE, 3), "СП 20.13330.2016, пп. 10.6–10.9"}, {"Термический коэффициент ct", decimalInput(s.CT, 3), "СП 20.13330.2016, пункт 10.10"}, {"Коэффициент надёжности γf", decimalInput(s.Gamma, 3), "СП 20.13330.2016, пункт 10.12"}}
 	if s.Shape == "cone" || s.Shape == "dome" {
 		for i := range climate {
@@ -288,12 +301,25 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 		}
 		compact = append(compact, row[:2])
 	}
-	b.WriteString(snowWordTable("Климатические данные и коэффициенты", []string{"Параметр", "Значение"}, compact, []int{5750, 3750}))
-	b.WriteString(snowWordHeading("Геометрия покрытия"))
+	b.WriteString(snowWordTable("2.1. Климатические данные и коэффициенты", []string{"Параметр", "Значение"}, compact, []int{5750, 3750}))
+	b.WriteString(snowWordHeading("2.2. Геометрия покрытия"))
+	if paired {
+		geo = append(geo, []string{"Навес", yesSnow(s.LeftCanopy)})
+		rightGeo = append(rightGeo, []string{"Навес", yesSnow(s.RightCanopy)})
+		b.WriteString(snowWordTable("2.2.1. Левое покрытие", inputHeaders, geo, inputWidths))
+		b.WriteString(snowWordTable("2.2.2. Правое покрытие", inputHeaders, rightGeo, inputWidths))
+		b.WriteString(snowWordTable("2.2.3. Общие параметры", inputHeaders, commonGeo, inputWidths))
+	} else {
+		b.WriteString(snowWordTable("", inputHeaders, geo, inputWidths))
+	}
 	b.WriteString(figures.String())
+	if s.Shape == "skylight" || (s.RightRoof != nil && s.RightRoof.Shape == "skylight") {
+		b.WriteString(snowWordParagraph("lф — ширина фонаря (обозначение a в СП); hф — высота стенки; fф — подъём покрытия фонаря."))
+	}
 	b.WriteString(snowWordParagraph("Нагрузки отнесены к горизонтальной проекции. Варианты независимые; между собой не суммируются."))
 	if !brief {
-		b.WriteString(snowWordHeading("Расчётные формулы и коэффициенты"))
+		b.WriteString(snowWordHeading("3. Методика расчёта"))
+		b.WriteString(snowWordHeading("3.1. Расчётные формулы и коэффициенты"))
 		b.WriteString(snowWordParagraph(fmt.Sprintf("СП 20.13330.2016, раздел 10, приложение Б. Sg = %s кПа; источник: %s.", snowWordLoad(s.Ground), s.SiteLabel())))
 		if s.Shape == "cone" || s.Shape == "dome" {
 			b.WriteString(snowWordParagraph(fmt.Sprintf("Sн = μ × ce × ct × Sg = μ × ce × %s × %s кПа (п. 10.1); Sр = γf × Sн = %s × Sн (п. 10.12). Коэффициент ce определяется для каждой эпюры отдельно.", decimalInput(s.CT, 3), snowWordLoad(s.Ground), decimalInput(s.Gamma, 3))))
@@ -313,26 +339,29 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 			b.WriteString(snowWordParagraph(line))
 		}
 	}
-	b.WriteString(snowWordHeading("Варианты загружения"))
+	resultSection := snowWordResultSection0673(mode)
+	b.WriteString(snowWordHeading(resultSection + ". Результаты расчёта"))
 	views := snowDisplayViews(s)
-	intro := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
+	b.WriteString(snowLoadSummary0664(s, views))
+	intro := ""
 	if s.Shape == "skylight" || s.RoofAssembly != nil && len(views) > 0 && len(views[0].Zones) > 0 {
 		intro += " Зоны A, B, C одной схемы по длине фонаря действуют совместно и не являются самостоятельными вариантами."
 	}
 	if s.Shape == "vault" {
 		intro += " Зеркальная схема учтена в расчётном наборе и должна быть проверена с противоположной стороны; повторная эпюра в отчёте опущена."
 	}
-	if snowHasStepGroups(s) {
+	if snowHasStepGroups(s) && (s.RightRoof == nil || s.RightRoof.Shape == "none" || s.RoofAssembly != nil) {
 		intro += " " + snowStepRule(s)
 	}
-	b.WriteString(snowWordParagraph(intro))
-	lastGroup := ""
-	for i, v := range views {
-		if v.RoofGroup != "" && v.RoofGroup != lastGroup {
-			lastGroup = v.RoofGroup
-			b.WriteString(snowWordHeading(lastGroup))
+	if strings.TrimSpace(intro) != "" {
+		b.WriteString(snowWordParagraph(strings.TrimSpace(intro)))
+	}
+	for _, section := range snowWordViews0673(s, views, resultSection) {
+		v := section.View
+		if section.GroupHeading != "" {
+			b.WriteString(snowWordHeading(section.GroupHeading))
 		}
-		b.WriteString(snowWordHeading(v.Title))
+		b.WriteString(snowWordHeading(section.Number + ". " + v.Title))
 		if v.Note != "" {
 			b.WriteString(snowWordParagraph(v.Note))
 		}
@@ -344,7 +373,7 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 			zone := ""
 			if title := v.zoneTitle(j); title != "" {
 				zone = title + ". "
-				b.WriteString(snowWordHeading(fmt.Sprintf("%d.%d. %s", i+1, j+1, title)))
+				b.WriteString(snowWordHeading(fmt.Sprintf("%s.%d. %s", section.Number, j+1, title)))
 				other := []string{}
 				for k, z := range v.Zones {
 					if k != j && z != "" {
@@ -375,7 +404,7 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 			if s.Shape == "sphere_cone" {
 				values.WriteString(snowWordTable("Характерные точки полярной сетки", []string{"β, °", "От края, м", "Зона", "μ", "Sн, кПа", "Sр, кПа", "Sпониж, кПа"}, snowWordReservoirRows(s, c), []int{850, 1450, 850, 850, 1700, 1700, 2150}))
 			} else if s.Shape == "cone" || s.Shape == "dome" {
-				values.WriteString(snowWordTable("Распределение нагрузки по радиусу и углу β", []string{"Радиус r, м", "Угол β, °", "Коэффициент μ", "Нормативная Sₙ, кПа", "Расчётная Sᵣ, кПа", "Пониженная нормативная, кПа"}, snowWordReservoirRows(s, c), []int{1450, 1350, 1250, 1870, 1870, 1910}))
+				values.WriteString(snowWordTable("Распределение нагрузки по радиусу и углу β", []string{"Радиус r, м", "Угол β, °", "Коэффициент μ", "Нормативная Sн, кПа", "Расчётная Sр, кПа", "Пониженная нормативная, кПа"}, snowWordReservoirRows(s, c), []int{1450, 1350, 1250, 1870, 1870, 1910}))
 			} else {
 
 				rows, headers, widths := snowWordParapetRows(s, c)
@@ -404,6 +433,9 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 				b.WriteString(snowWordHeading(caption))
 			}
 			b.WriteString(strings.Replace(tempWordImageInline(n, 1400, imageHeight), "<w:p>", `<w:p><w:pPr><w:keepNext/><w:keepLines/></w:pPr>`, 1))
+			if j == 0 && v.JointNote != "" {
+				b.WriteString(snowWordParagraph(v.JointNote))
+			}
 			b.WriteString(values.String())
 			if len(c.Cross) > 0 {
 				cross := c

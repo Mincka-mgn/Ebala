@@ -70,7 +70,7 @@ func snowParapetGeometryImage(s SnowCalc) ([]byte, error) {
 	f.line(396, 230, 380, 240, snowDim)
 	f.line(396, 250, 380, 240, snowDim)
 	snowParapetCentered(f, 650, 190, 5, "Снегоперенос")
-	f.text(230, 425, 4, "Схема не в масштабе", snowInk)
+
 	return f.png()
 }
 
