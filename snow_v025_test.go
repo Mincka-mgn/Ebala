@@ -95,11 +95,11 @@ func TestSnowV025LanternAndExports(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(s.Cases) != 12 || len(snowPresentations(s)) != 6 {
-		t.Fatalf("expected 6 groups (12 source cases), got %d/%d", len(snowPresentations(s)), len(s.Cases))
+	if len(s.Cases) != 18 || len(snowPresentations(s)) != 6 {
+		t.Fatalf("expected 6 groups (18 A/B/C cases), got %d/%d", len(snowPresentations(s)), len(s.Cases))
 	}
-	if math.Abs(s.MaxMu(s.Cases[2])-2.5) > 1e-9 {
-		t.Fatalf("B.3 lantern coefficient %.3f", s.MaxMu(s.Cases[2]))
+	if math.Abs(s.MaxMu(s.Cases[3])-2.5) > 1e-9 {
+		t.Fatalf("B.3 lantern coefficient %.3f", s.MaxMu(s.Cases[3]))
 	}
 	dir := t.TempDir()
 	word := filepath.Join(dir, "snow.docx")

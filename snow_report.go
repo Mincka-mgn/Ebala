@@ -132,6 +132,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	}
 	b.WriteString(snowWordHeading("1. Общие положения"))
 	b.WriteString(snowWordParagraph(title))
+	if warning := snowPairWarning(s); warning != "" {
+		b.WriteString(snowWordParagraph(warning))
+	}
 	if notice := snowRidgeNotice(s); notice != "" {
 		b.WriteString(snowWordParagraph(notice))
 	}

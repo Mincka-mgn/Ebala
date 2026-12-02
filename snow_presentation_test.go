@@ -50,3 +50,128 @@ func TestSnow045B3SimultaneousZones(t *testing.T) {
 		}
 	}
 }
+
+func TestSnowAuditGroup3Regression(t *testing.T) {
+	s := sampleSnow("skylight")
+	s.Span, s.Width, s.SkylightWidth, s.H, s.RoofHeight, s.Angle, s.Ground = 24, 30, 6, .5, 15, 5, 2
+	s.SlopeMode, s.JanuarySet, s.JanuaryTemp = "angle", true, -10
+	calc, e := SnowCompute(s)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(calc.Cases) != 27 {
+		t.Fatal("missing raw A/B/C", len(calc.Cases))
+	}
+	views := snowPresentations(calc)
+	if len(views) != 9 {
+		t.Fatal("groups", len(views))
+	}
+	for i, v := range views {
+		if len(v.Cases) != 3 || strings.Join(v.Zones, "") != "ABC" {
+			t.Fatal(v.Title, v.Zones)
+		}
+		for j, c := range v.Cases {
+			if c.LanternGroup == "" || c.LanternGroup != v.Cases[0].LanternGroup || c.LanternZone != v.Zones[j] {
+				t.Fatal("group metadata", c)
+			}
+			if c.Title != calc.Cases[i*3+j].Title {
+				t.Fatal("presentation must not add cases")
+			}
+		}
+		b := v.Cases[1]
+		want := 1.
+		if i >= 2 && i != 6 {
+			want = 0
+		}
+		qaRoofMu(t, b, 12, want)
+	}
+	for _, sh := range []string{"flat", "mono", "gable", "vault", "skylight"} {
+		for _, swap := range []bool{false, true} {
+			for _, width := range []float64{30, 40} {
+				l := s
+				l.Span, l.Width, l.RoofHeight, l.Angle = 24, 30, 15, 0
+				p := SnowRoofPart{Shape: sh, Span: 24, Width: width, RoofHeight: 15, SlopeMode: "angle", SkylightWidth: 6, LanternHeight: .5}
+				if swap {
+					l.Shape = sh
+					p.Shape = "skylight"
+				}
+				if p.Shape == "vault" {
+					p.Rise, p.RoofHeight, p.SlopeMode = 2, 17, "height"
+				}
+				if l.Shape == "vault" {
+					l.Rise, l.RoofHeight, l.SlopeMode = 2, 17, "height"
+				}
+				l.RightRoof = &p
+				got, e := SnowCompute(l)
+				if e != nil {
+					t.Fatal(sh, swap, width, e)
+				}
+				aligned := sh == "skylight" && width == 30
+				if aligned {
+					if snowPairWarning(got) != "" {
+						t.Fatal("aligned warning")
+					}
+					continue
+				}
+				if !strings.Contains(snowPairWarning(got), "неполон") || !strings.Contains(snowPairWarning(got), "l′>48") {
+					t.Fatal("missing limitation", sh, swap, width)
+				}
+				groups := map[string]string{}
+				for _, c := range got.Cases {
+					if c.LocalRoof == nil || c.RoofGroup == "" {
+						t.Fatal("missing local geometry", c.Title)
+					}
+					if c.LocalRoof.Shape == "skylight" {
+						if c.LanternGroup == "" {
+							t.Fatal("missing group")
+						}
+						groups[c.LanternGroup] += c.LanternZone
+					}
+				}
+				want := 9
+				if sh == "skylight" {
+					want = 18
+				}
+				if len(groups) != want {
+					t.Fatal(sh, swap, width, "groups", len(groups), want)
+				}
+				for g, z := range groups {
+					if z != "ABC" {
+						t.Fatal(g, z)
+					}
+				}
+			}
+		}
+	}
+	for _, sh := range []string{"gable", "vault"} {
+		x := sampleSnow(sh)
+		x.Span, x.Width, x.RoofHeight, x.Angle, x.Rise, x.Ground = 10, 20, 10, 30, 2, 2
+		x.SlopeMode = "angle"
+		if sh == "vault" {
+			x.Angle = 0
+			x.SlopeMode = "height"
+		}
+		x.RightRoof = &SnowRoofPart{Shape: sh, Span: 10, Width: 20, RoofHeight: 10, Angle: x.Angle, Rise: x.Rise, SlopeMode: x.SlopeMode}
+		if sh == "gable" {
+			x.RidgeEquipment = true
+			x.RightRoof.RidgeEquipment = true
+		}
+		out, e := SnowCompute(x)
+		if e != nil {
+			t.Fatal(e)
+		}
+		ref := "Б.5"
+		if sh == "vault" {
+			ref = "Б.6"
+		}
+		r := apiSnowResult(out).(map[string]any)
+		w := strings.Join(r["warnings"].([]string), " ")
+		f := strings.Join(r["formula_lines"].([]string), " ")
+		if !strings.Contains(w, ref) || !strings.Contains(w, "не является полным нормативным расчётом") || !strings.Contains(f, ref) {
+			t.Fatal("missing redirection", w, f)
+		}
+		if sh == "gable" && (!strings.Contains(w, "ендовы") || !strings.Contains(f, "ендовы")) {
+			t.Fatal("missing ridge notice")
+		}
+	}
+}

@@ -176,7 +176,7 @@ func apiSnowResult(s SnowCalc) any {
 		}
 	}
 	warnings := []string{}
-	for _, w := range []string{snowLargeRoofWarning(s), snowParapetWarning(s), snowHighRoofWarning(s)} {
+	for _, w := range []string{snowLargeRoofWarning(s), snowParapetWarning(s), snowHighRoofWarning(s), snowPairWarning(s), snowRidgeNotice(s)} {
 		if w != "" {
 			warnings = append(warnings, w)
 		}

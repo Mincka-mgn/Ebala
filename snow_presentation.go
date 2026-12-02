@@ -38,7 +38,11 @@ func snowPresentations(s SnowCalc) []SnowLoadView {
 			if !ok {
 				i = len(out)
 				groups[c.LanternGroup] = i
-				out = append(out, SnowLoadView{Title: c.LanternGroup, Note: "Продольные зоны A, B, C действуют одновременно.", RoofGroup: c.RoofGroup})
+				note := "Продольные зоны A, B, C действуют одновременно."
+				if c.LocalRoof != nil || (s.Shape == "skylight" && (s.RightRoof == nil || s.RightRoof.Shape == "none")) {
+					note += " Зона A имеет ширину 1,5 м по длине здания."
+				}
+				out = append(out, SnowLoadView{Title: c.LanternGroup, Note: note, RoofGroup: c.RoofGroup})
 			}
 			out[i].Cases = append(out[i].Cases, c)
 			out[i].Zones = append(out[i].Zones, c.LanternZone)

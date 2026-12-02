@@ -2549,7 +2549,7 @@
                       "file":  "snow_presentation_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "AF5BC3E16D2AFC47471E002BC07703A1010C1C6C461B595A415B515C2F789302",
+                      "sha256":  "B78FD65697C0AAD99ED36E84AE5D71234A15DFD72A37EFD0A1CCCD2984169140",
                       "tests":  [
                                     {
                                         "name":  "TestSnow045B2MirrorOnlyInCalculation",
@@ -2557,6 +2557,10 @@
                                     },
                                     {
                                         "name":  "TestSnow045B3SimultaneousZones",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "TestSnowAuditGroup3Regression",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     }
                                 ]
@@ -2690,7 +2694,7 @@
                       "file":  "snow_v025_ebala_test_excel_test.go",
                       "build_tag":  "ebala_test_excel",
                       "group":  "excel",
-                      "sha256":  "8CF81AEE3680468E98FC86134B459E786D6EC16D0ED6B4D680CF2F56B6BE2187",
+                      "sha256":  "2EC8D94D0261C080686E05A798DA9594F5E3DC1182B2DA97DFBBD46A16CE4A6C",
                       "tests":  [
                                     {
                                         "name":  "TestSnowV025LanternAndExportsDeferredExcel",
@@ -2714,7 +2718,7 @@
                       "file":  "snow_v025_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "E39690489237A61D1ACDAC29E7CB1A9B739F2F941083CB13963ACD14A4554148",
+                      "sha256":  "A4C8487E920A5C350F91890F021FE5333759755B398490A3A8883D238647A97F",
                       "tests":  [
                                     {
                                         "name":  "TestSnowV025ExposureAndThermal",
@@ -2815,7 +2819,7 @@
                       "file":  "snow_v033_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "5CFFE94503A98E5E70C7C8BE6DA23952E11B4557AA8E3481E4BD375EA525BFA3",
+                      "sha256":  "8A0A270041D4F25C7DDC2863BD9B92EE4FFAD94BC26294C5D426E5BDBA9B6582",
                       "tests":  [
                                     {
                                         "name":  "TestSnowV033TwoIndependentSkylights",

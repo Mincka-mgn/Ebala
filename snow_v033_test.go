@@ -37,15 +37,18 @@ func TestSnowV033TwoIndependentSkylights(t *testing.T) {
 		if c.StepDrift {
 			t.Fatal("equal eaves must not create a step case")
 		}
-		{ // base and asymmetric cases cover both spans
+		{ // N-02.3: each nonaligned lantern retains its own full local profile
 			m := 0.
 			for _, v := range c.Intervals {
 				if v.X2 > m {
 					m = v.X2
 				}
 			}
-			if math.Abs(m-42) > .0001 {
-				t.Fatalf("case %s covers %.2f, expected 42", c.Title, m)
+			if c.LocalRoof == nil || c.RoofGroup == "" || math.Abs(m-c.LocalRoof.Span) > .0001 {
+				t.Fatalf("case %s covers %.2f without matching local geometry", c.Title, m)
+			}
+			if c.LanternGroup == "" || c.LanternZone == "" {
+				t.Fatalf("lost lantern group: %s", c.Title)
 			}
 		}
 	}

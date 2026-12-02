@@ -1528,6 +1528,9 @@ func snowShowCase() {
 		if notice := snowLargeRoofNotice(snowDraft); notice != "" {
 			note = notice + "\r\n" + note
 		}
+		if notice := snowPairWarning(snowDraft); notice != "" {
+			note = notice + "\r\n" + note
+		}
 		if notice := snowRidgeNotice(snowDraft); notice != "" {
 			note = notice + "\r\n" + note
 		}
@@ -1569,6 +1572,9 @@ func snowCalculate(showError bool) bool {
 			message(warning, false)
 		}
 
+		if warning := snowPairWarning(s); warning != "" {
+			message(warning, false)
+		}
 		snowSetTab(1)
 	}
 	if showError {

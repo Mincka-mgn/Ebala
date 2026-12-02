@@ -903,35 +903,15 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 		return nil, err
 	}
 	if s.StepGap > 1.5 && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 {
-		var independent []SnowCase
-		for i, part := range []SnowRoofPart{left, right} {
-			// Keep a distinct roof value per iteration, including Go 1.20.
-			p := part
-			group := []string{"Левое покрытие (независимое)", "Правое покрытие (независимое)"}[i]
-			x := snowPartCalc(s, p)
-			if i == 0 {
-				x.Cases = lc
-			} else {
-				x.Cases = rc
-			}
-			for _, v := range snowPresentations(x) {
-				for j, c := range v.Cases {
-					c.LocalRoof = &p
-					c.RoofGroup = group
-					if j < len(v.Zones) {
-						c.LanternGroup = group + " · " + v.Title
-						c.LanternZone = v.Zones[j]
-					}
-					independent = append(independent, c)
-				}
-			}
-		}
-		return independent, nil
+		return snowPairLocalCases(s, left, right, lc, rc, true), nil
 	}
 	if s.StepGap == 0 && left.Shape == "skylight" && right.Shape == "skylight" && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 && math.Abs(left.Width-right.Width) <= 1e-6 {
 		if grouped := snowAlignedLanternCases(left, right, lc, rc); len(grouped) > 0 {
 			return grouped, nil
 		}
+	}
+	if math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 && (left.Shape == "skylight" || right.Shape == "skylight") {
+		return snowPairLocalCases(s, left, right, lc, rc, false), nil
 	}
 	move := func(parts []SnowInterval, delta float64) []SnowInterval {
 		out := make([]SnowInterval, 0, len(parts))
@@ -1177,6 +1157,9 @@ func SnowCompute(s SnowCalc) (SnowCalc, error) {
 	if err != nil {
 		return s, err
 	}
+	if s.Shape == "skylight" && (s.RightRoof == nil || s.RightRoof.Shape == "none") {
+		cases = snowLanternComplete(s, cases)
+	}
 	cases = snowAddSectorPartialCases(s, cases)
 	snowRoundCasesCE(s, cases)
 	s.Cases = cases
@@ -1213,6 +1196,11 @@ func (s SnowCalc) FormulaLines() []string {
 		lines = append(lines, ref)
 	} else if s.ClimateOrigin == "manual" {
 		lines = append(lines, "Климатические параметры заданы пользователем")
+	}
+	for _, w := range []string{snowPairWarning(s), snowRidgeNotice(s)} {
+		if w != "" {
+			lines = append(lines, w)
+		}
 	}
 	return lines
 }
