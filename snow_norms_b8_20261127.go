@@ -141,7 +141,15 @@ func snowB8Numbers(h, sg, l1, l2, contrib1, contrib2, m1, m2 float64, parapet, c
 	case v.b >= l2 || !parapet && v.raw <= ref:
 		v.bg = 1 - 2*m2
 	case parapet && v.raw <= ref:
-		v.bg = 1 - m2*l2/(l2-h)
+		// SN-017: agreed physical lower bound only in this branch.
+		if l2 == h {
+			v.bg = math.NaN()
+		} else {
+			v.bg = 1 - m2*l2/(l2-h)
+			if num(v.bg) {
+				v.bg = math.Max(0, v.bg)
+			}
+		}
 	default:
 		v.bg = math.Max(.2, (l2-.5*v.peak*v.b)/(l2-.5*v.b))
 	}
@@ -194,7 +202,10 @@ func snowB8Compute(s SnowCalc) (snowB8Result, error) {
 		return snowB8Result{}, fmt.Errorf("Для разнопрофильного нижнего покрытия требуется согласование скалярного m₂ в формулах Б.6 и е) (Н-06)")
 	}
 	v := snowB8Numbers(s.H, s.Ground, l1, l2, sum1, sum2, m1, m2, gd.Parapet || gd.SolidParapetHeight > 0, s.LowerCanopy)
-	if !num(v.b) || v.b <= 0 || !num(v.bg) || v.bg < 0 || !num(v.peak) || v.peak < 0 {
+	if !num(v.bg) {
+		return v, fmt.Errorf("Неопределённый фон μ₁ по Б.8е (проверьте знаменатель l′₂−h)")
+	}
+	if !num(v.b) || v.b <= 0 || v.bg < 0 || !num(v.peak) || v.peak < 0 {
 		return v, fmt.Errorf("Некорректный результат формул Б.8")
 	}
 	return v, nil

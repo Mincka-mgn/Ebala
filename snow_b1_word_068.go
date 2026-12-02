@@ -137,6 +137,8 @@ func snow68B1Common(s SnowCalc) string {
 			reason = "Средняя скорость ветра не превышает 3 м/с; таблица 10.2 не предусматривает снижение для этих условий."
 		case s.RoofHeight <= 0:
 			reason = "Для определения коэффициента по высоте отсутствует положительное значение H."
+		case s.RoofHeight > 300:
+			reason = snowHighRoofWarning(s)
 		case s.Shape != "flat" && math.Abs(s.Angle) > 10:
 			reason = "Уклон покрытия превышает 10°, поэтому условие применения п. 10.7 для пологого покрытия не выполнено."
 		}
@@ -158,7 +160,7 @@ func snow68B1Common(s SnowCalc) string {
 			p("Определяем коэффициент k по таблице 11.2 для заданного типа местности и высоты покрытия H.")
 			if h <= 5 {
 				f("H=" + n(h) + " м; k=" + n(k))
-			} else if h >= 300 {
+			} else if h == 300 {
 				k = vals[len(vals)-1]
 				f("H=" + n(h) + " м; k=" + n(k))
 			} else {

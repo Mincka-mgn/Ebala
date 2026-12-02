@@ -1937,7 +1937,7 @@
                       "file":  "snow_065_drift_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "F255D2AE800B4BD15BCB78D19632710468940EAA1AD2C9A1B2B7B4876D67F05A",
+                      "sha256":  "0B8722BADA90DF90F6A6340388008FA803E608BFCC6912D425D3852601287311",
                       "tests":  [
                                     {
                                         "name":  "Test065DriftBoundary",
@@ -2658,7 +2658,7 @@
                       "file":  "snow_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "B4A12DF30ED25605C7DD8DFAFEF6A9C93CFC09D5250C8E2CD5033F92A0A66FEC",
+                      "sha256":  "B5BA3DA0DDC4C9F550F2B2F2306B2629D369604928F9575111BDB05AB10745B1",
                       "tests":  [
                                     {
                                         "name":  "TestSnowBasicAndVariation",
@@ -2674,6 +2674,10 @@
                                     },
                                     {
                                         "name":  "TestSnowExports",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "TestSnowAuditGroup1Regression",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     }
                                 ]

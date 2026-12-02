@@ -585,8 +585,8 @@ func snowLayout() {
 		snowShow(snowFieldLabel(snowWidth), true)
 		snowShow(snowRoofLShape, true)
 		snowShow(snowRightRoofCaption, true)
-		snowShow(snowWarm, true)
-		snowShow(snowRightWarm, true)
+		snowShow(snowWarm, !isFlat)
+		snowShow(snowRightWarm, rightShape != "flat")
 		for _, id := range []int{snowRoofLLevel, snowRoofLSpan, snowUpper, snowRoofLMode, snowRoofLValue, snowRoofLModeLabel, snowFieldLabel(snowRoofLLevel), snowFieldLabel(snowRoofLSpan), snowFieldLabel(snowUpper)} {
 			snowShow(id, true)
 		}
@@ -1352,7 +1352,7 @@ func snowRead() (SnowCalc, error) {
 		s.RightRoof = nil
 	}
 	s.DomeObstacles = snowIsChecked(snowDomeObstacles)
-	s.WarmRoof = snowIsChecked(snowWarm)
+	s.WarmRoof = s.Shape != "flat" && s.Shape != "shed" && s.Shape != "parapet" && snowIsChecked(snowWarm)
 	s.RidgeEquipment = s.Shape == "gable" && snowIsChecked(snowRidge)
 	s.RoofSensitive = false
 	if err := snowReadClimateControls(&s); err != nil {
@@ -1563,6 +1563,9 @@ func snowCalculate(showError bool) bool {
 			snowAssemblyStoreDraft()
 		}
 		if warning := snowLargeRoofWarning(s); warning != "" {
+			message(warning, false)
+		}
+		if warning := snowHighRoofWarning(s); warning != "" {
 			message(warning, false)
 		}
 

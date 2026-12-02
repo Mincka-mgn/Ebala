@@ -65,7 +65,7 @@ func (p SnowRoofPart) resolvedAngle() float64 {
 		} else if p.Shape == "skylight" {
 			run = p.Span / 2
 		}
-		return math.Atan2(p.Rise, run) * 180 / math.Pi
+		return snowAngleFromRise(p.Rise, run)
 	}
 	return p.Angle
 }
@@ -225,11 +225,30 @@ func snowMainRun(s SnowCalc) float64 {
 	}
 }
 
+// Snap only derived angles within floating-point noise of normative boundaries.
+func snowAngleFromRise(rise, run float64) float64 {
+	a := math.Atan2(rise, run) * 180 / math.Pi
+	for _, boundary := range []float64{7, 10, 15, 20, 30, 40, 60} {
+		if math.Abs(math.Abs(a)-boundary) <= 8*(math.Nextafter(boundary, math.Inf(1))-boundary) {
+			return math.Copysign(boundary, a)
+		}
+	}
+	return a
+}
+
+// A strict normative ratio boundary must not be crossed by machine rounding.
+func snowAbove(a, boundary float64) bool {
+	return a > boundary && a-boundary > 8*(math.Nextafter(boundary, math.Inf(1))-boundary)
+}
+
 // Resolve both roofs before computing actual abutment levels. Copy the
 // right part so calculating a draft never mutates its input.
 func snowResolveSlope(s *SnowCalc) {
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" {
 		p := *s.RightRoof
+		if p.Shape == "flat" {
+			p.Angle, p.Rise = 0, 0
+		}
 		if p.Shape == "mono" || p.Shape == "gable" || p.Shape == "skylight" {
 			run := p.Span
 			if p.Shape != "mono" {
@@ -240,7 +259,7 @@ func snowResolveSlope(s *SnowCalc) {
 					p.SlopeMode = "angle"
 				}
 				if p.SlopeMode == "height" {
-					p.Angle = math.Atan(p.Rise/run) * 180 / math.Pi
+					p.Angle = snowAngleFromRise(p.Rise, run)
 				} else {
 					p.Rise = run * math.Tan(p.Angle*math.Pi/180)
 				}
@@ -254,6 +273,10 @@ func snowResolveSlope(s *SnowCalc) {
 	if s.SlopeMode == "" {
 		s.SlopeMode = "angle"
 	}
+	if s.Shape == "flat" || s.Shape == "shed" || s.Shape == "parapet" {
+		s.Angle, s.Rise = 0, 0
+		return
+	}
 	run := snowMainRun(*s)
 	if run <= 0 {
 		return
@@ -263,7 +286,7 @@ func snowResolveSlope(s *SnowCalc) {
 		return
 	}
 	if s.SlopeMode == "height" {
-		s.Angle = math.Atan(s.Rise/run) * 180 / math.Pi
+		s.Angle = snowAngleFromRise(s.Rise, run)
 	} else {
 		s.Rise = run * math.Tan(s.Angle*math.Pi/180)
 	}
@@ -277,7 +300,12 @@ func snowParamsValid(s SnowCalc) error {
 			return fmt.Errorf("Параметры покрытия должны быть неотрицательными (кроме направления уклона односкатной кровли)")
 		}
 	}
-	if !num(s.Angle) || !num(s.Rise) || (s.Shape != "mono" && (s.Angle < 0 || s.Rise < 0)) {
+	signedSlope := s.Shape == "mono"
+	if s.Shape == "step" || s.Shape == "wall" {
+		_, lower := s.stepRoofs()
+		signedSlope = lower.Shape == "mono"
+	}
+	if !num(s.Angle) || !num(s.Rise) || (!signedSlope && (s.Angle < 0 || s.Rise < 0)) {
 		return fmt.Errorf("Отрицательный уклон допустим только для односкатной кровли")
 	}
 	if s.CE <= 0 || s.CT <= 0 || s.Gamma <= 0 || s.Span <= 0 || s.Width <= 0 {
@@ -755,7 +783,7 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 		mu1 := func(z float64) float64 { return uniform(pointAngle(z)) }
 		v1 := snowDomeProfile(R, r, true, mu1)
 		add("1. Симметричная на сферической крыше", "Б.11, рисунок Б.14, вариант 1; таблица Б.2", fmt.Sprintf("Коэффициент μ1 определяется по местному уклону α; R=%s м, угол у опоры=%s° (при α≥60° μ=0).", decimalInput(R, 3), decimalInput(aEnd, 2)), v1...)
-		if f/d > .05 {
+		if snowAbove(f/d, .05) {
 			cr := 2.55 - math.Exp(.8-14*f/d)
 			r1 := R * math.Sin(math.Pi/6)
 			mu2 := func(z, beta float64) float64 {
@@ -959,6 +987,7 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 		}
 		step.Angle = step.LowerRoof.resolvedAngle()
 		step.Rise = step.LowerRoof.Rise
+		step.SlopeMode = "angle"
 		step.Span = left.Span + right.Span
 		stepCases, err := snowCases(step)
 		if err != nil {
@@ -980,10 +1009,10 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 	// A single thermal coefficient cannot describe two different roofs.
 	// Reduction is allowed only when BOTH roof segments satisfy 10.10;
 	// for unlike constructions ct=1 is intentionally conservative.
-	if s.RightRoof != nil && s.RightRoof.Shape != "none" && s.WarmRoof && s.RightRoof.WarmRoof && snowRoofGradient(s) > .03 && snowRoofGradient(snowPartCalc(s, *s.RightRoof)) > .03 {
+	if s.RightRoof != nil && s.RightRoof.Shape != "none" && s.WarmRoof && s.RightRoof.WarmRoof && snowAbove(snowRoofGradient(s), .03) && snowAbove(snowRoofGradient(snowPartCalc(s, *s.RightRoof)), .03) {
 		s.CT = .8
 	}
-	if (s.RightRoof == nil || s.RightRoof.Shape == "none") && s.WarmRoof && snowRoofGradient(s) > .03 {
+	if (s.RightRoof == nil || s.RightRoof.Shape == "none") && s.WarmRoof && snowAbove(snowRoofGradient(s), .03) {
 		// The UI checkbox explicitly confirms uninsulated, high heat output and drainage.
 		s.CT = .8
 	}
@@ -1002,7 +1031,7 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 		// Clause 10.8 is expressly restricted to UNIFORM load arrangements.
 		// For nonuniform dome/cone designs retain ce=1 conservatively so a
 		// single project-wide coefficient cannot understate the drift load.
-		if (s.Shape == "cone" && s.Angle > 7) || (s.Shape == "dome" && s.Rise/s.Span > .05) {
+		if (s.Shape == "cone" && s.Angle > 7) || (s.Shape == "dome" && snowAbove(s.Rise/s.Span, .05)) {
 			return s
 		}
 		d := s.Span
@@ -1030,7 +1059,7 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 		if math.Abs(s.Angle) > 10 {
 			return s
 		}
-	} else if (s.Shape == "vault" || s.Shape == "multi_vault") && s.Rise/s.Span > .05 {
+	} else if (s.Shape == "vault" || s.Shape == "multi_vault") && snowAbove(s.Rise/s.Span, .05) {
 		return s
 	}
 	length := s.Span
@@ -1044,6 +1073,9 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 	lmax := math.Max(length, s.Width)
 	lc := math.Min(100, 2*b-b*b/lmax)
 	h := s.RoofHeight
+	if h > 300 {
+		return s // No tabulated k above 300 m; retain ce=1.
+	}
 	heights := []float64{5, 10, 20, 40, 60, 80, 100, 150, 200, 250, 300}
 	kA := []float64{.75, 1, 1.25, 1.5, 1.7, 1.85, 2, 2.25, 2.45, 2.65, 2.75}
 	kB := []float64{.5, .65, .85, 1.1, 1.3, 1.45, 1.6, 1.9, 2.1, 2.3, 2.5}
@@ -1052,7 +1084,7 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 		vals = kA
 	}
 	k := vals[0]
-	if h >= 300 {
+	if h == 300 {
 		k = vals[len(vals)-1]
 	} else if h > 5 {
 		for i := 1; i < len(heights); i++ {
@@ -1089,7 +1121,7 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 }
 func snowRoofGradient(s SnowCalc) float64 {
 	switch s.Shape {
-	case "flat", "wall":
+	case "flat", "wall", "shed", "parapet":
 		return 0
 	case "vault", "multi_vault", "dome":
 		if s.Span > 0 {

@@ -90,10 +90,11 @@ func Test065ParapetB8ReferenceCases(t *testing.T) {
 	if err != nil || len(out.Cases) != 2 {
 		t.Fatalf("B.13(c) length: %v %d", err, len(out.Cases))
 	}
+	// SN-013: parapet is a flat roof; an unsupported input angle is ignored.
 	s.Angle = 15
 	out, err = SnowCompute(s)
-	if err != nil || len(out.Cases) != 1 {
-		t.Fatalf("B.13(c) angle: %v %d", err, len(out.Cases))
+	if err != nil || len(out.Cases) != 2 || out.Angle != 0 {
+		t.Fatalf("B.13(c) flat normalization: %v %d", err, len(out.Cases))
 	}
 	s.Angle, s.H = 0, .99
 	out, err = SnowCompute(s)
