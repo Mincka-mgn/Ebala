@@ -173,3 +173,83 @@ func TestClimateExcelWordExport(t *testing.T) {
 		}
 	}
 }
+
+func TestClimateK1CompleteAndRegional(t *testing.T) {
+	if len(snowKTable) != 180 {
+		t.Fatalf("K.1 rows=%d, want 180", len(snowKTable))
+	}
+	for _, mode := range []string{"external", "embedded"} {
+		t.Run(mode, func(t *testing.T) {
+			path := "Maps/Climate/settlements.tsv"
+			if mode == "embedded" {
+				path = filepath.Join(t.TempDir(), "missing.tsv")
+			}
+			t.Setenv("EBALA_CLIMATE_CATALOG_PATH", path)
+			rows := climateRecords()
+			byKey := make(map[string]ClimateRecord)
+			count := 0
+			for _, r := range rows {
+				if r.IsRegion || r.IsDistrict {
+					continue
+				}
+				key := climateKKey(r.Region, r.Place)
+				if _, exists := byKey[key]; exists {
+					t.Fatalf("duplicate %s", key)
+				}
+				byKey[key] = r
+				if r.SnowK > 0 {
+					count++
+					s := climateFromRecord(r)
+					if s.SnowGround != r.SnowK || !specialSnowSite(s) || s.SnowNote != climateSnowSource {
+						t.Errorf("incorrect K.1 source: %+v", s)
+					}
+				}
+			}
+			if count != 180 {
+				t.Fatalf("K.1 records=%d", count)
+			}
+			for _, n := range snowKTable {
+				key := climateKKey(n.Region, n.Place)
+				r, found := byKey[key]
+				if !found || r.SnowK != n.SnowK || !validClimateRecord(r) {
+					t.Errorf("missing or incorrect K.1 entry %s", key)
+				}
+			}
+			// Independently selected normative entries, aliases and homonyms.
+			for _, tc := range []struct {
+				place, region string
+				want          float64
+			}{
+				{"Волжский", "Волгоградская область", 1.0},
+				{"Волжский", "Самарская область", 0},
+				{"Железногорск", "Курская область", 1.4},
+				{"Железногорск", "Красноярский край", 0},
+				{"Киселёвск", "Кемеровская область — Кузбасс", 1.6},
+				{"Хасавюрт", "Республика Дагестан", .65},
+				{"Пушкин", "Санкт-Петербург", 1.3},
+				{"Пушкино", "Московская область", 0},
+				{"Москва", "Москва", 1.45},
+				{"Санкт-Петербург", "Санкт-Петербург", 1.3},
+				{"Кропоткин", "Краснодарский край", .7},
+				{"Бердск", "Новосибирская область", 1.6},
+				{"Саров", "Нижегородская область", 1.65},
+				{"Донецк", "Донецкая Народная Республика", 1.1},
+				{"Донецк", "Ростовская область", 0},
+				{"Горно-Алтайск", "Республика Алтай", 1.9},
+				{"Рыбинск", "Ярославская область", 2},
+			} {
+				r, found := byKey[climateKKey(tc.region, tc.place)]
+				if (tc.want > 0 && !found) || r.SnowK != tc.want {
+					t.Errorf("%s / %s: K=%g, want %g", tc.region, tc.place, r.SnowK, tc.want)
+				}
+			}
+			r := byKey[climateKKey("Херсонская область", "Херсон")]
+			if r.SnowK != .5 || r.SnowZone != "" || r.WindZone != "" || r.IceZone != "" {
+				t.Fatalf("K.1-only record has invented zones: %+v", r)
+			}
+			if len(matchingRecords(rows, "Хасавюрт")) != 1 || len(matchingRecords(rows, "Хасавьюрт")) != 1 {
+				t.Fatal("Hasavyurt aliases must find the same single record")
+			}
+		})
+	}
+}

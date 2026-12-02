@@ -158,7 +158,7 @@
                       "file":  "climate_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "1D59EFFD01BD4D2C511570D5850BE1DC7309BB4DD18D6344594288A90D95A5AE",
+                      "sha256":  "E183A080C19F41D79BA757B076D0B9187AF46587131770C69F66F8D7D09F45A5",
                       "tests":  [
                                     {
                                         "name":  "TestClimateCitiesAndRegions",
@@ -178,6 +178,10 @@
                                     },
                                     {
                                         "name":  "TestClimateExcelWordExport",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "TestClimateK1CompleteAndRegional",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     }
                                 ]
