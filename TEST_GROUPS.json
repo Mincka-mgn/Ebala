@@ -3,6 +3,16 @@
     "reviewed_for":  "0.68",
     "files":  [
                   {
+                      "file":  "snow_068_final_ui_windows_test.go",
+                      "build_tag":  "windows",
+                      "group":  "active",
+                      "sha256":  "626D9A8878FE2E13753275E3424FC5BAAF96E5003A256326BE0506E3F38B5AF7",
+                      "tests":  [
+                                    {"name": "Test068CommonPairWordSummary", "return_when": "Обязательный штатный прогон Windows."},
+                                    {"name": "Test068SnowNativeInputsAndLayout", "return_when": "Обязательный штатный прогон Windows."}
+                                ]
+                  },
+                  {
                       "file":  "snow_pair_068_test.go",
                       "build_tag":  "",
                       "group":  "active",

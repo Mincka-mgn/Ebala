@@ -828,14 +828,11 @@ func snowResize() {
 	chartX := 24 + leftW + 16
 	chartW := right - chartX
 	// Button panel anchored to the lower right corner of the client rectangle.
-	// The optional-load selector stays above the input sketch at all window widths.
+	// The optional-load selector shares the bottom row with Calculate,
+	// never the top navigation row. Reserve the actual 40 px help-button width.
 	if snowCurrentTab == 0 {
-		cw := right - 547 - 36
-		if cw < 180 {
-			cw = 180
-		}
-		tempMove(snowSensitive, 547, 94, cw, 35)
-		tempMove(snowAdditionalQuestion, right-30, 96, 29, 25)
+		tempMove(snowSensitive, 547, h-69, right-547-48, 40)
+		tempMove(snowAdditionalQuestion, right-40, h-69, 40, 40)
 	}
 	btnTop := h - 117
 	btnW := (chartW - 12) / 2
@@ -852,7 +849,7 @@ func snowResize() {
 	}
 	// The geometry panels on the inputs tab consume free horizontal space.
 	tempMove(snowSketch, 547, 164, w-571, tempMax(260, h-250))
-	tempMove(snowZonePlan, 547, 480, w-571, tempMax(150, h-560))
+	tempMove(snowZonePlan, 547, 480, w-571, tempMax(80, h-560))
 	// Results: normative geometry fills the LEFT, chart + selection stay RIGHT.
 	listTop := btnTop - 128
 	chartTop := 180
@@ -911,8 +908,8 @@ func buildSnowUI() {
 	create("STATIC", "", WS_CHILD, 24, 300, 0, 0, snowStatus)
 	create("BUTTON", "Крыша защищена от прямого ветра", WS_CHILD|WS_VISIBLE|0x00000003, 24, 301, 247, 18, snowExposed)
 	button(helpSnowExposureID, "?", 278, 298, 30, 24)
-	create("BUTTON", "Учитывать дополнительные загружения", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 547, 96, 360, 25, snowSensitive)
-	button(snowAdditionalQuestion, "?", 910, 96, 29, 25)
+	create("BUTTON", "Учитывать дополнительные загружения", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 547, 850, 512, 40, snowSensitive)
+	button(snowAdditionalQuestion, "?", 1067, 850, 40, 40)
 	label("ГЕОМЕТРИЯ КРОВЛИ", 24, 321, 495, 23)
 	create("STATIC", "ЛЕВАЯ КРОВЛЯ", WS_CHILD|WS_VISIBLE, 24, 345, 237, 22, snowLeftRoofCaption)
 	create("STATIC", "ПРАВАЯ КРОВЛЯ", WS_CHILD|WS_VISIBLE, 271, 345, 248, 22, snowRightRoofCaption)
@@ -1694,36 +1691,24 @@ func snowAction(id int) bool {
 		snowCalculate(true)
 		return true
 	case snowMountainButton:
-		if draft, er := snowRead(); er == nil {
-			snowDraft = draft
-		}
+		snowRememberSiteGround()
 		siteReturnPage = "snow"
 		snowBeforeMountainSite = project.Site
 		snowReturnFromMountain = true
 		switchPage("site")
 		return true
 	case snowRestore:
-		snowAssemblyStoreDraft()
 		if project.Site.SnowZone == "" || project.Site.EffectiveSnow() <= 0 {
-			if draft, er := snowRead(); er == nil {
-				snowDraft = draft
-			}
+			snowRememberSiteGround()
+			snowReturnFromMountain = false
 			siteReturnPage = "snow"
 			switchPage("site")
 			return true
 		}
 		project.Snow = ClimateOverride{}
-		zone, sg, _ := project.SnowInputs()
-		snowDraft.GroundLocal = false
-		snowDraft.Region = zone
-		snowDraft.Ground = sg
-		snowFill(snowDraft)
-		if d := project.SnowDraft; d.valid() {
-			d.Ground, d.Region = get(snowGround), snowSel(snowRegion)
-			snowAssemblyRestoreDraft(d)
-		}
-		snowCalculate(false)
 		refreshClimateUI()
+		snowRefreshSiteInputs()
+		snowFinishSiteRefresh()
 		return true
 	case snowApply:
 		s, e := snowRead()
@@ -2938,4 +2923,88 @@ func snowCADModeCaption(id int, height bool) {
 		old = 0
 	}
 	snowSetSel(id, old)
+}
+
+// The native snow controls survive navigation. Refresh only climate fields;
+// a not-yet-valid roof must never be replaced by the last calculated model.
+var snowSiteRegion int
+var snowSiteGround string
+
+func snowRememberSiteGround() {
+	snowSiteRegion = snowSel(snowRegion)
+	snowSiteGround = get(snowGround)
+}
+
+func snowRefreshSiteInputs() {
+	// Detect deliberate edits to the climate controls before changing defaults.
+	climate := snowDraft
+	inherited := snowReadClimateControls(&climate) == nil && climate.ClimateOrigin != "manual"
+	zone, sg, over := project.SnowInputs()
+	mode := zone
+	if over && isKChoice(project.Snow.Mode) || !over && specialSnowSite(project.Site) {
+		mode = snowOptionK
+	}
+	wasChanging := changingUnits
+	changingUnits = true
+	defer func() { changingUnits = wasChanging }()
+	setZone(snowRegion, mode)
+	unit := "kpa"
+	if snowSel(snowUnits) == 1 {
+		unit = "kgf"
+	}
+	snowDraft.Region, snowDraft.Ground, snowDraft.GroundLocal, snowDraft.Units = zone, sg, over, unit
+	snowSetGroundKpa(sg, unit)
+	if sg <= 0 {
+		set(snowGround, "")
+		snowGroundFieldLast = ""
+	}
+	snowGroundUpdateUnitLabel(unit)
+	if inherited && (project.Site.ClimateJanuarySet || project.Site.ClimateWindSet) {
+		snowDraft.InheritClimate(project.Site)
+		if snowDraft.JanuarySet {
+			set(snowJanuary, decimalInput(snowDraft.JanuaryTemp, 2))
+		} else {
+			set(snowJanuary, "")
+		}
+		if snowDraft.WinterWindSet {
+			set(snowWinterWind, decimalInput(snowDraft.WinterWind, 2))
+		} else {
+			set(snowWinterWind, "")
+		}
+	}
+}
+
+func snowFinishSiteRefresh() {
+	// A failed (incomplete) draft must not display stale numerical results.
+	snowDraft.Cases = nil
+	if !snowCalculate(false) {
+		snowRefreshCases()
+	}
+	snowUpdateStatus()
+	snowAssemblyStoreDraft()
+}
+
+func snowSiteReturned() {
+	useSite := !snowReturnFromMountain
+	if snowReturnFromMountain {
+		current := project.Site
+		old := snowBeforeMountainSite
+		useSite = current.MountainID != old.MountainID || current.ElevationText() != old.ElevationText() || current.Region != old.Region || current.SnowZone != old.SnowZone || current.Place != old.Place || current.EffectiveSnow() != old.EffectiveSnow() || current.ClimateJanuarySet != old.ClimateJanuarySet || current.ClimateWindSet != old.ClimateWindSet || current.ClimateJanuary != old.ClimateJanuary || current.ClimateWind != old.ClimateWind
+	}
+	snowReturnFromMountain = false
+	if useSite && project.Site.SnowZone != "" && project.Site.EffectiveSnow() > 0 {
+		project.Snow = ClimateOverride{}
+		refreshClimateUI()
+		snowRefreshSiteInputs()
+	} else {
+		// Returning without a usable locality is not consent to erase raw input.
+		wasChanging := changingUnits
+		changingUnits = true
+		snowSetSel(snowRegion, snowSiteRegion)
+		set(snowGround, snowSiteGround)
+		changingUnits = wasChanging
+	}
+	snowSetTab(0)
+	snowBringSelectorsForward()
+	snowFinishSiteRefresh()
 }

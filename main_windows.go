@@ -572,7 +572,7 @@ func runAction(id int) {
 				windSetForm()
 			}
 			if target == "snow" {
-				snowPageEntered()
+				snowSiteReturned()
 			}
 			if target == "ice" {
 				icePageEntered()

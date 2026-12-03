@@ -96,7 +96,7 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 		count[g][snowLoadKind0664(v)]++
 	}
 	total := func(g int) int { return count[g][0] + count[g][1] + count[g][2] }
-	if paired {
+	if paired && total(1)+total(2) > 0 {
 		rows := [][]string{}
 		for i, label := range []string{"Полные", "Частичные", "Местные (перепад высот и др.)"} {
 			if i > 0 && count[1][i]+count[2][i] == 0 {
