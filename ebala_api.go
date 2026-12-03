@@ -187,7 +187,12 @@ func apiSnowResult(s SnowCalc) any {
 			warnings = append(warnings, w)
 		}
 	}
-	return map[string]any{"calculation": s, "loads": cases, "warnings": warnings, "formula_lines": s.FormulaLines(), "note": "Независимые варианты не суммировать. Зоны одного lantern_group действуют совместно. Для полярных точек умножать mu на norm_kpa_per_mu и design_kpa_per_mu своего case_index. Для специальных схем см. calculation.b14_result или slide_result."}
+	out := map[string]any{"calculation": s, "loads": cases, "warnings": warnings, "formula_lines": s.FormulaLines(), "note": "Независимые варианты не суммировать. Зоны одного lantern_group действуют совместно. Для полярных точек умножать mu на norm_kpa_per_mu и design_kpa_per_mu своего case_index. Для специальных схем см. calculation.b14_result или slide_result."}
+	if c := snowAPICombined(s); c != nil {
+		out["combined_loads"] = c
+		out["combined_loads_note"] = "Готовые сочетания: части одного combination_index действуют совместно. x в общей системе, y от собственного торца кровли; зоны A/B/C одной кровли одновременны. При неизвестном смещении торцов фактические границы зон задаются инженером."
+	}
+	return out
 }
 func apiCatalog(in apiCatalogInput) (any, error) {
 	if in.Limit == 0 {

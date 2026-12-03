@@ -3,6 +3,17 @@
     "reviewed_for":  "0.68",
     "files":  [
                   {
+                      "file":  "snow_pair_068_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "5224840A2BA02717F30D2C5ECFCA028410FAC4BE37BEC7F0A3C75E5CD20931FA",
+                      "tests":  [
+                                    {"name": "Test068FinalPairMath", "return_when": "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."},
+                                    {"name": "Test068FinalB7", "return_when": "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."},
+                                    {"name": "Test068FinalOptionAndAPI", "return_when": "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."}
+                                ]
+                  },
+                  {
                       "file":  "audit037_external_ebala_test_excel_test.go",
                       "build_tag":  "ebala_test_excel",
                       "group":  "excel",
@@ -1909,7 +1920,7 @@
                       "file":  "snow_0656_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "8CE2E04B027013A2CC90AB3B04964FFA7EAE8F0E357F24BF066F29199FC0ABB4",
+                      "sha256":  "8E6C040DE546B3EDEFD68EE89819BB7FBEEC0FD88FB01792C43D21E8150F4750",
                       "tests":  [
                                     {
                                         "name":  "Test0656AllSnowWordModes",
@@ -1993,7 +2004,7 @@
                       "file":  "snow_acceptance_0673_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "EAA2A0C9F96ADB2DB3B6B10795B9CE96960C7A9901AACD6EAD8083DCFB9C77FA",
+                      "sha256":  "7F0727FF1424A4B95C952B78E43AF10E6DE08D3461161054BD902048D023590A",
                       "tests":  [
                                     {
                                         "name":  "Test0673JointCasesAndWord",
@@ -2549,7 +2560,7 @@
                       "file":  "snow_presentation_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "5399EA980D64A8A92A2D3C1FBF65AB28C2069EA5D09E3EF211010670D0D4BE30",
+                      "sha256":  "4C926ECE5FD9BD06FA2A80F02528DBC4003D4CA1FBCBAA1DCF09632189851586",
                       "tests":  [
                                     {
                                         "name":  "TestSnow045B2MirrorOnlyInCalculation",

@@ -394,8 +394,15 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if brief {
 		b.WriteString(snowWordHeading(resultSection + ". Результаты расчёта"))
 	}
-	views := snowDisplayViews(s)
+	views := snowReportViews(s)
 	b.WriteString(snowLoadSummary0664(s, views))
+	views, compactMasks := snowCompactReport(s, views)
+	if note := snowPairSameLevelNote(s); note != "" {
+		b.WriteString(snowWordParagraph(note))
+	}
+	if note := snowStandardPairNote(s); note != "" {
+		b.WriteString(snowWordParagraph(note))
+	}
 	intro := ""
 	if s.Shape == "skylight" || s.RoofAssembly != nil && len(views) > 0 && len(views[0].Zones) > 0 {
 		intro += " Зоны A, B, C одной схемы по длине фонаря действуют совместно и не являются самостоятельными вариантами."
@@ -558,6 +565,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			}
 		}
 	}
+	b.WriteString(compactMasks)
 	return b.String(), nil
 }
 

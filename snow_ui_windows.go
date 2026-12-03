@@ -11,93 +11,94 @@ import (
 )
 
 const (
-	snowShape             = 14001
-	snowRegion            = 701
-	snowGround            = 702
-	snowRestore           = 703
-	snowApply             = 704
-	snowTerrain           = 14005
-	snowSpan              = 14006
-	snowWidth             = 14007
-	snowAngle             = 14008
-	snowRise              = 14009
-	snowCount             = 14010
-	snowStep              = 14011
-	snowUpper             = 14012
-	snowLower             = 14013
-	snowCE                = 14014
-	snowCT                = 14015
-	snowRidge             = 14016
-	snowSensitive         = 14017
-	snowCalcButton        = 14018
-	snowCasesList         = 14019
-	snowDiagram           = 14020
-	snowDetail            = 14021
-	snowSave              = 14022
-	snowRemove            = 14023
-	snowExportWord        = 14024
-	snowExportWordFull    = 14025
-	snowGamma             = 14026
-	snowLowerShape        = 14027
-	snowStatus            = 705
-	snowRoofHeight        = 14028
-	snowJanuary           = 14029
-	snowWinterWind        = 14030
-	snowExposed           = 14031
-	snowWarm              = 14032
-	snowGammaReset        = 14033
-	snowSketch            = 14034
-	snowSkylightA         = 14035
-	snowModeAngle         = 14036
-	snowModeRise          = 14037
-	snowRoofUShape        = 14100
-	snowRoofUSpan         = 14101
-	snowRoofUMode         = 14102
-	snowRoofUValue        = 14103
-	snowRoofULevel        = 14104
-	snowRoofLShape        = 14105
-	snowRoofLSpan         = 14106
-	snowRoofLMode         = 14107
-	snowRoofLValue        = 14108
-	snowRoofLLevel        = 14109
-	snowDomeObstacles     = 14110
-	snowSlopeMode         = 14250
-	snowSlopeValue        = 14251
-	snowRightA            = 14252
-	snowRightHF           = 14253
-	snowRightWarm         = 14254
-	snowUnits             = 14255
-	snowSlopeMainLabel    = 14256
-	snowRoofLModeLabel    = 14257
-	snowLeftRoofCaption   = 14258
-	snowRightRoofCaption  = 14259
-	snowGroundLabel       = 14260
-	snowMountainButton    = 14261
-	snowMountainState     = 14262
-	snowTabInputs         = 14263
-	snowTabResults        = 14264
-	snowZonePlan          = 14265
-	snowNormDiagram       = 14266
-	snowCasesCaption      = 14267
-	snowSphereAlpha1      = 14268
-	snowSphereBetaStep    = 14269
-	snowSphereBoundsTitle = 14270
-	snowSphereConeTitle   = 14271
-	snowSphereDomeTitle   = 14272
-	snowSphereStrict      = 14273
-	snowSphereWarning     = 14274
-	snowZonePlanCaption   = 14290
-	snowLanternRise       = 14291
-	snowRightLanternRise  = 14292
-	snowRightGap          = 14293
-	snowLeftCanopy        = 14294
-	snowRightCanopy       = 14295
-	snowRightRidge        = 14296
-	snowRoofDivider       = 14297
-	snowLanternMode       = 14298
-	snowRightLanternMode  = 14299
-	snowLongitudinal      = 14300
-	snowRightLongitudinal = 14301
+	snowShape              = 14001
+	snowRegion             = 701
+	snowGround             = 702
+	snowRestore            = 703
+	snowApply              = 704
+	snowTerrain            = 14005
+	snowSpan               = 14006
+	snowWidth              = 14007
+	snowAngle              = 14008
+	snowRise               = 14009
+	snowCount              = 14010
+	snowStep               = 14011
+	snowUpper              = 14012
+	snowLower              = 14013
+	snowCE                 = 14014
+	snowCT                 = 14015
+	snowRidge              = 14016
+	snowSensitive          = 14017
+	snowAdditionalQuestion = 14302
+	snowCalcButton         = 14018
+	snowCasesList          = 14019
+	snowDiagram            = 14020
+	snowDetail             = 14021
+	snowSave               = 14022
+	snowRemove             = 14023
+	snowExportWord         = 14024
+	snowExportWordFull     = 14025
+	snowGamma              = 14026
+	snowLowerShape         = 14027
+	snowStatus             = 705
+	snowRoofHeight         = 14028
+	snowJanuary            = 14029
+	snowWinterWind         = 14030
+	snowExposed            = 14031
+	snowWarm               = 14032
+	snowGammaReset         = 14033
+	snowSketch             = 14034
+	snowSkylightA          = 14035
+	snowModeAngle          = 14036
+	snowModeRise           = 14037
+	snowRoofUShape         = 14100
+	snowRoofUSpan          = 14101
+	snowRoofUMode          = 14102
+	snowRoofUValue         = 14103
+	snowRoofULevel         = 14104
+	snowRoofLShape         = 14105
+	snowRoofLSpan          = 14106
+	snowRoofLMode          = 14107
+	snowRoofLValue         = 14108
+	snowRoofLLevel         = 14109
+	snowDomeObstacles      = 14110
+	snowSlopeMode          = 14250
+	snowSlopeValue         = 14251
+	snowRightA             = 14252
+	snowRightHF            = 14253
+	snowRightWarm          = 14254
+	snowUnits              = 14255
+	snowSlopeMainLabel     = 14256
+	snowRoofLModeLabel     = 14257
+	snowLeftRoofCaption    = 14258
+	snowRightRoofCaption   = 14259
+	snowGroundLabel        = 14260
+	snowMountainButton     = 14261
+	snowMountainState      = 14262
+	snowTabInputs          = 14263
+	snowTabResults         = 14264
+	snowZonePlan           = 14265
+	snowNormDiagram        = 14266
+	snowCasesCaption       = 14267
+	snowSphereAlpha1       = 14268
+	snowSphereBetaStep     = 14269
+	snowSphereBoundsTitle  = 14270
+	snowSphereConeTitle    = 14271
+	snowSphereDomeTitle    = 14272
+	snowSphereStrict       = 14273
+	snowSphereWarning      = 14274
+	snowZonePlanCaption    = 14290
+	snowLanternRise        = 14291
+	snowRightLanternRise   = 14292
+	snowRightGap           = 14293
+	snowLeftCanopy         = 14294
+	snowRightCanopy        = 14295
+	snowRightRidge         = 14296
+	snowRoofDivider        = 14297
+	snowLanternMode        = 14298
+	snowRightLanternMode   = 14299
+	snowLongitudinal       = 14300
+	snowRightLongitudinal  = 14301
 )
 
 // СТАТУС СХЕМЫ "ПЕРЕПАД ВЫСОТ" (shape="step"): ЗАГЛУШКА / ЭКСПЕРИМЕНТ.
@@ -827,6 +828,15 @@ func snowResize() {
 	chartX := 24 + leftW + 16
 	chartW := right - chartX
 	// Button panel anchored to the lower right corner of the client rectangle.
+	// The optional-load selector stays above the input sketch at all window widths.
+	if snowCurrentTab == 0 {
+		cw := right - 547 - 36
+		if cw < 180 {
+			cw = 180
+		}
+		tempMove(snowSensitive, 547, 94, cw, 35)
+		tempMove(snowAdditionalQuestion, right-30, 96, 29, 25)
+	}
 	btnTop := h - 117
 	btnW := (chartW - 12) / 2
 	tempMove(snowSave, chartX, btnTop, btnW, 38)
@@ -901,7 +911,8 @@ func buildSnowUI() {
 	create("STATIC", "", WS_CHILD, 24, 300, 0, 0, snowStatus)
 	create("BUTTON", "Крыша защищена от прямого ветра", WS_CHILD|WS_VISIBLE|0x00000003, 24, 301, 247, 18, snowExposed)
 	button(helpSnowExposureID, "?", 278, 298, 30, 24)
-	// Additional uneven snow-loading variants are produced automatically; no checkbox.
+	create("BUTTON", "Учитывать дополнительные загружения", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 547, 96, 360, 25, snowSensitive)
+	button(snowAdditionalQuestion, "?", 910, 96, 29, 25)
 	label("ГЕОМЕТРИЯ КРОВЛИ", 24, 321, 495, 23)
 	create("STATIC", "ЛЕВАЯ КРОВЛЯ", WS_CHILD|WS_VISIBLE, 24, 345, 237, 22, snowLeftRoofCaption)
 	create("STATIC", "ПРАВАЯ КРОВЛЯ", WS_CHILD|WS_VISIBLE, 271, 345, 248, 22, snowRightRoofCaption)
@@ -1075,6 +1086,7 @@ func snowFill(s SnowCalc) {
 	snowSetSel(snowTerrain, terr)
 	snowBox(snowExposed, !s.Exposed)
 	snowBox(snowWarm, s.WarmRoof)
+	snowBox(snowSensitive, snowAdditionalEnabled(s))
 	snowBox(snowDomeObstacles, s.DomeObstacles)
 	snowSetSel(snowUnits, 0)
 	if s.Units == "kgf" {
@@ -1226,6 +1238,8 @@ func snowRead() (SnowCalc, error) {
 		return snowAssemblyRead(snowDraft)
 	}
 	s := snowDraft
+	additional := snowIsChecked(snowSensitive)
+	s.AdditionalLoads = &additional
 	s.RoofAssembly = nil
 	s.StepGap = 0
 	if i := snowSel(snowShape); i >= 0 && i < len(snowKindKeys) {
@@ -1668,7 +1682,10 @@ func snowAction(id int) bool {
 			snowSetTab(0)
 		}
 		return true
-	case snowWarm, snowRightWarm, snowRidge, snowRightRidge, snowDomeObstacles, snowExposed, snowSphereStrict:
+	case snowAdditionalQuestion:
+		message(snowAdditionalHelp, false)
+		return true
+	case snowSensitive, snowWarm, snowRightWarm, snowRidge, snowRightRidge, snowDomeObstacles, snowExposed, snowSphereStrict:
 		return true
 	case snowGammaReset:
 		set(snowGamma, "1,4")

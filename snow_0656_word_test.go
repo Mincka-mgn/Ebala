@@ -49,7 +49,8 @@ func Test0656AllSnowWordModes(t *testing.T) {
 			}
 			a, ai := readSnowWord0655(t, short)
 			b, bi := readSnowWord0655(t, long)
-			views := snowDisplayViews(out)
+			views := snowReportViews(out)
+			reportViews, maskTable := snowCompactReport(out, views)
 			count := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
 			if out.RightRoof != nil && out.RightRoof.Shape != "none" {
 				count = "Расчётные загружения"
@@ -82,7 +83,16 @@ func Test0656AllSnowWordModes(t *testing.T) {
 						t.Fatalf("wrong load number: %q", view.Title)
 					}
 				}
-				for _, section := range snowWordViews0673(out, views, root) {
+				if maskTable != "" {
+					// The Word writer normalizes table/cell formatting. Verify
+					// every original text value, not identical raw OOXML tags.
+					for _, cell := range regexp.MustCompile(`(?s)<w:t(?: [^>]*)?>(.*?)</w:t>`).FindAllStringSubmatch(maskTable, -1) {
+						if cell[1] != "" && !strings.Contains(cell[1], "SNOW68_TABLE") && !strings.Contains(doc, cell[1]) {
+							t.Fatal("missing partial-load table text", cell[1])
+						}
+					}
+				}
+				for _, section := range snowWordViews0673(out, reportViews, root) {
 					if section.GroupHeading != "" {
 						if !strings.Contains(doc[start:], ">"+tempXML(section.GroupHeading)+"</w:t>") {
 							t.Fatalf("missing group heading %q", section.GroupHeading)

@@ -106,7 +106,7 @@ func TestSnowAuditGroup3Regression(t *testing.T) {
 				if e != nil {
 					t.Fatal(sh, swap, width, e)
 				}
-				aligned := sh == "skylight" && width == 30
+				aligned := (sh == "skylight" || sh == "gable" || sh == "vault") && width == 30
 				if aligned {
 					if snowPairWarning(got) != "" {
 						t.Fatal("aligned warning")

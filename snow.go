@@ -131,6 +131,7 @@ type SnowCalc struct {
 	RightCanopy            bool                   `json:"right_canopy,omitempty"`
 	Upper                  float64                `json:"upper_catchment_m"`
 	Lower                  float64                `json:"lower_width_m"`
+	AdditionalLoads        *bool                  `json:"additional_loads,omitempty"`
 	RoofSensitive          bool                   `json:"roof_sensitive,omitempty"`
 	SkylightWidth          float64                `json:"skylight_width_m,omitempty"`
 	LanternRise            float64                `json:"lantern_rise_m,omitempty"`
@@ -462,6 +463,9 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" && (s.Shape == "flat" || s.Shape == "mono" || s.Shape == "gable" || s.Shape == "vault" || s.Shape == "skylight") {
 		if m, ok := snowStandardPair(s); ok {
 			return snowCases(m)
+		}
+		if v, ok, e := snowGeneralPair(s); ok || e != nil {
+			return v, e
 		}
 		return snowPairedCases(s)
 	}
@@ -913,15 +917,13 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.StepGap > 1.5 && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 {
+	if s.StepGap > 0 && snowPairEffectiveStep(left, right) < s.Ground/2 {
 		return snowPairLocalCases(s, left, right, lc, rc, true), nil
 	}
-	if s.StepGap == 0 && left.Shape == "skylight" && right.Shape == "skylight" && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 && math.Abs(left.Width-right.Width) <= 1e-6 {
-		if grouped := snowAlignedLanternCases(left, right, lc, rc); len(grouped) > 0 {
-			return grouped, nil
-		}
+	if grouped, ok, e := snowB7PitchedPair(s, left, right, lc, rc); ok || e != nil {
+		return grouped, e
 	}
-	if math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 && (left.Shape == "skylight" || right.Shape == "skylight") {
+	if snowPairEffectiveStep(left, right) < s.Ground/2 && (left.Shape == "skylight" || right.Shape == "skylight") {
 		return snowPairLocalCases(s, left, right, lc, rc, false), nil
 	}
 	move := func(parts []SnowInterval, delta float64) []SnowInterval {
@@ -953,7 +955,7 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 		out = append(out, combine(fmt.Sprintf("Правый пролёт: %s", rc[i].Title), rc[i].Source, rc[i].Note, lc[0], rc[i]))
 	}
 	// Offset lantern ends are outside the automatic combined-zone model (Н-02.3).
-	if math.Abs(left.EdgeLevel-right.EdgeLevel) > 1e-6 {
+	if math.Abs(left.EdgeLevel-right.EdgeLevel) > 1e-6 || snowPairEffectiveStep(left, right) >= s.Ground/2 || s.StepGap > 0 {
 		step := s
 		step.RightRoof = nil
 		step.Shape = "step"
@@ -1187,7 +1189,7 @@ func SnowCompute(s SnowCalc) (SnowCalc, error) {
 	}
 	cases = snowAddSectorPartialCases(s, cases)
 	snowRoundCasesCE(s, cases)
-	s.Cases = cases
+	s.Cases = snowFilterAdditional(s, cases)
 	return s, nil
 }
 func (s SnowCalc) Q(mu float64) float64        { return s.Ground * s.CE * s.CT * mu }
@@ -1221,6 +1223,9 @@ func (s SnowCalc) FormulaLines() []string {
 		lines = append(lines, ref)
 	} else if s.ClimateOrigin == "manual" {
 		lines = append(lines, "Климатические параметры заданы пользователем")
+	}
+	if n := snowPairSameLevelNote(s); n != "" {
+		lines = append(lines, n)
 	}
 	if n := snowStandardPairNote(s); n != "" {
 		lines = append(lines, n)

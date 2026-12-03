@@ -15,7 +15,11 @@ import (
 
 // Only presentation is deduplicated. The existing snowPresentations is also
 // used inside the calculation core to assemble B.3 groups; do not change it.
-func snowDisplayViews(s SnowCalc) []SnowLoadView {
+func snowDisplayViews(s SnowCalc) []SnowLoadView { return snowDisplayViewsMode(s, false) }
+func snowReportViews(s SnowCalc) []SnowLoadView {
+	return snowDisplayViewsMode(s, s.RightRoof != nil && s.RightRoof.Shape != "none" && s.RoofAssembly == nil)
+}
+func snowDisplayViewsMode(s SnowCalc, keepDirections bool) []SnowLoadView {
 	raw := snowPresentations(s)
 	out := make([]SnowLoadView, 0, len(raw))
 	for _, v := range raw {
@@ -24,6 +28,9 @@ func snowDisplayViews(s SnowCalc) []SnowLoadView {
 		}
 		found := false
 		for i := range out {
+			if keepDirections {
+				break
+			}
 			if note := snowDisplayEquivalent(s, out[i], v); note != "" {
 				snowAppendViewNote(&out[i], note)
 				found = true
@@ -313,8 +320,13 @@ func snowDisplayDimensions(s SnowCalc, c SnowCase) []float64 {
 	}
 	if s.RightRoof != nil && c.LocalRoof == nil {
 		d = append(d, s.Span)
-	}
-	if s.Shape == "gable" || s.Shape == "vault" {
+		if s.Shape == "gable" || s.Shape == "vault" {
+			d = append(d, s.Span/2)
+		}
+		if s.RightRoof.Shape == "gable" || s.RightRoof.Shape == "vault" {
+			d = append(d, s.Span+s.RightRoof.Span/2)
+		}
+	} else if s.Shape == "gable" || s.Shape == "vault" {
 		d = append(d, (mn+mx)/2)
 	}
 	if mn < 0 && mx > 0 {
@@ -388,9 +400,8 @@ func snowContextActive(s SnowCalc, c SnowCase) int {
 	if s.Shape == "step" {
 		highLeft = !s.StepWallAtRight
 	} else if s.RightRoof != nil {
-		l := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight}
-		r := *s.RightRoof
-		highLeft = snowEdgeAtAbutment(l, true) >= snowEdgeAtAbutment(r, false)
+		l, r := snowPairParts(s)
+		highLeft = l.EdgeLevel >= r.EdgeLevel
 	}
 	if strings.Contains(t, "верхнее покрытие") {
 		if highLeft {

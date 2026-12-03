@@ -60,6 +60,9 @@ func snowValleyTriangles(span float64, n int) []SnowInterval {
 // No warning for covered B.1/B.5 standard arrangements. Paired mixed roofs
 // are not automatically treated as standard B.1/B.5.
 func snowLargeRoofWarning(s SnowCalc) string {
+	if snowGeneralPairApplied(s) && s.Shape == "gable" {
+		return ""
+	}
 	if m, ok := snowStandardPair(s); ok {
 		return snowLargeRoofWarning(m)
 	}

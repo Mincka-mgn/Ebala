@@ -44,7 +44,7 @@ func snowPairLocalCases(s SnowCalc, left, right SnowRoofPart, lc, rc []SnowCase,
 		}
 		// A newly separated non-lantern roof keeps every numerical case,
 		// including the mirrored vault profiles omitted by presentation.
-		if !independent && p.Shape != "skylight" {
+		if p.Shape != "skylight" {
 			for _, c := range x.Cases {
 				c.LocalRoof = &p
 				c.RoofGroup = group
@@ -70,6 +70,9 @@ func snowPairLocalCases(s SnowCalc, left, right SnowRoofPart, lc, rc []SnowCase,
 // SN-014: standard B.5/B.6 calculations already exist; do not present
 // isolated profiles as a complete solution for arbitrary adjoining roofs.
 func snowPairWarning(s SnowCalc) string {
+	if snowGeneralPairApplied(s) || snowB7Applied(s) {
+		return ""
+	}
 	if _, ok := snowStandardPair(s); ok {
 		if snowStandardPairApplied(s) {
 			return ""
@@ -88,7 +91,7 @@ func snowPairWarning(s SnowCalc) string {
 	} else if r.EdgeLevel == 0 {
 		re = le
 	}
-	if s.StepGap > 1.5 || math.Abs(le-re) > 1e-6 {
+	if s.StepGap > 0 || math.Abs(le-re) >= s.Ground/2 {
 		return ""
 	}
 	if s.StepGap == 0 && l.Shape == "skylight" && r.Shape == "skylight" && math.Abs(l.Width-r.Width) <= 1e-6 {
@@ -124,6 +127,9 @@ func snowStandardPair(s SnowCalc) (SnowCalc, bool) {
 	}
 	if r.Width == 0 {
 		r.Width = s.Width
+	}
+	if (s.LeftTransport != nil && s.LeftTransport.SolidParapetHeight > 0) || (r.Transport != nil && r.Transport.SolidParapetHeight > 0) {
+		return s, false
 	}
 	if s.Span != r.Span || s.Width != r.Width {
 		return s, false
@@ -167,6 +173,12 @@ func snowStandardPairApplied(s SnowCalc) bool {
 	return strings.Contains(s.Cases[0].Source, source)
 }
 func snowStandardPairNote(s SnowCalc) string {
+	if snowGeneralPairApplied(s) {
+		return "Применено инженерное обобщение Б.5/Б.6: фактические границы пролётов, применимость по максимальному уклону или f/l. Малый перепад h<Sg/2 рассматривается как общая кровля; ce=1 для неидентичных геометрий."
+	}
+	if snowB7Applied(s) {
+		return "Общие загружения по Б.7; зоны A, B, C действуют совместно. Местный занос Б.7б — самостоятельная схема."
+	}
 	if !snowStandardPairApplied(s) {
 		return ""
 	}

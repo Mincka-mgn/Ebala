@@ -23,7 +23,10 @@ func snowRidgeSharedJoint(s SnowCalc) bool {
 		re = le
 	}
 	if math.Abs(le-re) > 1e-6 {
-		return false
+		_, _, ok := snowCommonPairGeometry(s)
+		if !ok || l.Shape != "gable" || r.Shape != "gable" {
+			return false
+		}
 	}
 	rises := func(p SnowRoofPart, rightEnd bool) bool {
 		switch p.Shape {
