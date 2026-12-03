@@ -204,7 +204,7 @@ func snowDisplayEquivalent(s SnowCalc, a, b SnowLoadView) string {
 	for i, p := range a.Cases {
 		q := b.Cases[i]
 		if p.Source != q.Source || p.RoofGroup != q.RoofGroup || p.StepDrift || q.StepDrift ||
-			p.Sector != nil || q.Sector != nil || p.PlanMask != nil || q.PlanMask != nil || len(p.Polar) > 0 || len(q.Polar) > 0 ||
+			p.Sector != nil || q.Sector != nil || p.PlanMask != nil || q.PlanMask != nil || len(p.PlanRegions) > 0 || len(q.PlanRegions) > 0 || len(p.Polar) > 0 || len(q.Polar) > 0 ||
 			len(p.Cross) > 0 || len(q.Cross) > 0 || !reflect.DeepEqual(p.LocalRoof, q.LocalRoof) || !snowSameCE(s, p, q) {
 			return ""
 		}
@@ -330,6 +330,9 @@ func snowDisplayDimensions(s SnowCalc, c SnowCase) []float64 {
 	return out
 }
 func snowDimensionNote(s SnowCalc, c SnowCase) string {
+	if len(c.PlanRegions) > 0 {
+		return "Координаты областей: x — поперёк, y — вдоль каждого покрытия."
+	}
 	d := snowDisplayDimensions(s, c)
 	if len(d) < 2 || len(d) > 20 {
 		return ""
@@ -512,6 +515,9 @@ func snowDrawContext(s SnowCalc, c SnowCase, x0, y0, w, h int, labels bool, line
 	return true
 }
 func snowWordContextImage(s SnowCalc, c SnowCase, data []byte) ([]byte, int, error) {
+	if len(c.PlanRegions) > 0 {
+		return data, 470, nil
+	}
 	if len(snowContextParts(s, c)) == 0 {
 		return data, 470, nil
 	}

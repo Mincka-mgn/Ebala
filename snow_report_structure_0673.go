@@ -24,7 +24,7 @@ func snowPairInfluence0673(s SnowCalc, v SnowLoadView) bool {
 				if snowNormSameProfile(a.Intervals, c.Intervals) &&
 					snowNormSameProfile(a.Cross, c.Cross) &&
 					reflect.DeepEqual(a.Polar, c.Polar) &&
-					reflect.DeepEqual(a.PlanMask, c.PlanMask) &&
+					reflect.DeepEqual(a.PlanMask, c.PlanMask) && reflect.DeepEqual(a.PlanRegions, c.PlanRegions) &&
 					snowSameCE(s, a, c) {
 					same = true
 					break

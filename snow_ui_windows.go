@@ -96,6 +96,8 @@ const (
 	snowRoofDivider       = 14297
 	snowLanternMode       = 14298
 	snowRightLanternMode  = 14299
+	snowLongitudinal      = 14300
+	snowRightLongitudinal = 14301
 )
 
 // СТАТУС СХЕМЫ "ПЕРЕПАД ВЫСОТ" (shape="step"): ЗАГЛУШКА / ЭКСПЕРИМЕНТ.
@@ -752,6 +754,13 @@ func snowLayout() {
 		}
 		snowLanternModeCaption0673(f.mode, suffix)
 	}
+	for _, v := range []struct {
+		id int
+		on bool
+	}{{snowLongitudinal, snowUsesLongitudinalSteps(shape)}, {snowRightLongitudinal, rightOn && snowUsesLongitudinalSteps(rightShape)}} {
+		snowShow(v.id, v.on)
+		snowShow(snowFieldLabel(v.id), v.on)
+	}
 	if controls[snowSketch] != 0 {
 		invalidateSnow.Call(controls[snowSketch], 0, 1)
 	}
@@ -921,6 +930,10 @@ func buildSnowUI() {
 	field(snowLanternRise, "f фонаря, м", 24, 650, 235)
 	field(snowRightLanternRise, "f фонаря, м", 271, 650, 248)
 	field(snowRightGap, "Разрыв δ, м", 271, 688, 248)
+	for _, v := range []struct{ id, x, w int }{{snowLongitudinal, 24, 235}, {snowRightLongitudinal, 271, 248}} {
+		create("STATIC", "Шаги вдоль B, м (через ;)", WS_CHILD, v.x, 541, v.w, 22, snowFieldLabel(v.id))
+		edit(v.id, "", v.x, 563, v.w, 26)
+	}
 	create("BUTTON", "Навес", WS_CHILD|WS_VISIBLE|0x00000003, 24, 722, 235, 25, snowLeftCanopy)
 	create("BUTTON", "Навес", WS_CHILD|WS_VISIBLE|0x00000003, 271, 722, 248, 25, snowRightCanopy)
 	create("BUTTON", "Неутеплённая, таяние от тепла,\nнадлежащий водоотвод", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 24, 607, 237, 38, snowWarm)
@@ -1006,6 +1019,11 @@ func snowFill(s SnowCalc) {
 	set(snowRoofHeight, decimalInput(s.RoofHeight, 3))
 	set(snowSpan, decimalInput(s.Span, 3))
 	set(snowWidth, decimalInput(s.Width, 3))
+	set(snowLongitudinal, snowLongitudinalStepsText(s.LongitudinalSteps))
+	set(snowRightLongitudinal, "")
+	if s.RightRoof != nil {
+		set(snowRightLongitudinal, snowLongitudinalStepsText(s.RightRoof.LongitudinalSteps))
+	}
 	set(snowGamma, decimalInput(s.Gamma, 3))
 	set(snowCount, fmt.Sprint(s.Count))
 	set(snowSkylightA, decimalInput(s.SkylightWidth, 3))
@@ -1258,6 +1276,16 @@ func snowRead() (SnowCalc, error) {
 	if s.Span <= 0 || s.Width <= 0 {
 		return s, fmt.Errorf("Размеры L и B должны быть положительными")
 	}
+	s.LongitudinalSteps = nil
+	if snowUsesLongitudinalSteps(s.Shape) {
+		s.LongitudinalSteps, err = snowParseLongitudinalSteps(get(snowLongitudinal))
+		if err != nil {
+			return s, err
+		}
+		if err = snowValidateLongitudinalSteps(s.Shape, s.Width, s.LongitudinalSteps); err != nil {
+			return s, err
+		}
+	}
 	if s.Shape == "multi_gable" || s.Shape == "multi_vault" || s.Shape == "shed" {
 		c, e := snowNumber(snowCount)
 		if e != nil || c != math.Floor(c) {
@@ -1368,6 +1396,15 @@ func snowRead() (SnowCalc, error) {
 		}
 		if r.Width <= 0 {
 			return s, fmt.Errorf("B правой кровли должно быть больше нуля")
+		}
+		if snowUsesLongitudinalSteps(r.Shape) {
+			r.LongitudinalSteps, e = snowParseLongitudinalSteps(get(snowRightLongitudinal))
+			if e != nil {
+				return s, fmt.Errorf("Правая кровля: %w", e)
+			}
+			if e = snowValidateLongitudinalSteps(r.Shape, r.Width, r.LongitudinalSteps); e != nil {
+				return s, fmt.Errorf("Правая кровля: %w", e)
+			}
 		}
 		left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Width: s.Width, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, LanternRise: s.LanternRise}
 		s.LeftTransport, e = snowB8ReadTransport(left, 0)
@@ -1532,6 +1569,9 @@ func snowShowCase() {
 		if notice := snowLargeRoofNotice(snowDraft); notice != "" {
 			note = notice + "\r\n" + note
 		}
+		if notice := snowLongitudinalNotice(snowDraft); notice != "" {
+			note = notice + "\r\n" + note
+		}
 		if notice := snowPairWarning(snowDraft); notice != "" {
 			note = notice + "\r\n" + note
 		}
@@ -1576,6 +1616,9 @@ func snowCalculate(showError bool) bool {
 			message(warning, false)
 		}
 
+		if warning := snowLongitudinalNotice(s); warning != "" {
+			message(warning, false)
+		}
 		if warning := snowPairWarning(s); warning != "" {
 			message(warning, false)
 		}
@@ -2103,6 +2146,12 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 		snowShownView = 0
 	}
 	view := views[snowShownView]
+	if len(view.Cases) > 0 && len(view.Cases[0].PlanRegions) > 0 {
+		c := view.Cases[0]
+		factor, unit := snowUIUnits()
+		data, e := snowPlanRegionImage(snowCaseCalc(snowDraft, c), c, factor, unit)
+		return e == nil && snowPaintPNG(dc, ox, oy, w, plotHeight, data)
+	}
 	if snowSpecialShape(snowDraft.Shape) {
 		data, e := snowSpecialFigure(snowDraft)
 		return e == nil && snowPaintPNG(dc, ox, oy, w, plotHeight, data)

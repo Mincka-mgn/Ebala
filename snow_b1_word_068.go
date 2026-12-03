@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"strings"
 )
 
@@ -26,7 +27,7 @@ func snow68B1Method(s SnowCalc, c SnowCase, brief bool) string {
 	same := false
 	if e == nil {
 		for _, q := range candidates {
-			if q.Source == c.Source && snowNormSameProfile(q.Intervals, c.Intervals) {
+			if q.Source == c.Source && snowNormSameProfile(q.Intervals, c.Intervals) && reflect.DeepEqual(q.PlanRegions, c.PlanRegions) {
 				same = true
 				break
 			}
@@ -56,7 +57,7 @@ func snow68B1Method(s SnowCalc, c SnowCase, brief bool) string {
 			p("Принимаем коэффициенты формы 0,9 и 1,1 непосредственно по примечанию 1 к Б.1, без умножения на табличный коэффициент.")
 		}
 		if s.Shape != "gable" {
-			p("По СП для односкатных и плоских покрытий коэффициенты относятся к смежным пролётам по длине здания. Приведённая условная эпюра показывает два значения нагрузки; расположение участков на плане следует назначить по конструктивной схеме.")
+			p("По СП для односкатных и плоских покрытий коэффициенты относятся к смежным пролётам по длине здания. Расположение участков задано фактическими продольными шагами; x — поперёк, y — вдоль здания.")
 		}
 	} else if v2 {
 		if !brief {
@@ -227,7 +228,14 @@ func snow68B1Load(s SnowCalc, c SnowCase) string {
 	// All B.1 epures are piecewise constant. Repeated equal ordinates
 	// share the calculation, but every distinct value is explicitly evaluated.
 	values := []float64{}
-	for _, q := range c.Intervals {
+	intervals := c.Intervals
+	if len(c.PlanRegions) > 0 {
+		intervals = nil
+		for _, v := range c.PlanRegions {
+			intervals = append(intervals, snowLinearInterval(v.X1, v.X2, v.Mu, v.MuEnd))
+		}
+	}
+	for _, q := range intervals {
 		if q.Mu != q.endMu() {
 			return snow68CaseExample(s, c)
 		}

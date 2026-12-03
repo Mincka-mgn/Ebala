@@ -10,6 +10,7 @@ const snowStepIndependent = "При разрыве между покрытиям
 
 func snowPartCalc(s SnowCalc, p SnowRoofPart) SnowCalc {
 	s.Shape = p.Shape
+	s.LongitudinalSteps = p.LongitudinalSteps
 	s.Span = p.Span
 	s.RightRoof = nil
 	s.Angle = p.resolvedAngle()

@@ -172,11 +172,17 @@ func apiSnowResult(s SnowCalc) any {
 	if !snowSpecialShape(s.Shape) {
 		for i, c := range s.Cases {
 			local := snowCaseCalc(s, c)
-			cases = append(cases, map[string]any{"case_index": i, "title": c.Title, "source": c.Source, "note": c.Note, "roof_group": c.RoofGroup, "lantern_group": c.LanternGroup, "lantern_zone": c.LanternZone, "ce": local.CE, "ct": local.CT, "gamma": local.Gamma, "ground_kpa": local.Ground, "norm_kpa_per_mu": local.Q(1), "design_kpa_per_mu": local.QDesign(1), "intervals": apiSnowIntervals(local, c.Intervals), "cross_intervals": apiSnowIntervals(local, c.Cross)})
+			entry := map[string]any{"case_index": i, "title": c.Title, "source": c.Source, "note": c.Note, "roof_group": c.RoofGroup, "lantern_group": c.LanternGroup, "lantern_zone": c.LanternZone, "ce": local.CE, "ct": local.CT, "gamma": local.Gamma, "ground_kpa": local.Ground, "norm_kpa_per_mu": local.Q(1), "design_kpa_per_mu": local.QDesign(1), "intervals": apiSnowIntervals(local, c.Intervals), "cross_intervals": apiSnowIntervals(local, c.Cross)}
+			if len(c.PlanRegions) > 0 {
+				entry["intervals"] = []apiSnowInterval{}
+				entry["plan_regions"] = apiSnowPlanRegions(local, c.PlanRegions)
+				entry["intervals_role"] = "plan_regions_only"
+			}
+			cases = append(cases, entry)
 		}
 	}
 	warnings := []string{}
-	for _, w := range []string{snowLargeRoofWarning(s), snowParapetWarning(s), snowHighRoofWarning(s), snowPairWarning(s), snowRidgeNotice(s)} {
+	for _, w := range []string{snowLargeRoofWarning(s), snowParapetWarning(s), snowHighRoofWarning(s), snowPairWarning(s), snowRidgeNotice(s), snowLongitudinalNotice(s)} {
 		if w != "" {
 			warnings = append(warnings, w)
 		}

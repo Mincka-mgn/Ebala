@@ -133,6 +133,9 @@ func snowPlotOrdinatePoints(s SnowCalc, c SnowCase) []snowProfilePoint {
 // Detailed numerical values remain accessible even when short intervals
 // cannot accommodate an on-chart label. Use the same local ce/ct as API.
 func snowPlotIntervalDetails(s SnowCalc, c SnowCase, load func(float64) string) string {
+	if len(c.PlanRegions) > 0 {
+		return snowPlanDetails(s, c, load)
+	}
 	if len(c.Intervals) == 0 {
 		return ""
 	}

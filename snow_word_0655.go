@@ -12,6 +12,9 @@ func snowWordLoad(v float64) string { return word68Number(v, 3) }
 
 func snowWordParapetRows(s SnowCalc, c SnowCase) ([][]string, []string, []int) {
 	s = snowCaseCalc(s, c)
+	if len(c.PlanRegions) > 0 {
+		return snowPlanWordRows(s, c)
+	}
 	headers := []string{"x1, м", "x2, м", "μ", "Sн, кПа", "Sр, кПа"}
 	if s.Shape == "vault" || s.Shape == "multi_vault" {
 		headers[0], headers[1] = "Начало x1, м", "Конец x2, м"

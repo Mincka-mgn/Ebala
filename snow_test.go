@@ -242,3 +242,89 @@ func TestSnowAuditGroup1Regression(t *testing.T) {
 		t.Fatalf("zero denominator must be rejected: %v", err)
 	}
 }
+
+func TestSnowAuditGroup5Longitudinal(t *testing.T) {
+	s := sampleSnow("flat")
+	s.Span, s.Width, s.Ground, s.RoofHeight = 10, 20, 2, 10
+	s.Terrain, s.Exposed = "А", true
+	s.JanuarySet, s.JanuaryTemp, s.WinterWindSet, s.WinterWind = true, -10, true, 5
+	s.LongitudinalSteps = []float64{6, 4, 10}
+	for _, shape := range []string{"flat", "mono"} {
+		for _, angle := range []float64{-45, 0, 45, 65} {
+			x := s
+			x.Shape = shape
+			x.Angle = angle
+			x.SlopeMode = "angle"
+			got, e := SnowCompute(x)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if len(got.Cases) != 3 || len(snowDisplayViews(got)) != 3 {
+				t.Fatal("expected base and both distinct phases")
+			}
+			for phase, c := range got.Cases[1:] {
+				if len(c.PlanRegions) != 3 || c.IntervalsRole != "transverse_envelope_only" || len(c.Intervals) != 1 || c.Intervals[0].X2 != 10 {
+					t.Fatal(c)
+				}
+				y := 0.
+				for i, v := range c.PlanRegions {
+					want := .9
+					if (i+phase)%2 != 0 {
+						want = 1.1
+					}
+					if v.X1 != 0 || v.X2 != 10 || v.Y1 != y || v.Y2 != y+x.LongitudinalSteps[i] || v.Mu != want || v.MuEnd != want {
+						t.Fatal("plan", shape, phase, i, v)
+					}
+					y = v.Y2
+				}
+				a := apiSnowResult(got).(map[string]any)["loads"].([]any)[phase+1].(map[string]any)
+				if len(a["intervals"].([]apiSnowInterval)) != 0 || a["intervals_role"] != "plan_regions_only" {
+					t.Fatal("envelope exported as actual load")
+				}
+				for i, r := range a["plan_regions"].([]map[string]any) {
+					mu := c.PlanRegions[i].Mu
+					if math.Abs(r["norm1_kpa"].(float64)-got.Q(mu)) > 1e-10 || math.Abs(r["design1_kpa"].(float64)-got.QDesign(mu)) > 1e-10 || r["reduced1_kpa"].(float64) != mu {
+						t.Fatal("load transfer", r)
+					}
+				}
+			}
+		}
+	}
+	s.LongitudinalSteps = nil
+	out, e := SnowCompute(s)
+	if e != nil || len(out.Cases) != 1 || !strings.Contains(snowLongitudinalNotice(out), "не заданы") {
+		t.Fatal("invented layout", e)
+	}
+	s.Span, s.Width = 101, 101
+	out, e = SnowCompute(s)
+	if e != nil || !strings.Contains(snowLongitudinalNotice(out), "обязательная") {
+		t.Fatal("mandatory warning")
+	}
+	s.LongitudinalSteps = []float64{101}
+	out, e = SnowCompute(s)
+	if e != nil || len(out.Cases) != 1 || !strings.Contains(snowLongitudinalNotice(out), "один продольный") {
+		t.Fatal("one bay", e)
+	}
+	s.LongitudinalSteps = []float64{40, 61}
+	out, e = SnowCompute(s)
+	if e != nil || len(out.Cases) != 3 || !strings.Contains(out.Cases[1].Title, "Обязательная") {
+		t.Fatal("mandatory geometry", e)
+	}
+	for _, steps := range [][]float64{{50, 50}, {-1, 102}, {0, 101}, {math.NaN(), 101}, {math.Inf(1), 101}} {
+		s.LongitudinalSteps = steps
+		if _, e = SnowCompute(s); e == nil {
+			t.Fatal("accepted invalid steps", steps)
+		}
+	}
+	for _, raw := range []string{"6; 6,5; 12; 6", "6;6.5;12;6"} {
+		v, e := snowParseLongitudinalSteps(raw)
+		if e != nil || len(v) != 4 || v[1] != 6.5 {
+			t.Fatal(raw, v, e)
+		}
+	}
+	for _, raw := range []string{"6;;12", "0;12", "6;", "NaN;12", "Inf;12"} {
+		if _, e := snowParseLongitudinalSteps(raw); e == nil {
+			t.Fatal("invalid input", raw)
+		}
+	}
+}

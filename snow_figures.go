@@ -122,6 +122,9 @@ func firstIntervalMu(c SnowCase) float64 {
 }
 func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 	s = snowCaseCalc(s, c)
+	if len(c.PlanRegions) > 0 {
+		return snowPlanRegionImage(s, c, 1, "кПа")
+	}
 	if s.Shape == "hanging" {
 		return snowHangingCaseImage(s, c, 1, "кПа")
 	}

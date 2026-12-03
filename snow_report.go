@@ -132,6 +132,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	}
 	b.WriteString(snowWordHeading("1. Общие положения"))
 	b.WriteString(snowWordParagraph(title))
+	if warning := snowLongitudinalNotice(s); warning != "" {
+		b.WriteString(snowWordParagraph(warning))
+	}
 	if warning := snowPairWarning(s); warning != "" {
 		b.WriteString(snowWordParagraph(warning))
 	}
@@ -510,6 +513,10 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			entries[fmt.Sprintf("word/media/snow_%d.png", n)] = string(img)
 			fmt.Fprintf(rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/snow_%d.png"/>`, n, n)
 			caption := "Эпюра снеговой нагрузки. " + zone + v.Title
+			if len(c.PlanRegions) > 0 {
+				caption = "План снеговой нагрузки. " + zone + v.Title
+				b.WriteString(snowWordParagraph(c.Note))
+			}
 			if len(c.Cross) > 0 {
 				caption = "Продольная эпюра. " + zone + v.Title
 				if s.Shape == "sphere_cone" {

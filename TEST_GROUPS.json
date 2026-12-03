@@ -1909,7 +1909,7 @@
                       "file":  "snow_0656_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "3AA3EC8D0A64086D374DA4C4BDBE376803E017431299758C6560573819791013",
+                      "sha256":  "8CE2E04B027013A2CC90AB3B04964FFA7EAE8F0E357F24BF066F29199FC0ABB4",
                       "tests":  [
                                     {
                                         "name":  "Test0656AllSnowWordModes",
@@ -2670,7 +2670,7 @@
                       "file":  "snow_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "B5BA3DA0DDC4C9F550F2B2F2306B2629D369604928F9575111BDB05AB10745B1",
+                      "sha256":  "FF0BA6B1313A3AF2E8DF8370BEE886B5547F88B36CDE6146A24AAAC0BF23274B",
                       "tests":  [
                                     {
                                         "name":  "TestSnowBasicAndVariation",
@@ -2690,6 +2690,10 @@
                                     },
                                     {
                                         "name":  "TestSnowAuditGroup1Regression",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "TestSnowAuditGroup5Longitudinal",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     }
                                 ]

@@ -35,6 +35,10 @@ func snowB9Create() {
 			edit(id, "", x+97, y-3, 58, 26)
 			snowB9Handles = append(snowB9Handles, id, snowFieldLabel(id))
 		}
+		id = snowB9ID(i, 6)
+		create("STATIC", "Шаги вдоль B, м (через ;)", WS_CHILD, x, 654, 155, 22, snowFieldLabel(id))
+		edit(id, "", x, 677, 155, 26)
+		snowB9Handles = append(snowB9Handles, id, snowFieldLabel(id))
 	}
 	create("BUTTON", "Пониженное покрытие — навес", WS_CHILD|WS_VISIBLE|0x00000003, 24, 620, 495, 25, snowB9Canopy)
 	snowB9Handles = append(snowB9Handles, snowB9Canopy)
@@ -60,13 +64,15 @@ func snowB9Show(on bool) {
 		set(snowFieldLabel(id), caption)
 		snowShow(id, shape > 0)
 		snowShow(snowFieldLabel(id), shape > 0)
+		snowShow(snowB9ID(i, 6), shape == 0 || shape == 3)
+		snowShow(snowFieldLabel(snowB9ID(i, 6)), shape == 0 || shape == 3)
 	}
 }
 func snowB9Fill(s SnowCalc) {
 	if s.DoubleStep == nil {
 		for i := 0; i < 3; i++ {
 			snowSetSel(snowB9ID(i, 1), 0)
-			for j := 2; j <= 5; j++ {
+			for j := 2; j <= 6; j++ {
 				set(snowB9ID(i, j), "")
 			}
 		}
@@ -85,6 +91,7 @@ func snowB9Fill(s SnowCalc) {
 			sh = 3
 		}
 		snowSetSel(snowB9ID(i, 1), sh)
+		set(snowB9ID(i, 6), snowLongitudinalStepsText(p.LongitudinalSteps))
 		v := p.resolvedAngle()
 		if sh == 2 {
 			v = p.Rise
@@ -131,6 +138,16 @@ func snowB9ReadGeometry() (SnowDoubleStep, error) {
 					run /= 2
 				}
 				p.Rise = run * math.Tan(v*math.Pi/180)
+			}
+		}
+		if snowUsesLongitudinalSteps(p.Shape) {
+			var e error
+			p.LongitudinalSteps, e = snowParseLongitudinalSteps(get(snowB9ID(i, 6)))
+			if e != nil {
+				return g, fmt.Errorf("Покрытие %d: %w", i+1, e)
+			}
+			if e = snowValidateLongitudinalSteps(p.Shape, p.Width, p.LongitudinalSteps); e != nil {
+				return g, fmt.Errorf("Покрытие %d: %w", i+1, e)
 			}
 		}
 		p.RoofHeight = p.EdgeLevel + math.Max(0, p.Rise)

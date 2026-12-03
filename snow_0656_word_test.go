@@ -170,6 +170,9 @@ func Test068B1LiteralCoefficientsAndReport(t *testing.T) {
 			s.Angle = tc.angle
 			s.Span = tc.L
 			s.Width = tc.B
+			if tc.shape != "gable" {
+				s.LongitudinalSteps = []float64{tc.B * .4, tc.B * .6}
+			}
 			s.SlopeMode = "angle"
 			s.JanuarySet = true
 			s.JanuaryTemp = -10
@@ -183,10 +186,18 @@ func Test068B1LiteralCoefficientsAndReport(t *testing.T) {
 					continue
 				}
 				found++
-				if len(v.Intervals) != 2 {
-					t.Fatalf("expected 2 regions: %+v", v)
+				var a, b float64
+				if tc.shape == "gable" {
+					if len(v.Intervals) != 2 {
+						t.Fatalf("expected 2 regions: %+v", v)
+					}
+					a, b = v.Intervals[0].Mu, v.Intervals[1].Mu
+				} else {
+					if len(v.PlanRegions) != 2 {
+						t.Fatalf("expected 2 actual longitudinal regions: %+v", v)
+					}
+					a, b = v.PlanRegions[0].Mu, v.PlanRegions[1].Mu
 				}
-				a, b := v.Intervals[0].Mu, v.Intervals[1].Mu
 				if !(a == .9 && b == 1.1 || a == 1.1 && b == .9) {
 					t.Fatalf("B.1 notes prescribe literal coefficients: %g %g", a, b)
 				}
