@@ -1512,6 +1512,10 @@ func snowShowCase() {
 			if c.Sector != nil || c.StepDrift {
 				note += c.Note + "\r\n"
 			}
+			if !snowSpecialShape(local.Shape) && local.Shape != "cone" && local.Shape != "dome" && local.Shape != "sphere_cone" && local.Shape != "parapet" && local.Shape != "hanging" {
+				_, unit := snowUIUnits()
+				note += "Ординаты и длины участков (" + unit + "):\r\n" + snowPlotIntervalDetails(local, c, snowUILoad)
+			}
 		}
 		note += fmt.Sprintf("ce=%s; ct=%s; γf=%s.", decimalInput(snowCaseCalc(snowDraft, v.Cases[0]).CE, 3), decimalInput(snowDraft.CT, 3), decimalInput(snowDraft.Gamma, 3))
 		if snowDraft.Shape == "parapet" {
@@ -2053,6 +2057,40 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 	ox := int(d.Rect.Left)
 	oy := int(d.Rect.Top)
 	w := int(d.Rect.Right - d.Rect.Left)
+	measure := g32.NewProc("GetTextExtentPoint32W")
+	measureText := func(t string) (int, int) {
+		u := syscall.StringToUTF16(t)
+		var size struct{ CX, CY int32 }
+		ok, _, _ := measure.Call(dc, uintptr(unsafe.Pointer(&u[0])), uintptr(len(u)-1), uintptr(unsafe.Pointer(&size)))
+		if ok == 0 || verticalScale <= 0 {
+			return 0, 0
+		}
+		return int(size.CX), int(math.Ceil(float64(size.CY) / verticalScale))
+	}
+	plotLabels := func(items []snowPlotLabel, left, top, right, bottom int) {
+		placed := snowPlacePlotLabels(items, left, top, right, bottom, measureText)
+		for _, p := range placed {
+			x := p.X + p.W/2
+			y := p.Y + p.H
+			if x != p.Label.X || math.Abs(float64(y-p.Label.Y)) > 6 {
+				drawLine(x, y, p.Label.X, p.Label.Y, 0x999999)
+			}
+		}
+		for _, p := range placed {
+			// Keep the numbers legible even when a leader crosses a curve.
+			r := snowRect{Left: int32(p.X), Top: int32(fitY(p.Y)), Right: int32(p.X + p.W), Bottom: int32(fitY(p.Y + p.H))}
+			bg, _, _ := brush.Call(0x00ffffff)
+			fill.Call(dc, uintptr(unsafe.Pointer(&r)), bg)
+			del.Call(bg)
+			drawText(p.X, p.Y, p.Label.Text, 0x333333)
+		}
+	}
+	labelLoad := func(local SnowCalc, mu float64) string {
+		if local.ReducedApplicable() {
+			return fmt.Sprintf("%s (%s/%s)", snowUILoad(local.Q(mu)), snowUILoad(local.QDesign(mu)), snowUILoad(local.QReduced(mu)))
+		}
+		return fmt.Sprintf("%s (%s)", snowUILoad(local.Q(mu)), snowUILoad(local.QDesign(mu)))
+	}
 	if len(snowDraft.Cases) == 0 {
 		drawText(ox+20, oy+30, "Введите данные покрытия и нажмите «Рассчитать»", 0x444444)
 		return true
@@ -2136,7 +2174,7 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			drawLine(x1, base, x2, base, 0x555555)
 			// Mark both the endpoints of a step and the ordinary load
 			// ordinates; the older charts do not consist of bare outlines.
-			lastTextRight := x1 - 10
+			localCase := snowCaseCalc(snowDraft, c)
 			for i, seg := range c.Intervals {
 				xA, xB := xp(seg.X1), xp(seg.X2)
 				v := seg.Mu
@@ -2157,22 +2195,22 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 				if i == len(c.Intervals)-1 {
 					drawLine(xB, yEnd, xB, base, 0xAA4422)
 				}
-				if xB-xA >= 42 && xA >= lastTextRight+8 {
-					caption := snowUILoad(snowDraft.Q(v)) + " (" + snowUILoad(snowDraft.QDesign(v)) + ")"
-					xx := xA + 5
-					if xx+len([]rune(caption))*7 > xB-3 {
-						caption = decimalInput(v, 2)
-					}
-					drawText(xx, y-17, caption, 0x333333)
-					lastTextRight = xx + len([]rune(caption))*7
-				}
 
 			}
 			drawLine(x2, base, x2+8, base, 0x555555)
 			drawLine(x2+2, base-4, x2+8, base, 0x555555)
 			drawLine(x2+2, base+4, x2+8, base, 0x555555)
 			drawText(x2+10, base-19, "x", 0x444444)
-			snowDrawDimensions(snowDisplayDimensions(snowCaseCalc(snowDraft, c), c), xp, base, false, drawLine, drawText)
+			var labels []snowPlotLabel
+			for _, p := range snowPlotOrdinatePoints(localCase, c) {
+				labels = append(labels, snowPlotLabel{xp(p.X), base - int(46*p.Mu/maxMu), labelLoad(localCase, p.Mu)})
+			}
+			labelTop := base - rowH + 8
+			if j > 0 {
+				labelTop = base - rowH + 27
+			}
+			plotLabels(labels, x1, labelTop, ox+w-5, base-21)
+			snowDrawDimensions(snowDisplayDimensions(localCase, c), xp, base, false, drawLine, drawText)
 		}
 		return true
 	}
@@ -2434,86 +2472,31 @@ func snowPaintDiagram(wp, lp uintptr) bool {
 			drawLine(pos(x), zero, pos(x), zero-int(110*v/maxMu), 0xE0B89D)
 		}
 	} else {
-		prevX, prevY := 0, 0
-		for j := 0; j <= 160; j++ {
-			x := minX + L*float64(j)/160
-			v := snowMuAt(c, x)
-			px, py := pos(x), zero-int(110*v/maxMu)
-			if j > 0 {
-				drawLine(prevX, prevY, px, py, 0xAD6334)
+		// Exact horizontal/linear segments, including both sides of each jump.
+		for i, seg := range c.Intervals {
+			a, b := pos(seg.X1), pos(seg.X2)
+			y1, y2 := zero-int(110*seg.Mu/maxMu), zero-int(110*seg.endMu()/maxMu)
+			drawLine(a, y1, b, y2, 0xAD6334)
+			drawLine(a, zero, a, y1, 0xE0B89D)
+			if i > 0 && math.Abs(c.Intervals[i-1].X2-seg.X1) < 1e-8 {
+				drawLine(a, zero-int(110*c.Intervals[i-1].endMu()/maxMu), a, y1, 0xAD6334)
 			}
-			if j%8 == 0 {
-				drawLine(px, zero, px, py, 0xE0B89D)
+			if i == len(c.Intervals)-1 {
+				drawLine(b, zero, b, y2, 0xE0B89D)
 			}
-			prevX, prevY = px, py
+		}
+		for j := 0; j <= 16; j++ {
+			x := minX + L*float64(j)/16
+			drawLine(pos(x), zero, pos(x), zero-int(110*snowMuAt(c, x)/maxMu), 0xE0B89D)
 		}
 	}
 	// Same physical dimensions as Word, independent of numerical sampling.
 	snowDrawDimensions(snowDisplayDimensions(localDraft, c), pos, zero, true, drawLine, drawText)
-	if !continuous && len(c.Intervals) <= 10 {
-		last := 0
-		for last < len(c.Intervals) {
-			j := last
-			for j+1 < len(c.Intervals) && math.Abs(c.Intervals[j+1].Mu-c.Intervals[last].Mu) < 1e-9 {
-				j++
-			}
-			a, b := pos(c.Intervals[last].X1), pos(c.Intervals[j].X2)
-			if b-a > 105 {
-				val := c.Intervals[last].Mu
-				label := snowUILoad(localDraft.Q(val)) + " (" + snowUILoad(localDraft.QDesign(val)) + ")"
-				x := (a+b)/2 - 35
-				y := zero - int(110*val/maxMu) - 23
-				if y < oy+149 {
-					y = oy + 149
-				}
-				drawText(x, y, label, 0x554035)
-			}
-			last = j + 1
-		}
+	var labels []snowPlotLabel
+	for _, p := range snowPlotOrdinatePoints(localDraft, c) {
+		labels = append(labels, snowPlotLabel{pos(p.X), zero - int(110*p.Mu/maxMu), labelLoad(localDraft, p.Mu)})
 	}
-	labelLoad := func(mu float64) string {
-		red := "—"
-		if localDraft.ReducedApplicable() {
-			red = snowUILoad(localDraft.QReduced(mu))
-		}
-		if red == "—" {
-			return fmt.Sprintf("%s (%s)", snowUILoad(localDraft.Q(mu)), snowUILoad(localDraft.QDesign(mu)))
-		}
-		return fmt.Sprintf("%s (%s/%s)", snowUILoad(localDraft.Q(mu)), snowUILoad(localDraft.QDesign(mu)), red)
-	}
-	type pnt struct{ x, mu float64 }
-	pts := []pnt{}
-	if len(c.Intervals) > 0 {
-		pts = append(pts, pnt{c.Intervals[0].X1, c.Intervals[0].Mu})
-		for k := 0; k < len(c.Intervals); k++ {
-			pts = append(pts, pnt{c.Intervals[k].X2, c.Intervals[k].Mu})
-			if k+1 < len(c.Intervals) && math.Abs(c.Intervals[k+1].Mu-c.Intervals[k].Mu) > 1e-9 {
-				pts = append(pts, pnt{c.Intervals[k+1].X1, c.Intervals[k+1].Mu})
-			}
-		}
-	}
-	if len(c.Intervals) > 20 {
-		pts = []pnt{{minX, c.Intervals[0].Mu}, {maxX, c.Intervals[len(c.Intervals)-1].Mu}, {(minX + maxX) / 2, localDraft.MaxMu(c)}}
-	}
-	if continuous {
-		pts = pts[:0]
-		for _, p := range snowVaultLabelPoints(localDraft, c, profile) {
-			pts = append(pts, pnt{p.X, p.Mu})
-		}
-	}
-	lastX := -1e9
-	for _, pt := range pts {
-		if math.Abs(pt.x-lastX) < 0.02*L {
-			continue
-		}
-		px := pos(pt.x)
-		py := zero - int(110*pt.mu/maxMu) - 18
-		if py < oy+140 {
-			py = oy + 140
-		}
-		drawText(px-28, py, labelLoad(pt.mu), 0x333333)
-		lastX = pt.x
-	}
+	plotLabels(labels, ox+5, oy+150, ox+w-5, zero-23)
 	low := "не рассчитывается"
 	if localDraft.ReducedApplicable() {
 		low = snowUILoad(localDraft.QReduced(localDraft.MaxMu(c)))

@@ -2549,7 +2549,7 @@
                       "file":  "snow_presentation_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "B78FD65697C0AAD99ED36E84AE5D71234A15DFD72A37EFD0A1CCCD2984169140",
+                      "sha256":  "F0AB20892F98816A4CCE65777CF978D18F63AA9BFB377364597098A0E89C2C60",
                       "tests":  [
                                     {
                                         "name":  "TestSnow045B2MirrorOnlyInCalculation",
@@ -2561,6 +2561,10 @@
                                     },
                                     {
                                         "name":  "TestSnowAuditGroup3Regression",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "TestSnowAuditGroup4PlotLabels",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     }
                                 ]

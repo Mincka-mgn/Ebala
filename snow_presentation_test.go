@@ -175,3 +175,63 @@ func TestSnowAuditGroup3Regression(t *testing.T) {
 		}
 	}
 }
+
+func TestSnowAuditGroup4PlotLabels(t *testing.T) {
+	s := defaultSnowCalc()
+	s.Ground, s.CE, s.CT, s.Gamma, s.JanuarySet, s.JanuaryTemp = 2, 1, 1, 1.4, true, -10
+	c := snowCase("short", "Б.3", "", snowMuInterval(0, 8.5, 1), snowMuInterval(8.5, 9, .75), snowMuInterval(9, 15, 0), snowMuInterval(15, 15.5, .75), snowMuInterval(15.5, 24, 1))
+	pts := snowPlotOrdinatePoints(s, c)
+	for _, x := range []float64{8.75, 15.25} {
+		found := false
+		for _, p := range pts {
+			if p.X == x && p.Mu == .75 {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("missing short strip", x, pts)
+		}
+	}
+	details := snowPlotIntervalDetails(s, c, func(x float64) string { return decimalInput(x, 3) })
+	if !strings.Contains(details, "длина 0,5 м") || !strings.Contains(details, "Sн=1,5; Sр=2,1") {
+		t.Fatal(details)
+	}
+	for _, width := range []int{687, 800} {
+		for _, factor := range []float64{1, 101.9716212978} {
+			var labels []snowPlotLabel
+			for _, p := range pts {
+				labels = append(labels, snowPlotLabel{35 + int(p.X/24*float64(width-60)), 306 - int(p.Mu*110), decimalInput(s.Q(p.Mu)*factor, 3) + " (" + decimalInput(s.QDesign(p.Mu)*factor, 3) + "/" + decimalInput(s.QReduced(p.Mu)*factor, 3) + ")"})
+			}
+			got := snowPlacePlotLabels(labels, 5, 150, width-5, 283, func(x string) (int, int) { return 7 * len([]rune(x)), 16 })
+			if len(got) != len(labels) {
+				t.Fatal("missing labels", width, factor, len(got), len(labels))
+			}
+			for i, p := range got {
+				if p.X < 5 || p.X+p.W > width-5 || p.Y < 150 || p.Y+p.H > 283 {
+					t.Fatal("clipped", p)
+				}
+				for _, q := range got[:i] {
+					if p.X < q.X+q.W && p.X+p.W > q.X && p.Y < q.Y+q.H && p.Y+p.H > q.Y {
+						t.Fatal("overlap", p, q)
+					}
+				}
+			}
+		}
+	}
+	linear := snowCase("linear", "Б.8", "", snowLinearInterval(0, 3, 3, 1), snowMuInterval(3, 10, 1))
+	pts = snowPlotOrdinatePoints(s, linear)
+	for _, p := range pts {
+		if p.X == 3 && p.Mu == 3 {
+			t.Fatal("left ordinate used at right end")
+		}
+	}
+	found := false
+	for _, p := range pts {
+		if p.X == 3 && p.Mu == 1 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("missing true end ordinate", pts)
+	}
+}
