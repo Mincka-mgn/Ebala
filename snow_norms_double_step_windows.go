@@ -110,7 +110,23 @@ func snowB9ReadGeometry() (SnowDoubleStep, error) {
 			return g, fmt.Errorf("Укажите профиль покрытия %d", i+1)
 		}
 		p.Shape = []string{"flat", "gable", "vault", "mono"}[j]
+		if snowUsesLongitudinalSteps(p.Shape) {
+			var e error
+			p.LongitudinalSteps, e = snowParseLongitudinalSteps(get(snowB9ID(i, 6)))
+			if e != nil {
+				return g, fmt.Errorf("Покрытие %d: %w", i+1, e)
+			}
+			if len(p.LongitudinalSteps) > 0 {
+				p.Width, e = snowLongitudinalWidth(p.LongitudinalSteps)
+				if e != nil {
+					return g, e
+				}
+			}
+		}
 		for k, dst := range []*float64{&p.Span, &p.Width, &p.EdgeLevel} {
+			if k == 1 && len(p.LongitudinalSteps) > 0 {
+				continue
+			}
 			v, e := snowNumber(snowB9ID(i, k+2))
 			if e != nil || v <= 0 {
 				return g, fmt.Errorf("Покрытие %d: укажите положительные L, B, Z", i+1)
@@ -138,16 +154,6 @@ func snowB9ReadGeometry() (SnowDoubleStep, error) {
 					run /= 2
 				}
 				p.Rise = run * math.Tan(v*math.Pi/180)
-			}
-		}
-		if snowUsesLongitudinalSteps(p.Shape) {
-			var e error
-			p.LongitudinalSteps, e = snowParseLongitudinalSteps(get(snowB9ID(i, 6)))
-			if e != nil {
-				return g, fmt.Errorf("Покрытие %d: %w", i+1, e)
-			}
-			if e = snowValidateLongitudinalSteps(p.Shape, p.Width, p.LongitudinalSteps); e != nil {
-				return g, fmt.Errorf("Покрытие %d: %w", i+1, e)
 			}
 		}
 		p.RoofHeight = p.EdgeLevel + math.Max(0, p.Rise)

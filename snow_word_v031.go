@@ -110,6 +110,10 @@ func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 	if c.StepDrift {
 		return []string{"Нормативное основание: " + snowNormReference(c.Source) + ".", c.Note}
 	}
+	if snowStandardPairApplied(s) {
+		m, _ := snowStandardPair(s)
+		s = m
+	}
 	s = snowCaseCalc(s, c)
 	source := "Нормативное основание: " + snowNormReference(c.Source) + "."
 	if showTitle {

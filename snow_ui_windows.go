@@ -757,10 +757,11 @@ func snowLayout() {
 	for _, v := range []struct {
 		id int
 		on bool
-	}{{snowLongitudinal, snowUsesLongitudinalSteps(shape)}, {snowRightLongitudinal, rightOn && snowUsesLongitudinalSteps(rightShape)}} {
+	}{{snowLongitudinal, snowUsesLongitudinalSteps(shape) || stepMode}, {snowRightLongitudinal, rightOn && snowUsesLongitudinalSteps(rightShape)}} {
 		snowShow(v.id, v.on)
 		snowShow(snowFieldLabel(v.id), v.on)
 	}
+	snowRefreshLongitudinalFields()
 	if controls[snowSketch] != 0 {
 		invalidateSnow.Call(controls[snowSketch], 0, 1)
 	}
@@ -1097,7 +1098,16 @@ func snowFill(s SnowCalc) {
 		// The left 'Перепад высот' template retains legacy upper roof data.
 		snowRoofPartSelection(l, snowRoofLShape, snowRoofLSpan, snowRoofLMode, snowRoofLValue, snowRoofLLevel)
 		snowPrevRightSlopeMode = snowSel(snowRoofLMode)
-		set(snowUpper, decimalInput(s.Width, 3))
+		if u.Width > 0 {
+			set(snowWidth, decimalInput(u.Width, 3))
+		}
+		set(snowLongitudinal, snowLongitudinalStepsText(u.LongitudinalSteps))
+		b := l.Width
+		if b <= 0 {
+			b = s.Width
+		}
+		set(snowUpper, decimalInput(b, 3))
+		set(snowRightLongitudinal, snowLongitudinalStepsText(l.LongitudinalSteps))
 		set(snowSkylightA, "0")
 		set(snowStep, "0")
 	} else if s.RightRoof != nil && s.RightRoof.Shape != "none" {
@@ -1235,6 +1245,19 @@ func snowRead() (SnowCalc, error) {
 	s.LowerCanopy = false
 	s.LeftCanopy, s.RightCanopy = false, false
 	var err error
+	s.LongitudinalSteps = nil
+	if snowUsesLongitudinalSteps(s.Shape) || s.Shape == "step" {
+		s.LongitudinalSteps, err = snowParseLongitudinalSteps(get(snowLongitudinal))
+		if err != nil {
+			return s, err
+		}
+		if len(s.LongitudinalSteps) > 0 {
+			s.Width, err = snowLongitudinalWidth(s.LongitudinalSteps)
+			if err != nil {
+				return s, err
+			}
+		}
+	}
 	fields := []struct {
 		id   int
 		v    *float64
@@ -1257,6 +1280,9 @@ func snowRead() (SnowCalc, error) {
 		if (s.Shape == "sphere_cone" || s.Shape == "cone" || s.Shape == "dome") && f.id == snowWidth {
 			continue
 		}
+		if f.id == snowWidth && len(s.LongitudinalSteps) > 0 {
+			continue
+		}
 		if *f.v, err = snowNumber(f.id); err != nil {
 			return s, fmt.Errorf("%s: %w", f.name, err)
 		}
@@ -1275,16 +1301,6 @@ func snowRead() (SnowCalc, error) {
 	}
 	if s.Span <= 0 || s.Width <= 0 {
 		return s, fmt.Errorf("Размеры L и B должны быть положительными")
-	}
-	s.LongitudinalSteps = nil
-	if snowUsesLongitudinalSteps(s.Shape) {
-		s.LongitudinalSteps, err = snowParseLongitudinalSteps(get(snowLongitudinal))
-		if err != nil {
-			return s, err
-		}
-		if err = snowValidateLongitudinalSteps(s.Shape, s.Width, s.LongitudinalSteps); err != nil {
-			return s, err
-		}
 	}
 	if s.Shape == "multi_gable" || s.Shape == "multi_vault" || s.Shape == "shed" {
 		c, e := snowNumber(snowCount)
@@ -1391,20 +1407,22 @@ func snowRead() (SnowCalc, error) {
 		if e != nil {
 			return s, fmt.Errorf("Правая кровля: %w", e)
 		}
-		if r.Width, e = snowNumber(snowUpper); e != nil {
-			return s, fmt.Errorf("B правой кровли: %w", e)
-		}
-		if r.Width <= 0 {
-			return s, fmt.Errorf("B правой кровли должно быть больше нуля")
-		}
 		if snowUsesLongitudinalSteps(r.Shape) {
 			r.LongitudinalSteps, e = snowParseLongitudinalSteps(get(snowRightLongitudinal))
 			if e != nil {
 				return s, fmt.Errorf("Правая кровля: %w", e)
 			}
-			if e = snowValidateLongitudinalSteps(r.Shape, r.Width, r.LongitudinalSteps); e != nil {
-				return s, fmt.Errorf("Правая кровля: %w", e)
-			}
+		}
+		if len(r.LongitudinalSteps) > 0 {
+			r.Width, e = snowLongitudinalWidth(r.LongitudinalSteps)
+		} else {
+			r.Width, e = snowNumber(snowUpper)
+		}
+		if e != nil {
+			return s, fmt.Errorf("B правой кровли: %w", e)
+		}
+		if r.Width <= 0 {
+			return s, fmt.Errorf("B правой кровли должно быть больше нуля")
 		}
 		left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Width: s.Width, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, LanternRise: s.LanternRise}
 		s.LeftTransport, e = snowB8ReadTransport(left, 0)
@@ -1434,7 +1452,7 @@ func snowRead() (SnowCalc, error) {
 			}
 		}
 		if s.Shape == "step" {
-			upper := SnowRoofPart{Shape: "flat", Span: s.Span, RoofHeight: s.RoofHeight, EdgeLevel: s.RoofHeight, Width: s.Width}
+			upper := SnowRoofPart{Shape: "flat", Span: s.Span, RoofHeight: s.RoofHeight, EdgeLevel: s.RoofHeight, Width: s.Width, LongitudinalSteps: s.LongitudinalSteps}
 			s.UpperRoof = upper
 			s.LowerRoof = r
 			if upper.EdgeLevel <= r.EdgeLevel {
@@ -1570,6 +1588,9 @@ func snowShowCase() {
 			note = notice + "\r\n" + note
 		}
 		if notice := snowLongitudinalNotice(snowDraft); notice != "" {
+			note = notice + "\r\n" + note
+		}
+		if notice := snowStandardPairNote(snowDraft); notice != "" {
 			note = notice + "\r\n" + note
 		}
 		if notice := snowPairWarning(snowDraft); notice != "" {
@@ -1963,7 +1984,11 @@ func snowNotification(id, code int) bool {
 		snowLayout()
 		return true
 	}
-	if code == EN_KILLFOCUS || code == 0x0300 {
+	if code == 0x0300 || code == EN_KILLFOCUS {
+		if id == snowLongitudinal || id == snowRightLongitudinal || id == snowB9ID(0, 6) || id == snowB9ID(1, 6) || id == snowB9ID(2, 6) {
+			snowRefreshLongitudinalFields()
+			return true
+		}
 		switch id {
 		case snowCount, snowRoofHeight, snowSpan, snowWidth, snowSkylightA, snowStep, snowSlopeValue, snowLanternRise, snowRoofLLevel, snowRoofLSpan, snowUpper, snowRoofLValue, snowRightA, snowRightHF, snowRightLanternRise, snowRightGap:
 			if controls[snowSketch] != 0 {

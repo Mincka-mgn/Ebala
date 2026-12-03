@@ -70,6 +70,12 @@ func snowPairLocalCases(s SnowCalc, left, right SnowRoofPart, lc, rc []SnowCase,
 // SN-014: standard B.5/B.6 calculations already exist; do not present
 // isolated profiles as a complete solution for arbitrary adjoining roofs.
 func snowPairWarning(s SnowCalc) string {
+	if _, ok := snowStandardPair(s); ok {
+		if snowStandardPairApplied(s) {
+			return ""
+		}
+		return "ВНИМАНИЕ: сохранённый результат одинаковых смежных пролётов требует повторного расчёта по Б.5/Б.6."
+	}
 	if s.RoofAssembly != nil || s.RightRoof == nil || s.RightRoof.Shape == "none" {
 		return ""
 	}
@@ -100,4 +106,74 @@ func snowPairWarning(s SnowCalc) string {
 		return "ВНИМАНИЕ: расчёт пары неполон. Самостоятельные полные группы покрытий приведены раздельно; совпадение продольных зон и совместность устанавливает инженер (Н-02.3). Общие схемы Б.7, в том числе дополнительный занос при l′>48 м, автоматически не формируются."
 	}
 	return "ВНИМАНИЕ: расчёт пары неполон. Представлены отдельные комбинации локальных профилей; полнота общих схем и неблагоприятных сочетаний по пп. 10.3–10.4 и приложению Б СП не подтверждена. Не использовать как завершённый нормативный расчёт без отдельного обоснования."
+}
+
+// SN-014: exact standard pairs use the same generator and environment as
+// the two-bay template. Keep the original geometry in the saved calculation.
+func snowStandardPair(s SnowCalc) (SnowCalc, bool) {
+	if s.RoofAssembly != nil || s.RightRoof == nil || s.StepGap != 0 {
+		return s, false
+	}
+	if s.Shape != "gable" && s.Shape != "vault" {
+		return s, false
+	}
+	snowResolveSlope(&s)
+	r := *s.RightRoof
+	if r.Shape != s.Shape || !num(r.Span) || r.Span <= 0 || s.Span <= 0 || s.Width <= 0 {
+		return s, false
+	}
+	if r.Width == 0 {
+		r.Width = s.Width
+	}
+	if s.Span != r.Span || s.Width != r.Width {
+		return s, false
+	}
+	l := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight}
+	le, re := snowEdgeAtAbutment(l, true), r.EdgeLevel
+	if r.RoofHeight > 0 {
+		re = snowEdgeAtAbutment(r, false)
+	} else if r.EdgeLevel == 0 {
+		re = le
+	}
+	if !num(le) || !num(re) || math.Abs(le-re) > 1e-6 {
+		return s, false
+	}
+	if s.Shape == "gable" {
+		if !num(s.Angle) || s.Angle < 0 || s.Angle >= 90 || s.Angle != r.resolvedAngle() {
+			return s, false
+		}
+		s.Shape = "multi_gable"
+	} else {
+		if !num(s.Rise) || s.Rise <= 0 || s.Rise > s.Span/2 || s.Rise != r.Rise {
+			return s, false
+		}
+		s.Shape = "multi_vault"
+	}
+	s.WarmRoof = s.WarmRoof && r.WarmRoof
+	s.RidgeEquipment = false
+	s.RightRoof = nil
+	s.Count = 2
+	return s, true
+}
+func snowStandardPairApplied(s SnowCalc) bool {
+	m, ok := snowStandardPair(s)
+	if !ok || len(s.Cases) == 0 {
+		return false
+	}
+	source := "рисунок Б.8, вариант 1"
+	if m.Shape == "multi_vault" {
+		source = "рисунок Б.9, вариант 1"
+	}
+	return strings.Contains(s.Cases[0].Source, source)
+}
+func snowStandardPairNote(s SnowCalc) string {
+	if !snowStandardPairApplied(s) {
+		return ""
+	}
+	m, _ := snowStandardPair(s)
+	clause := "Б.5"
+	if m.Shape == "multi_vault" {
+		clause = "Б.6"
+	}
+	return "Два одинаковых смежных пролёта: применена единая нормативная схема " + clause + " (тот же алгоритм, что у штатного двухпролётного покрытия)."
 }

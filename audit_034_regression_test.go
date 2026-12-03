@@ -32,8 +32,20 @@ func TestAudit034A01ExcelAndGoPaired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.CE != 1 || out.CT != 1 || math.Abs(out.Q(1)-2) > 1e-10 {
-		t.Fatalf("A01 core mismatch ce=%v ct=%v q=%v", out.CE, out.CT, out.Q(1))
+	// SN-014: exact equal spans now use B.5, including 10.7 for the
+	// actual overall 36 x 24 m roof. Mixed thermal construction still
+	// receives no thermal reduction. Independent values: kv=1.3, k=1,
+	// lc=2*24-24*24/36=32 m, ce=(1.3-0.4)*(0.8+0.002*32).
+	want := (1.3 - .4) * (.8 + .002*32)
+	if math.Abs(out.CE-want) > 1e-10 || out.CT != 1 || math.Abs(out.Q(1)-2*want) > 1e-10 {
+		t.Fatalf("A01 standard pair mismatch ce=%v ct=%v q=%v", out.CE, out.CT, out.Q(1))
+	}
+	// Retain the former conservative coefficient for an unlike pair.
+	s.RightRoof.Span = 20
+	s.RightRoof.RoofHeight = 10 + math.Tan(5*math.Pi/180)
+	out, err = SnowCompute(s)
+	if err != nil || out.CE != 1 || out.CT != 1 || math.Abs(out.Q(1)-2) > 1e-10 {
+		t.Fatalf("A01 unlike pair mismatch ce=%v ct=%v q=%v err=%v", out.CE, out.CT, out.Q(1), err)
 	}
 }
 

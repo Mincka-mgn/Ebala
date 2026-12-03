@@ -460,6 +460,9 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 		return nil, e
 	}
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" && (s.Shape == "flat" || s.Shape == "mono" || s.Shape == "gable" || s.Shape == "vault" || s.Shape == "skylight") {
+		if m, ok := snowStandardPair(s); ok {
+			return snowCases(m)
+		}
 		return snowPairedCases(s)
 	}
 	var cases []SnowCase
@@ -996,6 +999,11 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 // user-understandable conditions. Missing winter climate data MUST NOT imply
 // a reduction. SP 20.13330.2016 clauses 10.5-10.11, 11.1.6.
 func SnowEnvironment(s SnowCalc) SnowCalc {
+	if m, ok := snowStandardPair(s); ok {
+		m = SnowEnvironment(m)
+		s.CE, s.CT = m.CE, m.CT
+		return s
+	}
 	s.CE, s.CT = 1, 1
 	if s.Shape == "hanging" {
 		return s
@@ -1134,6 +1142,9 @@ func SnowCompute(s SnowCalc) (SnowCalc, error) {
 	if snowSpecialShape(s.Shape) {
 		return snowSpecialCompute(s)
 	}
+	if e := snowDeriveLongitudinalWidths(&s); e != nil {
+		return s, e
+	}
 	s.B14 = nil
 	s.Slide = nil
 	s.B14Result = nil
@@ -1210,6 +1221,9 @@ func (s SnowCalc) FormulaLines() []string {
 		lines = append(lines, ref)
 	} else if s.ClimateOrigin == "manual" {
 		lines = append(lines, "Климатические параметры заданы пользователем")
+	}
+	if n := snowStandardPairNote(s); n != "" {
+		lines = append(lines, n)
 	}
 	for _, w := range []string{snowPairWarning(s), snowRidgeNotice(s), snowLongitudinalNotice(s)} {
 		if w != "" {

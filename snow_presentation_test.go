@@ -167,8 +167,8 @@ func TestSnowAuditGroup3Regression(t *testing.T) {
 		r := apiSnowResult(out).(map[string]any)
 		w := strings.Join(r["warnings"].([]string), " ")
 		f := strings.Join(r["formula_lines"].([]string), " ")
-		if !strings.Contains(w, ref) || !strings.Contains(w, "не является полным нормативным расчётом") || !strings.Contains(f, ref) {
-			t.Fatal("missing redirection", w, f)
+		if snowPairWarning(out) != "" || !strings.Contains(f, ref) || !snowStandardPairApplied(out) {
+			t.Fatal("standard pair not applied", w, f)
 		}
 		if sh == "gable" && (!strings.Contains(w, "ендовы") || !strings.Contains(f, "ендовы")) {
 			t.Fatal("missing ridge notice")
@@ -233,5 +233,58 @@ func TestSnowAuditGroup4PlotLabels(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("missing true end ordinate", pts)
+	}
+}
+
+func TestSnowAudit014StandardPairs(t *testing.T) {
+	for _, shape := range []string{"gable", "vault"} {
+		for _, l := range []float64{10, 60, 101} {
+			for _, b := range []float64{20, 120} {
+				for _, v := range []float64{.025, .05, .1, .100001, .2, .4, 7, 10, 14.999, 15, 20, 20.001, 30, 40, 60} {
+					if shape == "vault" && v > .5 {
+						continue
+					}
+					for _, warm := range []bool{false, true} {
+						s := sampleSnow(shape)
+						s.Span, s.Width, s.Ground, s.RoofHeight = l, b, 2, 20
+						s.Terrain, s.Exposed = "А", true
+						s.WinterWindSet, s.WinterWind = true, 5
+						s.JanuarySet, s.JanuaryTemp = true, -10
+						s.WarmRoof = warm
+						s.SlopeMode = "angle"
+						s.Angle = v
+						s.Rise = 0
+						if shape == "vault" {
+							s.SlopeMode = "height"
+							s.Rise = l * v
+							s.Angle = 0
+						}
+						m := s
+						m.Shape = "multi_" + shape
+						m.Count = 2
+						s.RightRoof = &SnowRoofPart{Shape: shape, Span: l, Width: b, RoofHeight: 20, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, WarmRoof: warm}
+						a, e := SnowCompute(s)
+						if e != nil {
+							t.Fatal(e)
+						}
+						z, e := SnowCompute(m)
+						if e != nil {
+							t.Fatal(e)
+						}
+						if !snowStandardPairApplied(a) || snowPairWarning(a) != "" || a.CE != z.CE || a.CT != z.CT || len(a.Cases) != len(z.Cases) {
+							t.Fatal("pair mismatch", shape, l, b, v, warm, a.CE, z.CE, a.CT, z.CT, len(a.Cases), len(z.Cases))
+						}
+						for i, c := range a.Cases {
+							if c.Title != z.Cases[i].Title || c.Source != z.Cases[i].Source || !snowNormSameProfile(c.Intervals, z.Cases[i].Intervals) {
+								t.Fatal("profile mismatch", shape, l, b, v, i)
+							}
+						}
+						if snowLargeRoofWarning(a) != snowLargeRoofWarning(z) {
+							t.Fatal("large roof warning differs")
+						}
+					}
+				}
+			}
+		}
 	}
 }

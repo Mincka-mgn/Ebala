@@ -22,6 +22,71 @@ type SnowPlanRegion struct {
 
 func snowUsesLongitudinalSteps(shape string) bool { return shape == "flat" || shape == "mono" }
 
+// The list of actual steps is the single source of longitudinal length.
+func snowLongitudinalWidth(steps []float64) (float64, error) {
+	total := 0.
+	for i, d := range steps {
+		if !num(d) || d <= 0 {
+			return 0, fmt.Errorf("Продольный шаг %d должен быть положительным числом", i+1)
+		}
+		next := total + d
+		if !num(next) || next <= total {
+			return 0, fmt.Errorf("Недопустимая сумма продольных шагов")
+		}
+		total = next
+	}
+	return total, nil
+}
+func snowDeriveLongitudinalWidths(s *SnowCalc) error {
+	part := func(p *SnowRoofPart) error {
+		if !snowUsesLongitudinalSteps(p.Shape) || len(p.LongitudinalSteps) == 0 {
+			return nil
+		}
+		b, e := snowLongitudinalWidth(p.LongitudinalSteps)
+		if e != nil {
+			return e
+		}
+		p.Width = b
+		return nil
+	}
+	if snowUsesLongitudinalSteps(s.Shape) && len(s.LongitudinalSteps) > 0 {
+		b, e := snowLongitudinalWidth(s.LongitudinalSteps)
+		if e != nil {
+			return e
+		}
+		s.Width = b
+	}
+	if s.RightRoof != nil {
+		p := *s.RightRoof
+		if e := part(&p); e != nil {
+			return fmt.Errorf("Правая кровля: %w", e)
+		}
+		s.RightRoof = &p
+	}
+	if s.Shape == "step" || s.Shape == "wall" {
+		if e := part(&s.UpperRoof); e != nil {
+			return e
+		}
+		if e := part(&s.LowerRoof); e != nil {
+			return e
+		}
+		if s.UpperRoof.Width > 0 && s.Shape == "step" {
+			s.Width = s.UpperRoof.Width
+		} else if s.LowerRoof.Width > 0 && s.Shape == "wall" {
+			s.Width = s.LowerRoof.Width
+		}
+	}
+	if s.Shape == "double_step" && s.DoubleStep != nil {
+		g := *s.DoubleStep
+		for _, p := range []*SnowRoofPart{&g.Left, &g.Middle, &g.Right} {
+			if e := part(p); e != nil {
+				return e
+			}
+		}
+		s.DoubleStep = &g
+	}
+	return nil
+}
 func snowValidateLongitudinalSteps(shape string, width float64, steps []float64) error {
 	if !snowUsesLongitudinalSteps(shape) || len(steps) == 0 {
 		return nil

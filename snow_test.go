@@ -310,7 +310,12 @@ func TestSnowAuditGroup5Longitudinal(t *testing.T) {
 	if e != nil || len(out.Cases) != 3 || !strings.Contains(out.Cases[1].Title, "Обязательная") {
 		t.Fatal("mandatory geometry", e)
 	}
-	for _, steps := range [][]float64{{50, 50}, {-1, 102}, {0, 101}, {math.NaN(), 101}, {math.Inf(1), 101}} {
+	s.LongitudinalSteps = []float64{50, 50}
+	out, e = SnowCompute(s)
+	if e != nil || out.Width != 100 {
+		t.Fatal("length must be derived from steps", out.Width, e)
+	}
+	for _, steps := range [][]float64{{-1, 102}, {0, 101}, {math.NaN(), 101}, {math.Inf(1), 101}} {
 		s.LongitudinalSteps = steps
 		if _, e = SnowCompute(s); e == nil {
 			t.Fatal("accepted invalid steps", steps)

@@ -62,7 +62,7 @@
                       "file":  "audit_034_regression_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "5224EB882FFB3F072723A787C6F2766EABA109179CB3980B7C1E74ED61A10749",
+                      "sha256":  "231A3CF28C4B7D4EDB4EAE01218DD6E19B1E5B3E6D00539F53BF84AD196EB570",
                       "tests":  [
                                     {
                                         "name":  "TestAudit034A01ExcelAndGoPaired",
@@ -2549,7 +2549,7 @@
                       "file":  "snow_presentation_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "F0AB20892F98816A4CCE65777CF978D18F63AA9BFB377364597098A0E89C2C60",
+                      "sha256":  "5399EA980D64A8A92A2D3C1FBF65AB28C2069EA5D09E3EF211010670D0D4BE30",
                       "tests":  [
                                     {
                                         "name":  "TestSnow045B2MirrorOnlyInCalculation",
@@ -2561,6 +2561,10 @@
                                     },
                                     {
                                         "name":  "TestSnowAuditGroup3Regression",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "TestSnowAudit014StandardPairs",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     },
                                     {
@@ -2670,7 +2674,7 @@
                       "file":  "snow_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "FF0BA6B1313A3AF2E8DF8370BEE886B5547F88B36CDE6146A24AAAC0BF23274B",
+                      "sha256":  "23EBA93D4C8659CAF370AA53152AE3454D73724FEBD993214751126A7FB6AA8F",
                       "tests":  [
                                     {
                                         "name":  "TestSnowBasicAndVariation",
