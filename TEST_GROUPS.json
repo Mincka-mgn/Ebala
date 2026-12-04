@@ -1,7 +1,16 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.68",
+    "reviewed_for":  "0.69.1",
     "files":  [
+                  {
+                      "file":  "snow_0691_report_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "B074A2835D7ADEC772024F418F0E7DD379E062978F1FF0E8055934B8E117C9D1",
+                      "tests":  [
+                                    {"name": "Test0691DetailedSnowReports", "return_when": "Обязательная проверка развёрнутых снеговых отчётов."}
+                                ]
+                  },
                   {
                       "file":  "snow_068_final_ui_windows_test.go",
                       "build_tag":  "windows",
@@ -2452,7 +2461,7 @@
                       "file":  "snow_norms_b9_groups_20261127_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "3357FE3EAA3C8AE6D197269561B8A34E218559503D8304F65B7D6C71435E24BD",
+                      "sha256":  "F2CFAD93886F905AE44BA03B8F188934D74EE6A84665730E65EC2179DAB79C04",
                       "tests":  [
                                     {
                                         "name":  "TestNorms20261127StepGroupsAndWord",

@@ -132,6 +132,12 @@ func snow68B1Common(s SnowCalc) string {
 			reason = "Температура января не задана; условия снижения не подтверждены."
 		case s.JanuaryTemp > -5:
 			reason = "Температура января выше −5 °C; снижение не применяется по п. 10.9."
+		case s.Shape == "cone" || s.Shape == "dome" || s.Shape == "sphere_cone":
+			reason = "Для кругового покрытия коэффициент сноса по п. 10.8 определяем отдельно для каждого загружения."
+		case s.Shape == "wall" || s.Shape == "step" || s.Shape == "skylight":
+			reason = "Для местных схем у перепада и покрытия с фонарём снижение по п. 10.7 в данном расчёте не применяется."
+		case s.Shape == "shed" || s.Shape == "hanging":
+			reason = "Для принятой формы покрытия условия уменьшения по п. 10.7 не применяются."
 		case !s.WinterWindSet:
 			reason = "Средняя скорость ветра холодного периода не задана; условия снижения не подтверждены."
 		case s.WinterWind <= 3:
@@ -140,14 +146,24 @@ func snow68B1Common(s SnowCalc) string {
 			reason = "Для определения коэффициента по высоте отсутствует положительное значение H."
 		case s.RoofHeight > 300:
 			reason = snowHighRoofWarning(s)
-		case s.Shape != "flat" && math.Abs(s.Angle) > 10:
+		case (s.Shape == "mono" || s.Shape == "gable" || s.Shape == "multi_gable") && math.Abs(s.Angle) > 10:
 			reason = "Уклон покрытия превышает 10°, поэтому условие применения п. 10.7 для пологого покрытия не выполнено."
+		case (s.Shape == "vault" || s.Shape == "multi_vault") && snowAbove(s.Rise/s.Span, .05):
+			reason = "Отношение подъёма к пролёту превышает 0,05; условие уменьшения для пологого сводчатого покрытия по п. 10.7 не выполнено."
+		case s.Span <= 0 || s.Width <= 0:
+			reason = "Не заданы необходимые габариты покрытия для п. 10.7."
 		}
 		if reason != "" {
 			p(reason)
-			f("@s{c}{e}=" + n(s.CE))
+			if s.Shape != "cone" && s.Shape != "dome" {
+				f("@s{c}{e}=" + n(s.CE))
+			}
 		} else {
-			small, large := math.Min(s.Span, s.Width), math.Max(s.Span, s.Width)
+			length := s.Span
+			if s.Shape == "multi_gable" || s.Shape == "multi_vault" {
+				length *= float64(s.Count)
+			}
+			small, large := math.Min(length, s.Width), math.Max(length, s.Width)
 			lc := math.Min(100, 2*small-small*small/large)
 			p(fmt.Sprintf("Покрытие открыто для ветра, тип местности %s; температура января %s °C, средняя скорость ветра %s м/с. Определяем характерный размер покрытия по п. 10.7, где b и L — меньший и больший размеры в плане.", s.Terrain, word68Number(s.JanuaryTemp, 1), n(s.WinterWind)))
 			eq("@s{l}{c}=min@d{100;2b−@f{@p{b}{2}}{L}}", fmt.Sprintf("@s{l}{c}=min@d{100;2·%s−@f{@p{%s}{2}}{%s}}=%s м", n(small), n(small), n(large), n(lc)))
@@ -202,7 +218,7 @@ func snow68B1Common(s SnowCalc) string {
 			p("Подтверждены условия неутеплённого покрытия с повышенным тепловыделением, уклоном более 3% и отводом талой воды.")
 		} else if paired {
 			p("Условия снижения одновременно для обоих пролётов не подтверждены; принимаем единый коэффициент без уменьшения.")
-		} else if !s.WarmRoof {
+		} else if !s.WarmRoof || s.Shape == "hanging" {
 			p("Условия снижения вследствие тепловыделения и отвода талой воды не подтверждены.")
 		} else {
 			p("Условие уклона более 3% не выполнено; снижение вследствие тепловыделения не применяется.")

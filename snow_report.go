@@ -359,15 +359,18 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if !brief {
 		b.WriteString(snowWordHeading("3. Методика расчёта"))
 		b.WriteString(snowWordHeading("3.1. Расчётные формулы и коэффициенты"))
-		if s.RoofAssembly == nil && (s.Shape == "flat" || s.Shape == "mono" || s.Shape == "gable") {
-			b.WriteString(snowWordParagraph("Расчёт выполняем по разделу 10 и приложению Б СП 20.13330.2016 на горизонтальную проекцию покрытия. Значения в подстановках округлены; вычисления выполняем без промежуточного округления."))
-			b.WriteString(snow68B1Common(s))
+		if s.RoofAssembly == nil {
+			b.WriteString(snow691Common(s))
 		} else {
 			b.WriteString(snow68Common(s))
 		}
 		seenMethod := map[string]bool{}
+		sharedMethod := snow691ShapeCommon(s)
+		if sharedMethod != "" {
+			b.WriteString(sharedMethod)
+		}
 		for _, c := range s.Cases {
-			if c.StepDrift {
+			if c.StepDrift || sharedMethod != "" {
 				continue
 			}
 			local := snowCaseCalc(s, c)
@@ -421,7 +424,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	}
 	coneBaseRef := ""
 	seenTrace := map[string]bool{}
-	seenExample := map[string]bool{}
+
 	for _, section := range snowWordViews0673(s, views, resultSection) {
 		v := section.View
 		if section.GroupHeading != "" {
@@ -459,15 +462,23 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			local := snowCaseCalc(s, c)
 			if c.CaseCE != nil {
 				b.WriteString(snowWordParagraph("Коэффициент сноса для данного загружения ce=" + word68Number(local.CE, 3) + ". Пункты 10.8–10.9 СП 20.13330.2016."))
+				if !brief {
+					b.WriteString(snow691RoundCE(s, c))
+				}
 			}
 			if !brief {
-				if snow68B1(local, c) {
+				if trace, ok := snow691FormMethod(s, c, zone); ok {
+					b.WriteString(trace)
+				} else if snow68B1(local, c) {
 					b.WriteString(snow68B1Method(local, c, false))
 				} else if s.Shape == "cone" {
 					b.WriteString(snow68ConeMethod(s, c, coneBaseRef))
 				} else {
 					for _, line := range snowWordMuTrace(s, c, zone == "") {
-						if !strings.HasPrefix(line, "Нормативное основание") && !strings.HasPrefix(line, "Дополнительные условия") && !strings.HasPrefix(line, "Принятый вариант") && line != c.Note {
+						if strings.HasPrefix(line, "Дополнительные условия") || strings.HasPrefix(line, "Принятый вариант") {
+							continue
+						}
+						if !strings.HasPrefix(line, "Нормативное основание") && line != c.Note {
 							if seenTrace[line] {
 								continue
 							}
@@ -476,12 +487,10 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 						b.WriteString(snowWordParagraph(line))
 					}
 				}
-				exampleKey := fmt.Sprintf("%g/%g/%g/%g/%t", local.Ground, local.CE, local.CT, local.Gamma, local.ReducedApplicable())
 				if snow68B1(local, c) {
 					b.WriteString(snow68B1Load(local, c))
-				} else if !seenExample[exampleKey] || s.Shape == "cone" && len(c.Polar) > 0 && c.Sector == nil && !strings.Contains(c.Title, "Частичное") {
-					b.WriteString(snow68CaseExample(s, c))
-					seenExample[exampleKey] = true
+				} else {
+					b.WriteString(snow691Loads(s, c))
 				}
 			} else if snow68B1(local, c) {
 				b.WriteString(snow68B1Method(local, c, true))

@@ -92,7 +92,7 @@ func TestNorms20261127StepGroupsAndWord(t *testing.T) {
 		if strings.Index(xml, exact) > strings.Index(xml, "Исходные данные") {
 			t.Fatal("purlin paragraph after calculations")
 		}
-		if m == wordReportFull && !strings.Contains(xml, "h₅=min(h;8)") {
+		if m == wordReportFull && (!strings.Contains(xml, "<m:sSub><m:e><m:r><m:t xml:space=\"preserve\">h</m:t></m:r></m:e><m:sub><m:r><m:t xml:space=\"preserve\">5</m:t></m:r></m:sub></m:sSub>") || !strings.Contains(xml, "<m:d><m:e><m:r><m:t xml:space=\"preserve\">h;8</m:t></m:r></m:e></m:d>")) {
 			t.Fatal("missing trace")
 		}
 	}

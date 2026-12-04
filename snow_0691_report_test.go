@@ -1,0 +1,181 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func Test0691DetailedSnowReports(t *testing.T) {
+	type item struct {
+		name     string
+		raw      SnowCalc
+		required []string
+	}
+	var items []item
+	base := func(shape string) SnowCalc {
+		s := sampleSnow(shape)
+		s.JanuarySet = true
+		s.JanuaryTemp = -20
+		s.WinterWindSet = true
+		s.WinterWind = 5.5
+		s.Terrain = "А"
+		s.Ground = 2
+		s.Region = "IV"
+		s.RoofHeight = 15
+		return s
+	}
+	s := base("flat")
+	s.Span = 120
+	s.Width = 120
+	s.LongitudinalSteps = []float64{30, 40, 50}
+	items = append(items, item{"01 Плоская кровля - снос снега и план загружений", s, []string{"10.7"}})
+	s = base("gable")
+	s.Angle = 25
+	s.RidgeEquipment = true
+	items = append(items, item{"02 Двускатная - неравномерные и частичные", s, nil})
+	s = base("vault")
+	s.Span = 30
+	s.Rise = 6
+	s.SlopeMode = "height"
+	items = append(items, item{"03 Свод - криволинейная эпюра", s, []string{"контрольных сечениях"}})
+	s = base("multi_gable")
+	s.Count = 3
+	s.Angle = 35
+	items = append(items, item{"04 Три двускатных пролёта", s, nil})
+	s = base("multi_vault")
+	s.Count = 3
+	s.Span = 24
+	s.Rise = 4
+	s.SlopeMode = "height"
+	items = append(items, item{"05 Три сводчатых пролёта", s, nil})
+	s = base("skylight")
+	s.Span = 70
+	s.Width = 35
+	s.SkylightWidth = 8
+	s.H = 3
+	s.LanternRise = 1
+	s.Angle = 5
+	items = append(items, item{"06 Широкая кровля с фонарём - местный занос", s, []string{"Снег с фонаря в этом варианте не переносим", "предварительного коэффициента"}})
+	s = base("skylight")
+	s.Span = 24
+	s.Width = 30
+	s.SkylightWidth = 6
+	s.H = .5
+	s.Ground = 3
+	s.Angle = 5
+	items = append(items, item{"07 Низкий фонарь - альтернативные схемы", s, nil})
+	s = base("cone")
+	s.Span = 80
+	s.Width = 80
+	s.Angle = 25
+	items = append(items, item{"08 Коническая крыша - пространственное загружение", s, []string{"10.8"}})
+	s = base("dome")
+	s.Span = 80
+	s.Width = 80
+	s.Rise = 18
+	s.SlopeMode = "height"
+	s.DomeObstacles = true
+	items = append(items, item{"09 Купол - неосесимметричные и частичные", s, []string{"(Б.11)"}})
+	s = base("parapet")
+	s.Span = 48
+	s.Width = 30
+	s.H = 2
+	s.Ground = 1
+	items = append(items, item{"10 Парапет - местный снеговой мешок", s, nil})
+	s = base("gable")
+	s.Angle = 30
+	s.Span = 10
+	s.Width = 20
+	s.RoofHeight = 10
+	s.RightRoof = &SnowRoofPart{Shape: "gable", Span: 10, Width: 20, RoofHeight: 12, Angle: 30, SlopeMode: "angle"}
+	items = append(items, item{"11 Перепад двух двускатных кровель", s, []string{"предварительного коэффициента", "Ширину мешка"}})
+	s = base("gable")
+	s.Ground = 2
+	s.Angle = 5
+	s.Span = 40
+	s.Width = 30
+	s.RoofHeight = 10
+	s.RightRoof = &SnowRoofPart{Shape: "skylight", Span: 40, Width: 30, RoofHeight: 10, Angle: 5, SlopeMode: "angle", SkylightWidth: 16, LanternHeight: 4}
+	items = append(items, item{"12 Два пролёта с фонарём - Б.7", s, []string{"длина снегопереноса со стороны смежного пролёта"}})
+	s = base("flat")
+	s.Span = 18
+	s.Width = 20
+	s.RoofHeight = 12
+	s.RightRoof = &SnowRoofPart{Shape: "flat", Span: 24, Width: 20, RoofHeight: 7}
+	s.StepGap = .75
+	items = append(items, item{"13 Перепад плоских кровель - разрыв", s, []string{"Разрыв не входит", "Ширину мешка"}})
+	dir := t.TempDir()
+	if v := os.Getenv("EBALA_QA_0691"); v != "" {
+		dir = v
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tables := regexp.MustCompile("(?s)<w:tbl>.*?</w:tbl>")
+	var index strings.Builder
+	for _, it := range items {
+		t.Run(it.name, func(t *testing.T) {
+			c, e := SnowCompute(it.raw)
+			if e != nil {
+				t.Fatal(e)
+			}
+			before, _ := json.Marshal(c)
+			short, long := filepath.Join(dir, it.name+" - краткий.docx"), filepath.Join(dir, it.name+" - полный.docx")
+			if e = ExportSnowWordMode(c, short, wordReportBrief); e != nil {
+				t.Fatal(e)
+			}
+			if e = ExportSnowWordMode(c, long, wordReportFull); e != nil {
+				t.Fatal(e)
+			}
+			after, _ := json.Marshal(c)
+			if !bytes.Equal(before, after) {
+				t.Fatal("report changed saved calculation")
+			}
+			a, ai := readSnowWord0655(t, short)
+			b, bi := readSnowWord0655(t, long)
+			if len(ai) != len(bi) {
+				t.Fatal("different image count")
+			}
+			for k, v := range ai {
+				if !bytes.Equal(v, bi[k]) {
+					t.Fatal("different epure", k)
+				}
+			}
+			at, bt := tables.FindAllString(a, -1), tables.FindAllString(b, -1)
+			if len(at) != len(bt) {
+				t.Fatal("different table count", len(at), len(bt))
+			}
+			for i := range at {
+				if at[i] != bt[i] {
+					t.Fatal("different table", i)
+				}
+			}
+			if strings.Contains(a, "<m:oMath>") {
+				t.Fatal("brief contains calculations")
+			}
+			if !strings.Contains(b, "<m:oMath>") {
+				t.Fatal("full lacks editable equations")
+			}
+			for _, v := range it.required {
+				if !strings.Contains(b, tempXML(v)) {
+					t.Fatalf("missing derivation %q", v)
+				}
+			}
+			if strings.Contains(b, "требуется повторный расчёт") || strings.Contains(b, "сопоставление с действующей геометрией не подтверждено") {
+				t.Fatal("fresh calculation has mismatched trace")
+			}
+			fmt.Fprintf(&index, "%s: %d исходных загружений, %d таблиц, %d рисунков, %d формул в полном отчёте.\r\n", it.name, len(c.Cases), len(bt), len(bi), strings.Count(b, "<m:oMath>"))
+		})
+	}
+	if os.Getenv("EBALA_QA_0691") != "" {
+		if e := os.WriteFile(filepath.Join(dir, "Содержание.txt"), []byte("\xef\xbb\xbf"+index.String()), 0644); e != nil {
+			t.Fatal(e)
+		}
+	}
+}
