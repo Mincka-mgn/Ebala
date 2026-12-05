@@ -178,11 +178,17 @@ func TestNorms20261127RoundWord(t *testing.T) {
 			t.Fatal(e)
 		}
 		x := normsDocXML(t, p)
-		if strings.Count(x, "Коэффициент сноса для данного загружения ce=0,925") != 1 {
-			t.Fatal("full CE missing or duplicated")
+		if !strings.Contains(x, "0,925") || !strings.Contains(x, "ce=1") {
+			t.Fatal("case factors missing")
 		}
-		if strings.Count(x, "Коэффициент сноса для данного загружения ce=1") != len(v.Cases)-1 {
-			t.Fatal("case CE missing")
+		if strings.Contains(x, "Коэффициент сноса для данного загружения") {
+			t.Fatal("repeated per-case CE")
+		}
+		if mode == wordReportFull && !strings.Contains(x, "0,00375") {
+			t.Fatal("missing interpolation")
+		}
+		if mode == wordReportBrief && !strings.Contains(x, "для остальных загружений ce=1") {
+			t.Fatal("missing common factor explanation")
 		}
 		if !strings.Contains(x, "45°–135°") || !strings.Contains(x, "β=90°") {
 			t.Fatal("missing angular description")

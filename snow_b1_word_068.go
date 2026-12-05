@@ -15,7 +15,7 @@ func snow68B1Method(s SnowCalc, c SnowCase, brief bool) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	source := c.Source
 	note1 := strings.Contains(source, "примечание 1")
 	note2 := strings.Contains(source, "примечание 2")
@@ -36,7 +36,7 @@ func snow68B1Method(s SnowCalc, c SnowCase, brief bool) string {
 	if !same {
 		p("Приведены сохранённые значения. Для обоснования по действующей методике требуется повторный расчёт.")
 		if !brief {
-			p("Нормативное основание: " + snowNormReference(c.Source) + ".")
+			p("Расчёт по: " + snowNormReference(c.Source) + ".")
 		}
 		if c.Note != "" {
 			p(c.Note)
@@ -45,7 +45,7 @@ func snow68B1Method(s SnowCalc, c SnowCase, brief bool) string {
 	}
 	alpha, mu := math.Abs(s.Angle), snowRoofMu(s.Angle)
 	if !brief {
-		p("Нормативное основание: " + snowNormReference(source) + ".")
+		p("Расчёт по: " + snowNormReference(source) + ".")
 	}
 	if note1 || note2 {
 		if note2 {
@@ -88,13 +88,13 @@ func snow68B1Method(s SnowCalc, c SnowCase, brief bool) string {
 		p("Определяем базовый коэффициент формы μ₀ по таблице Б.1 для абсолютного значения уклона покрытия α.")
 		switch {
 		case alpha <= 30:
-			f("α=" + word68Number(alpha, 2) + "°≤30°; @s{μ}{0}=1")
+			f("α=" + word68Number(alpha, 1) + "°≤30°; @s{μ}{0}=1")
 		case alpha >= 60:
-			f("α=" + word68Number(alpha, 2) + "°≥60°; @s{μ}{0}=0")
+			f("α=" + word68Number(alpha, 1) + "°≥60°; @s{μ}{0}=0")
 		default:
 			p("Интерполируем между значениями 1 при 30° и 0 при 60°.")
 			b.WriteString(snow68MainMath("@s{μ}{0}=@f{60°−α}{30°}"))
-			f(fmt.Sprintf("@s{μ}{0}=@f{60−%s}{30}=%s", word68Number(alpha, 2), n(mu)))
+			f(fmt.Sprintf("@s{μ}{0}=@f{60−%s}{30}=%s", word68Number(alpha, 1), n(mu)))
 		}
 	}
 	if v2 {
@@ -112,9 +112,9 @@ func snow68B1Common(s SnowCalc) string {
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	eq := func(a, v string) { b.WriteString(snow68MainMath(a)); f(v) }
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	paired := s.RightRoof != nil && s.RightRoof.Shape != "none"
-	p("Определяем коэффициент сноса снега ce по пп. 10.5–10.9 СП 20.13330.2016.")
+	p("Определяем коэффициенты сноса снега и теплового режима по пп. 10.5–10.10 СП 20.13330.2016.")
 	current := SnowEnvironment(s)
 	if !word68Close(current.CE, s.CE) || !word68Close(current.CT, s.CT) {
 		p("Коэффициенты сохранённого расчёта отличаются от значений действующей методики; для обоснования требуется повторный расчёт.")
@@ -123,7 +123,7 @@ func snow68B1Common(s SnowCalc) string {
 		reason := ""
 		switch {
 		case paired:
-			reason = "В данном расчёте двухпролётного покрытия снижение от сноса не учтено; ce=1."
+			reason = "Для обоих пролётов снижение снеговой нагрузки от сноса не учитываем."
 		case !s.Exposed:
 			reason = "Покрытие защищено от прямого воздействия ветра (п. 10.6)."
 		case snowTerrainC(s):
@@ -156,7 +156,7 @@ func snow68B1Common(s SnowCalc) string {
 		if reason != "" {
 			p(reason)
 			if s.Shape != "cone" && s.Shape != "dome" {
-				f("@s{c}{e}=" + n(s.CE))
+				p("Принимаем ce=" + n(s.CE) + ".")
 			}
 		} else {
 			length := s.Span
@@ -223,17 +223,15 @@ func snow68B1Common(s SnowCalc) string {
 		} else {
 			p("Условие уклона более 3% не выполнено; снижение вследствие тепловыделения не применяется.")
 		}
-		f("@s{c}{t}=" + n(s.CT))
+		p("Принимаем ct=" + n(s.CT) + ".")
 	}
-	if paired {
-		b.WriteString(snow693PairCoefficientText(s, snowReportViews(s)))
-	}
+
 	p("Нормативную нагрузку на покрытие (в таблицах Sн) определяем по формуле (10.1), где μ — коэффициент формы, Sg — нормативный вес снега на земле.")
 	b.WriteString(snow68MainMath("@s{S}{0}=@s{c}{e}@s{c}{t}μ@s{S}{g}"))
 	p("По п. 10.12 принимаем коэффициент надёжности по нагрузке γf=" + n(s.Gamma) + ". Определяем расчётное значение Sр.")
 	b.WriteString(snow68MainMath("@s{S}{р}=@s{γ}{f}·@s{S}{н}"))
 	if s.ReducedApplicable() {
-		p("Температура января не выше −5 °C. По п. 10.11 для пониженного нормативного значения принимаем долю 0,5 при ce=ct=1.")
+		p("Температура января не выше −5 °C. По п. 10.11 для пониженного нормативного значения принимаем долю 0,5 при ce=1 и ct=1.")
 		b.WriteString(snow68MainMath("@s{S}{пониж}=0,5·μ·@s{S}{g}"))
 	} else {
 		p(snowJanuaryReductionReason(s))
@@ -243,7 +241,7 @@ func snow68B1Common(s SnowCalc) string {
 
 func snow68B1Load(s SnowCalc, c SnowCase) string {
 	var b strings.Builder
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	// All B.1 epures are piecewise constant. Repeated equal ordinates
 	// share the calculation, but every distinct value is explicitly evaluated.
 	values := []float64{}

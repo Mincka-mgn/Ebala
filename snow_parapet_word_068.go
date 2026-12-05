@@ -12,7 +12,7 @@ func snowParapetFullMethod068(s SnowCalc) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	eq := func(g, v string) { b.WriteString(snow68MainMath(g)); f(v) }
 	h, l, sg := s.H, s.Span, s.Ground
 	p(fmt.Sprintf("СП 20.13330.2016, раздел 10 и приложение Б. Согласно примечанию 2 к п. 10.4 принимаем S₀=Sg=%s кПа.", n(s.Ground)))
@@ -64,14 +64,14 @@ func snowParapetB8Derivation068(s SnowCalc) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	eq := func(g, v string) { b.WriteString(snow68MainMath(g)); f(v) }
 	q := snowParapetB8(s)
 	h, l, sg := s.H, s.Span, s.Ground
 	p("Б.13(в) предусматривает дополнительную самостоятельную схему по Б.8. Верхнего покрытия нет, m1 = 0; длина снегопереноса l2′ = L. Ограничение 3B для кровли без парапета здесь не применяется (принятая методика).")
 	p("Коэффициент переноса снега m2 определяется по Б.8(б, в).")
 	if s.Width < 21 {
-		eq("@s{m}{2}=max@d{0,1; 0,5·@r{@f{B}{21}}·@d{1−@f{α}{35}}}", fmt.Sprintf("@s{m}{2}=max@d{0,1; 0,5·@r{@f{%s}{21}}·@d{1−@f{%s}{35}}}=%s", n(s.Width), word68Number(s.Angle, 2), n(q.m2)))
+		eq("@s{m}{2}=max@d{0,1; 0,5·@r{@f{B}{21}}·@d{1−@f{α}{35}}}", fmt.Sprintf("@s{m}{2}=max@d{0,1; 0,5·@r{@f{%s}{21}}·@d{1−@f{%s}{35}}}=%s", n(s.Width), word68Number(s.Angle, 1), n(q.m2)))
 	} else {
 		p("Для плоского покрытия при B ≥ 21 м принимается m2 = 0,4.")
 		f("@s{m}{2}=0,4")
@@ -158,7 +158,7 @@ func snowParapetCase068(s SnowCalc, c SnowCase) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	if !snowParapetWordCurrent(s, c) {
 		p("Приведены сохранённые результаты. Для расчётного обоснования по текущей методике требуется повторный расчёт.")
 		return b.String()

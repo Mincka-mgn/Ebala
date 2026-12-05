@@ -45,6 +45,9 @@ func snowCaseCalc(s SnowCalc, c SnowCase) SnowCalc {
 	if c.CaseCE != nil {
 		s.CE = *c.CaseCE
 	}
+	if c.CaseCT != nil {
+		s.CT = *c.CaseCT
+	}
 	return s
 }
 func snowStepGroups(s SnowCalc) ([]SnowCase, error) {

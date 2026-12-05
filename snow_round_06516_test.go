@@ -17,6 +17,13 @@ func Test06516ConeExact(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
+		var factual []SnowCase
+		for _, c := range v.Cases {
+			if len(c.Boundary) == 0 {
+				factual = append(factual, c)
+			}
+		}
+		v.Cases = factual
 		want := 1.
 		if a > 30 {
 			want = math.Max(0, (60-a)/30)

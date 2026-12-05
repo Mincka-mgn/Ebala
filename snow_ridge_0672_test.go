@@ -94,6 +94,9 @@ func Test0672RidgeAngles(t *testing.T) {
 		}
 		n := 0
 		for _, c := range out.Cases {
+			if len(c.Boundary) > 0 {
+				continue
+			}
 			if strings.Contains(c.Source, "рисунок Б.1, вариант 3") {
 				n++
 			}

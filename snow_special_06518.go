@@ -262,7 +262,7 @@ func snowSpecialWord(s SnowCalc, imageCount *int, rel *strings.Builder, entries 
 	resultSection := snowWordResultSection0673(mode)
 	resultHead := func() {
 		b.WriteString(snowWordHeading(resultSection + ". Результаты расчёта"))
-		b.WriteString(snowWordParagraph(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))))
+
 		b.WriteString(snowWordHeading(resultSection + ".1. " + views[0].Title))
 	}
 	rows := [][]string{}

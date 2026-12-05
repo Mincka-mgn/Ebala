@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const snow692Rounding = "Расчёт ведём без промежуточного округления, с точностью не менее шести знаков после запятой. Подстановки приведены до шести знаков, результаты вычислений, таблицы и эпюры округлены до трёх знаков после запятой."
+const snow692Rounding = "Расчёт ведём без промежуточного округления. Численные подстановки, результаты и таблицы приведены до трёх знаков после запятой, углы — до 0,1°."
 
 func snow692GroundRows(s SnowCalc) [][]string {
 	values := map[string]float64{"I": .5, "II": 1, "III": 1.5, "IV": 2, "V": 2.5, "VI": 3, "VII": 3.5, "VIII": 4}
@@ -20,13 +20,15 @@ func snow692GroundRows(s SnowCalc) [][]string {
 	}
 	source := "Источник фактического значения в сохранённых данных не указан."
 	if s.GroundLocal {
-		source = "Значение назначено пользователем (ручной ввод)."
+		source = "Фактическое значение Sg принято для расчёта."
 	} else if ok && v == s.Ground {
 		source = "Соответствует районному значению по таблице 10.1 СП."
 	} else if ok {
 		source = "Фактическое значение отличается от районного; конкретное основание переопределения не сохранено."
 	}
-	rows = append(rows, []string{"Источник принятого Sg", source})
+	if !s.GroundLocal {
+		rows = append(rows, []string{"Основание значения Sg", source})
+	}
 	return rows
 }
 
@@ -158,16 +160,10 @@ func snow692LoadMethod(s SnowCalc, views []SnowLoadView) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	t := func(v float64) string { return word68Number(v, 3) }
 	b.WriteString(snowWordHeading("Переход от коэффициентов формы к нагрузкам"))
 
-	for _, g := range groups {
-		z := g.calc
-		if len(groups) > 1 && (s.RightRoof == nil || s.RightRoof.Shape == "none") {
-			p(fmt.Sprintf("Sg=%s кПа, ce=%s, ct=%s, γf=%s.", n(z.Ground), n(z.CE), n(z.CT), n(z.Gamma)))
-		}
-	}
 	p("По приведённым выше формулам определяем значения снеговых нагрузок.")
 	exampleShown := false
 	for _, g := range groups {
@@ -205,7 +201,16 @@ func snow692LoadMethod(s SnowCalc, views []SnowLoadView) string {
 				case 2:
 					title += " для правого пролёта"
 				default:
-					title += fmt.Sprintf(" (ce=%s; ct=%s)", t(z.CE), t(z.CT))
+					if s.Shape == "dome" || s.Shape == "cone" {
+						title += fmt.Sprintf(" (ce=%s и ct=%s)", t(z.CE), t(z.CT))
+						if z.CE != 1 {
+							title += ", полное симметричное загружение"
+						} else {
+							title += ", без снижения от сноса"
+						}
+					} else {
+						title += fmt.Sprintf(" (ce=%s и ct=%s)", t(z.CE), t(z.CT))
+					}
 				}
 			}
 			b.WriteString(snow68Table(title, heads, rows, widths))
@@ -215,10 +220,11 @@ func snow692LoadMethod(s SnowCalc, views []SnowLoadView) string {
 }
 
 func snow692VariablePoint(s SnowCalc, c SnowCase) string {
-	if len(c.Polar) > 0 || len(c.PlanRegions) > 0 || len(c.Intervals) == 0 {
+	if s.Shape == "dome" || s.Shape == "vault" || len(c.Polar) > 0 || len(c.PlanRegions) > 0 || len(c.Intervals) == 0 {
 		return ""
 	}
 	var b strings.Builder
+	count := 0
 	// Describe the stored profile, not a second derivation of the same law.
 	for i := 0; i < len(c.Intervals); {
 		q := c.Intervals[i]
@@ -251,6 +257,10 @@ func snow692VariablePoint(s SnowCalc, c SnowCase) string {
 		kind := "линейно"
 		if len(c.Intervals) > 24 && s.Shape == "vault" && math.Abs((last-first)/(end-start)-slope) > 1e-8 {
 			kind = "по криволинейной зависимости"
+		}
+		count++
+		if count > 3 {
+			return snowWordParagraph("Распределение коэффициента формы по участкам приведено на эпюре и в таблице числовых значений.")
 		}
 		b.WriteString(snowWordParagraph(fmt.Sprintf("На участке от %s до %s м коэффициент μ изменяется %s от %s до %s.", word68Number(start, 3), word68Number(end, 3), kind, word68Number(first, 3), word68Number(last, 3))))
 		i = j
@@ -300,7 +310,20 @@ func snow692Title(s string) string {
 	s = strings.ReplaceAll(s, "Вариант 2. Вариант Б", "Вариант 2Б")
 	if i := strings.Index(s, "Б.7а: "); i >= 0 {
 		if plain, lan, ok := strings.Cut(s[i+len("Б.7а: "):], " / "); ok {
-			s = s[:i] + "Б.7а: без фонаря — " + plain + "; с фонарём — " + snowCleanLoadName0664(lan)
+			name := "Основное снеговое загружение двухпролётного покрытия"
+			if strings.Contains(lan, "Вариант 2") {
+				name = "Скопление снега у стенок фонаря"
+			}
+			if strings.Contains(plain, "Вариант 2") {
+				name += " и неравномерное загружение пролёта без фонаря"
+			}
+			if strings.Contains(lan, "Вариант Б") {
+				name += " (без повышения μ₃)"
+			}
+			if strings.Contains(strings.ToLower(plain+" "+lan), "частичн") {
+				name = "Частичное загружение: " + plain + " / " + lan
+			}
+			s = s[:i] + name
 		}
 	}
 	s = strings.ReplaceAll(s, ". Совместное загружение зон A, B, C", "")
@@ -396,7 +419,7 @@ func snow692CompactSingle(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, str
 	var out []SnowLoadView
 	for _, v := range views {
 		found := false
-		if partial(v) {
+		if partial(v) && (len(v.Cases) == 0 || len(v.Cases[0].Boundary) == 0) {
 			for _, base := range views {
 				if partial(base) {
 					continue

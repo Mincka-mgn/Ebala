@@ -12,17 +12,43 @@ func snow691Common(s SnowCalc) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	p("Расчёт выполняем по разделу 10 и приложению Б СП 20.13330.2016 на горизонтальную проекцию покрытия. ")
-	p(fmt.Sprintf("Принимаем нормативный вес снегового покрова на земле Sg=%s кПа согласно исходным данным.", word68Number(s.Ground, 6)))
-	if s.JanuarySet || s.WinterWindSet {
-		p("Источник климатических параметров: " + snowClimateOrigin(s) + ".")
+	p(fmt.Sprintf("Принимаем нормативный вес снегового покрова на земле Sg=%s кПа согласно исходным данным.", word68Number(s.Ground, 3)))
+	if s.ClimateOrigin == "sp131" && s.ClimateReferencePlace != "" {
+		p("Климатические параметры по СП 131.13330.2025: " + s.ClimateReferencePlace + ".")
 	}
 	if m, ok := snowStandardPair(s); ok {
 		p("Два одинаковых соприкасающихся пролёта рассматриваем совместно. Для определения коэффициента сноса используем габариты всего покрытия.")
 		m.CE, m.CT = s.CE, s.CT
-		p(fmt.Sprintf("Для левого и правого пролётов применяются одинаковые коэффициенты: ce=%s, ct=%s.", word68Number(s.CE, 3), word68Number(s.CT, 3)))
+		p("Коэффициенты сноса и теплового режима одинаковы для обоих пролётов.")
 		b.WriteString(snow68B1Common(m))
 	} else {
 		b.WriteString(snow68B1Common(s))
+	}
+	if s.RightRoof != nil && s.RightRoof.Shape != "none" {
+		b.WriteString(snow693PairCoefficientText(s, snowReportViews(s)))
+	}
+	seenBoundary := map[string]bool{}
+	for _, c := range s.Cases {
+		if len(c.Boundary) == 0 {
+			continue
+		}
+		z := snowCaseCalc(s, c)
+		if word68Close(z.CE, s.CE) && word68Close(z.CT, s.CT) {
+			continue
+		}
+		key := fmt.Sprintf("%v:%g:%g", c.Boundary, z.CE, z.CT)
+		if seenBoundary[key] {
+			continue
+		}
+		seenBoundary[key] = true
+		p(fmt.Sprintf("Для дополнительного загружения%s принимаем ce=%s и ct=%s по пп. 10.6–10.10 СП.", snow694Suffix(c.Boundary), word68Number(z.CE, 3), word68Number(z.CT, 3)))
+	}
+	seenCE := map[string]bool{}
+	for _, c := range s.Cases {
+		if t := snow691RoundCE(s, c); t != "" && !seenCE[t] {
+			b.WriteString(t)
+			seenCE[t] = true
+		}
 	}
 	for _, c := range s.Cases {
 		if strings.Contains(c.Source, "Б.8") || strings.Contains(c.Source, "Б.3") {
@@ -41,7 +67,7 @@ func snow691RoundCE(s SnowCalc, c SnowCase) string {
 		return ""
 	}
 	var b strings.Builder
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	full := len(c.Polar) == 0 && c.Sector == nil
@@ -94,7 +120,7 @@ func snow691ShapeCommon(s SnowCalc) string {
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" && (snowGeneralPairApplied(s) || snowB7Applied(s)) {
 		l, r := snowPairParts(s)
 		var b strings.Builder
-		n := func(v float64) string { return word68Number(v, 6) }
+		n := func(v float64) string { return word68Number(v, 3) }
 		p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 		f := func(t string) { b.WriteString(word68Math(t)) }
 		p("Определяем общую ширину покрытия по фактическим пролётам.")
@@ -143,11 +169,11 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(x float64) string { return word68Number(x, 6) }
+	n := func(x float64) string { return word68Number(x, 3) }
 	title := strings.ToLower(c.Title + " " + c.LanternGroup)
 	partial := strings.Contains(title, "частичн") || strings.Contains(src, "10.4") || strings.Contains(src, "дополнительная проверка")
 	if snowB7Applied(s) && c.LocalRoof == nil {
-		p("Нормативное основание: " + snow692Text(snowNormReference(src)) + ".")
+		p("Расчёт двухпролётного покрытия выполняем по схеме Б.7 СП 20.13330.2016.")
 		l, r := snowPairParts(s)
 		if strings.Contains(title, "частичн") {
 			p("На выбранных участках сохраняем ординаты исходной схемы, за их пределами μ=0.")
@@ -167,13 +193,13 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 				}
 				switch {
 				case z == "B":
-					p(side + " с фонарём, зона B: μ=1 по Б.3.")
+					p(side + " с фонарём: в зоне B снеговая нагрузка равномерная, μ=1 по схеме Б.3.")
 				case !second && z == "A":
 					p(side + " с фонарём, зона A: μ=1 по рисунку Б.5, вариант 1.")
 				case !second && z == "C":
 					p(side + " с фонарём, зона C: на фонаре μ₁=" + word68Number(factors.mu1, 3) + ", по бокам μ₂=" + word68Number(factors.mu2, 3) + " (рисунок Б.5, вариант 1).")
 				case second && z == "A":
-					p(side + " с фонарём, зона A: на центральной полосе a+2b₁ коэффициент μ₃=" + word68Number(factors.mu3, 3) + ", на остальной части μ=1 (рисунок Б.5, вариант 2).")
+					p("Для " + strings.ToLower(side) + "а в зоне A принимаем повышенную снеговую нагрузку на участке расположения фонаря и прилегающих участках покрытия общей шириной a+2b₁. Согласно варианту 2 схемы Б.3 (рисунок Б.5), на этом участке μ₃=" + word68Number(factors.mu3, 3) + ", на остальной части μ=1.")
 				case second && z == "C":
 					p(side + " с фонарём, зона C: у боковых стенок μ₃=" + word68Number(factors.mu3, 3) + ", на фонаре μ=0, на остальной части μ=1 (рисунок Б.5, вариант 2).")
 				default:
@@ -186,7 +212,11 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 					p(side + " без фонаря: по Б.5 на двух скатах μ=0,6 и μ=1,4 с ориентацией по общей эпюре.")
 				}
 			} else {
-				p(side + " без фонаря: по Б.5/Б.6 исходный коэффициент μ=1.")
+				scheme, fig := "Б.5", "Б.8"
+				if x.Shape == "vault" {
+					scheme, fig = "Б.6", "Б.9"
+				}
+				p(side + " без фонаря: принимаем вариант 1 схемы " + scheme + " (рисунок " + fig + "), μ=1.")
 			}
 		}
 		return b.String(), true
@@ -201,7 +231,7 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" && c.LocalRoof == nil && !snowStandardPairApplied(s) && !snowGeneralPairApplied(s) && !snowB7Applied(s) {
 		return "", false
 	}
-	p("Нормативное основание: " + snowNormReference(src) + ".")
+	p("Расчёт по: " + snowNormReference(src) + ".")
 	switch local.Shape {
 	case "shed":
 		if strings.Contains(src, "вариант 2") {
@@ -298,11 +328,27 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 		}
 		switch variant {
 		case 1:
-			p("По таблице Б.2 коэффициент формы равен единице при местном уклоне не более 30°, нулю при уклоне от 60°; на промежуточном участке используем линейную зависимость.")
+			p("Коэффициент μ₁ определён в разделе симметричного распределения. В центре купола μ₁=1.")
+			if local.Rise > 0 && local.Span > 0 {
+				R := local.Span*local.Span/(8*local.Rise) + local.Rise/2
+				z := math.Min(local.Span/2, R)
+				alpha := math.Asin(z/R) * 180 / math.Pi
+				if local.Rise > local.Span/2 {
+					z = R
+					alpha = 90
+				}
+				f(fmt.Sprintf("α=arcsin@d{@f{%s}{%s}}=%s°", n(z), n(R), word68Number(alpha, 1)))
+				if alpha > 30 && alpha < 60 {
+					f(fmt.Sprintf("@s{μ}{1}=@f{60−%s}{30}=%s", word68Number(alpha, 1), n(snowRoofMu(alpha))))
+				} else {
+					f("@s{μ}{1}=" + n(snowRoofMu(alpha)))
+				}
+				p("Распределение коэффициента формы симметрично относительно центра покрытия.")
+			}
 		case 2:
 			p("Применяем пространственный закон (Б.10), ранее определённые Cr1 и r1, затем линейную интерполяцию по местному углу. Эпюра представляет меридиональный разрез при β=90°.")
 		case 3:
-			p("Для покрытия с препятствиями или защищённого от ветра применяем закон (Б.11); эпюра представляет меридиональный разрез при β=90°.")
+			p("Применяем ранее определённый закон по формуле (Б.11). Эпюра представляет меридиональный разрез при β=90°.")
 		}
 		if len(c.Polar) > 0 && (variant == 2 || variant == 3) && local.Rise > 0 && local.Span > 0 {
 			var q SnowPolarPoint
@@ -404,7 +450,7 @@ func snow691LanternDrift(s SnowCalc, c SnowCase) (string, bool) {
 				ep = append(ep, snowMuInterval(start+length, total, 1))
 			}
 			if snowNormSameProfile(ep, c.Intervals) {
-				return snowWordParagraph("По Б.7б длина снегопереноса со стороны смежного пролёта превышает 48 м. Верхний фонарь рассматриваем как стенку: перенос с фонаря в этом варианте не учитываем.") + word68Math("l′="+word68Number(length, 3)+" м") + snow693B8TextAt(w, v, "", start) + snowWordParagraph("Вне участка местного переноса μ=1."), true
+				return snowWordParagraph("По Б.7б длина снегопереноса со стороны смежного пролёта превышает 48 м. Верхний фонарь рассматриваем как стенку: перенос с фонаря в этом варианте не учитываем.") + word68Math("l′="+word68Number(length, 3)+" м") + snow693B8TextAt(w, v, "Местные снегоотложения у стенки фонаря.", start) + snowWordParagraph("Вне участка местного переноса μ=1."), true
 			}
 		}
 	} else {
@@ -463,10 +509,10 @@ func snow691LanternDrift(s SnowCalc, c SnowCase) (string, bool) {
 					if i == 1 {
 						offset += p.b + p.a
 					}
-					return snowWordParagraph("По примечанию 3 к Б.3 при ширине ската более 24 м и уклоне менее 15° рассматриваем дополнительный местный занос у стенки фонаря. Снег с фонаря в этом варианте не переносим.") + word68Math("b="+word68Number(p.b, 3)+" м") + snow693B8TextAt(w, v, "", offset) + snowWordParagraph("Вне участка местного переноса μ=1."), true
+					return snowWordParagraph("По примечанию 3 к Б.3 при ширине ската более 24 м и уклоне менее 15° рассматриваем дополнительный местный занос у стенки фонаря. Снег с фонаря в этом варианте не переносим.") + word68Math("b="+word68Number(p.b, 3)+" м") + snow693B8TextAt(w, v, "Местные снегоотложения у стенки фонаря.", offset) + snowWordParagraph("Вне участка местного переноса μ=1."), true
 				}
 			}
 		}
 	}
-	return snowWordParagraph("Нормативное основание: "+snowNormReference(c.Source)+".") + snowWordParagraph("Для воспроизводимого обоснования сохранённой местной эпюры требуется повторный расчёт: сопоставление с действующей геометрией не подтверждено."), true
+	return snowWordParagraph("Расчёт по: "+snowNormReference(c.Source)+".") + snowWordParagraph("Для воспроизводимого обоснования сохранённой местной эпюры требуется повторный расчёт: сопоставление с действующей геометрией не подтверждено."), true
 }

@@ -13,8 +13,8 @@ func snow68ConeMethod(s SnowCalc, c SnowCase, baseRef string) string {
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	eq := func(a, v string) { b.WriteString(snow68MainMath(a)); f(v) }
-	n := func(v float64) string { return word68Number(v, 6) }
-	p("Нормативное основание: " + snowNormReference(c.Source) + ".")
+	n := func(v float64) string { return word68Number(v, 3) }
+	p("Расчёт по: " + snowNormReference(c.Source) + ".")
 	lo, hi, partial := snowPartialSectorBounds(c)
 	if partial {
 		if c.Sector != nil {
@@ -38,11 +38,11 @@ func snow68ConeMethod(s SnowCalc, c SnowCase, baseRef string) string {
 		}
 		switch {
 		case a <= 30:
-			f("α=" + word68Number(a, 2) + "°≤30°; @s{μ}{1}=1")
+			f("α=" + word68Number(a, 1) + "°≤30°; @s{μ}{1}=1")
 		case a >= 60:
-			f("α=" + word68Number(a, 2) + "°≥60°; @s{μ}{1}=0")
+			f("α=" + word68Number(a, 1) + "°≥60°; @s{μ}{1}=0")
 		default:
-			eq("@s{μ}{1}=@f{60°−α}{30°}", fmt.Sprintf("@s{μ}{1}=@f{60−%s}{30}=%s", word68Number(a, 2), n(mu)))
+			eq("@s{μ}{1}=@f{60°−α}{30°}", fmt.Sprintf("@s{μ}{1}=@f{60−%s}{30}=%s", word68Number(a, 1), n(mu)))
 		}
 		return b.String()
 	}
@@ -58,10 +58,10 @@ func snow68ConeMethod(s SnowCalc, c SnowCase, baseRef string) string {
 	eq("r=@f{D}{2}", fmt.Sprintf("r=@f{%s}{2}=%s м", n(s.Span), n(r)))
 	if a <= 30 {
 		p("Поскольку 7° < α ≤ 30°, определяем максимальный коэффициент пространственного заноса Cr2 по формуле (Б.12). Угол под корнем выражаем в радианах.")
-		eq("@s{C}{r2}=2,15·@c{@f{α·π}{180}}", fmt.Sprintf("@s{C}{r2}=2,15·@c{@f{%s·π}{180}}=%s", word68Number(a, 2), n(C)))
+		eq("@s{C}{r2}=2,15·@c{@f{α·π}{180}}", fmt.Sprintf("@s{C}{r2}=2,15·@c{@f{%s·π}{180}}=%s", word68Number(a, 1), n(C)))
 	} else {
 		p("Поскольку 30° < α < 60°, определяем максимальный коэффициент пространственного заноса Cr2 по формуле (Б.13).")
-		eq("@s{C}{r2}=1,7·@f{30°}{α}", fmt.Sprintf("@s{C}{r2}=1,7·@f{30}{%s}=%s", word68Number(a, 2), n(C)))
+		eq("@s{C}{r2}=1,7·@f{30°}{α}", fmt.Sprintf("@s{C}{r2}=1,7·@f{30}{%s}=%s", word68Number(a, 1), n(C)))
 	}
 	p("Определяем коэффициент формы μ₂ в точке покрытия с радиальной координатой z и полярным углом β. На загруженной половине 0°≤β≤180°; за её пределами μ₂=0.")
 	eq("@s{μ}{2}@d{z;β}=@s{C}{r2}·@f{z}{r}·sinβ", fmt.Sprintf("@s{μ}{2}@d{z;β}=%s·@f{z}{%s}·sinβ", n(C), n(r)))

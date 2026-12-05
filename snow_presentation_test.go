@@ -275,8 +275,10 @@ func TestSnowAudit014StandardPairs(t *testing.T) {
 							t.Fatal("pair mismatch", shape, l, b, v, warm, a.CE, z.CE, a.CT, z.CT, len(a.Cases), len(z.Cases))
 						}
 						for i, c := range a.Cases {
-							if c.Title != z.Cases[i].Title || c.Source != z.Cases[i].Source || !snowNormSameProfile(c.Intervals, z.Cases[i].Intervals) {
-								t.Fatal("profile mismatch", shape, l, b, v, i)
+							q := z.Cases[i]
+							titleA, titleZ := strings.TrimSuffix(c.Title, snow694Suffix(c.Boundary)), strings.TrimSuffix(q.Title, snow694Suffix(q.Boundary))
+							if (len(c.Boundary) == 0) != (len(q.Boundary) == 0) || titleA != titleZ || c.Source != q.Source || !snowNormSameProfile(c.Intervals, q.Intervals) || !word68Close(snowCaseCalc(a, c).CE, snowCaseCalc(z, q).CE) || !word68Close(snowCaseCalc(a, c).CT, snowCaseCalc(z, q).CT) {
+								t.Fatal("profile mismatch", shape, l, b, v, i, c.Title, q.Title)
 							}
 						}
 						if snowLargeRoofWarning(a) != snowLargeRoofWarning(z) {

@@ -34,7 +34,7 @@ func Test068CommonPairWordSummary(t *testing.T) {
 			t.Fatal(e)
 		}
 		xml, _ := readSnowWord0655(t, p)
-		if !strings.Contains(xml, "Число вариантов снегового загружения: 2.") || strings.Contains(xml, "тот же алгоритм") || strings.Contains(xml, "не входят в число независимых загружений") {
+		if strings.Contains(xml, "Число вариантов снегового загружения: 2.") || strings.Contains(xml, "тот же алгоритм") || strings.Contains(xml, "не входят в число независимых загружений") {
 			t.Fatal("invalid common pair summary")
 		}
 	}
@@ -154,5 +154,20 @@ func Test068SnowNativeInputsAndLayout(t *testing.T) {
 	check("return without locality")
 	if get(snowGround) != prev {
 		t.Fatal(fmt.Sprintf("ground erased %q -> %q", prev, get(snowGround)))
+	}
+	snowSetSel(snowRoofLShape, 2)
+	set(snowRoofLSpan, "6")
+	set(snowRoofLLevel, "10")
+	snowSetSel(snowRoofLMode, 0)
+	set(snowRoofLValue, "-20,2")
+	r, err := snowReadRoofPart(snowRoofLShape, snowRoofLSpan, snowRoofLMode, snowRoofLValue, snowRoofLLevel)
+	if err != nil || r.Angle != -20.2 || r.Rise >= 0 {
+		t.Fatalf("negative slope: %+v %v", r, err)
+	}
+	snowSetSel(snowRoofLMode, 1)
+	set(snowRoofLValue, "-1,5")
+	r, err = snowReadRoofPart(snowRoofLShape, snowRoofLSpan, snowRoofLMode, snowRoofLValue, snowRoofLLevel)
+	if err != nil || r.Rise != -1.5 || r.resolvedAngle() >= 0 {
+		t.Fatalf("negative rise: %+v %v", r, err)
 	}
 }

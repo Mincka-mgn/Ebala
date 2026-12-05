@@ -29,7 +29,8 @@ func tempTableRow(values []string, widths []int) string {
 }
 func tempTableHeaderRow(values []string, widths []int) string {
 	row := tempTableRow(values, widths)
-	return strings.Replace(row, `<w:trPr><w:cantSplit/></w:trPr>`, `<w:trPr><w:cantSplit/><w:tblHeader w:val="true"/></w:trPr>`, 1)
+	row = strings.Replace(row, `<w:trPr><w:cantSplit/></w:trPr>`, `<w:trPr><w:cantSplit/><w:tblHeader w:val="true"/></w:trPr>`, 1)
+	return strings.ReplaceAll(row, `<w:p>`, `<w:p><w:pPr><w:keepNext/><w:jc w:val="center"/></w:pPr>`)
 }
 
 func exportTempWord(r TempReport, path string) error {

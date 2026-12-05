@@ -1,22 +1,24 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.3",
+    "reviewed_for":  "0.69.4",
     "files":  [
                   {
                       "file":  "snow_0691_report_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "B22D56841BB1660F3299A55D2B8DB970970D97926D21D3BF89BD23F126358BF4",
+                      "sha256":  "9A30334D07EC5617A48E80ECA7FE662EAE99C023F7352DE0C632F65869740546",
                       "tests":  [
                                     {"name": "Test0691DetailedSnowReports", "return_when": "Обязательная проверка развёрнутых снеговых отчётов."},
-                                    {"name": "Test0692ReportAudit", "return_when": "Обязательная проверка исправлений аудита 0.69.1."}
+                                    {"name": "Test0692ReportAudit", "return_when": "Обязательная проверка исправлений аудита 0.69.1."},
+                                    {"name": "Test0694BoundaryLoads", "return_when": "Boundary loading regression."},
+                                    {"name": "Test0694SignedAndReports", "return_when": "Signed slopes and boundary Word regression."}
                                 ]
                   },
                   {
                       "file":  "snow_068_final_ui_windows_test.go",
                       "build_tag":  "windows",
                       "group":  "active",
-                      "sha256":  "626D9A8878FE2E13753275E3424FC5BAAF96E5003A256326BE0506E3F38B5AF7",
+                      "sha256":  "03D2940C8B7DFC211240963BE3BAB2000C97F45E74C7E7C59CCC6B90BAD39B75",
                       "tests":  [
                                     {"name": "Test068CommonPairWordSummary", "return_when": "Обязательный штатный прогон Windows."},
                                     {"name": "Test068SnowNativeInputsAndLayout", "return_when": "Обязательный штатный прогон Windows."}
@@ -1908,7 +1910,7 @@
                       "file":  "snow_0655_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "BDB21FD69E5F7A1CBC997A78B4D6F3CEEA743BAF92795B348D3A0FE2063A2742",
+                      "sha256":  "D07F18C4A71C38034C5E501D23341CD414B48F8DC473601623DF0A09EE376509",
                       "tests":  [
                                     {
                                         "name":  "Test0655ParapetWordModes",
@@ -1928,7 +1930,7 @@
                       "file":  "snow_0656_word_ebala_test_experimental_test.go",
                       "build_tag":  "ebala_test_experimental",
                       "group":  "experimental",
-                      "sha256":  "5F2D4B916A8A1024E9F77BD8BD481ED12AE803F9E25AEB585FE9A98486AD0B1A",
+                      "sha256":  "7F8AAEA5EF831E693DF6ECD7C594964137C81B73F194C60A66926523F7E99BB4",
                       "tests":  [
                                     {
                                         "name":  "Test0656AllSnowWordModesDeferredExperimental",
@@ -1940,7 +1942,7 @@
                       "file":  "snow_0656_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "DD2B38143C0FE5FE72682AFD9D11DAE8CF102857F4FBDA68458F3B3FE8325313",
+                      "sha256":  "CDD65C725393098F332A49F96EEEA5D4B7B5E9799E471129C00B4D411E7D847D",
                       "tests":  [
                                     {
                                         "name":  "Test0656AllSnowWordModes",
@@ -2495,7 +2497,7 @@
                       "file":  "snow_norms_round_20261127_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "1192D1A681129AF925FAF4CA5CA8411847B00550C8EACEAE4DFD0DF3E38C2958",
+                      "sha256":  "F17A9C929DDAB2A5B6115BFA286B69C0EFF66C862BBA65D2C3B99E94D240C8AD",
                       "tests":  [
                                     {
                                         "name":  "TestNorms20261127DomeSectors",
@@ -2580,7 +2582,7 @@
                       "file":  "snow_presentation_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "4C926ECE5FD9BD06FA2A80F02528DBC4003D4CA1FBCBAA1DCF09632189851586",
+                      "sha256":  "2419EC100654AF56D6A592EB1CFB87A372912366D0831A9467794F8266A275E1",
                       "tests":  [
                                     {
                                         "name":  "TestSnow045B2MirrorOnlyInCalculation",
@@ -2620,7 +2622,7 @@
                       "file":  "snow_ridge_0672_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "B504787C126012E8CDDD143426C8C0AE201FEA9877CD3039B8F07AE625ED6875",
+                      "sha256":  "41802863FF61D15F7411A3DDEA31F1CC6020BBD22BE9F7901A13BF80709CCE16",
                       "tests":  [
                                     {
                                         "name":  "Test0672RidgePairs",
@@ -2636,7 +2638,7 @@
                       "file":  "snow_roofs_06514_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "B13ACD4D97936F2A58B3B2DBB83F5B3095FB0EC81B2947C56FE6CD4081A9D88D",
+                      "sha256":  "4A70BDD8A822EA3A0748C062C90D7604D55F074502D4B0787632821FD8B8DFFC",
                       "tests":  [
                                     {
                                         "name":  "Test06514Lantern",
@@ -2660,7 +2662,7 @@
                       "file":  "snow_round_06516_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "065029D0D229B612AFB45E8012DC91AFA861BB88CB09C68FAD29AAD5790DFCE6",
+                      "sha256":  "86138C4699D9BDE05FC38A749E2F5E9EE777C03C9DE7B98105CF262871C2013A",
                       "tests":  [
                                     {
                                         "name":  "Test06516ConeExact",

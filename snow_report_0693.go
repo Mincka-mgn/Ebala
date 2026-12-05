@@ -29,6 +29,9 @@ func snow693NumberViews(s SnowCalc, views []SnowLoadView) []SnowLoadView {
 		}
 		counters[prefix]++
 		name := snowCleanLoadName0664(snow692Title(v.Title))
+		if len(v.Cases) > 0 && len(v.Cases[0].Boundary) > 0 && !strings.Contains(name, "граничный уклон") {
+			name += snow694Suffix(v.Cases[0].Boundary)
+		}
 		name = strings.ReplaceAll(name, "Обязательная неравномерная", "Неравномерное")
 		name = strings.ReplaceAll(name, "Проверочная неравномерная", "Неравномерное")
 		name = strings.ReplaceAll(name, " (фаза 1)", " (положение 1)")
@@ -283,6 +286,9 @@ func snow693PairCoefficientText(s SnowCalc, views []SnowLoadView) string {
 					continue
 				}
 				z := snowCaseCalc(s, c)
+				if len(c.Boundary) > 0 || (word68Close(z.CE, s.CE) && word68Close(z.CT, s.CT)) {
+					continue
+				}
 				key := fmt.Sprintf("%d:%g:%g", side, z.CE, z.CT)
 				if seen[key] {
 					continue

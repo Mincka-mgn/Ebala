@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -216,7 +218,7 @@ func Test0692ReportAudit(t *testing.T) {
 	s.Ground = 1
 	s.GroundLocal = true
 	r := snow692GroundRows(s)
-	if len(r) != 2 || r[0][1] != "2" || !strings.Contains(r[1][1], "ручной") {
+	if len(r) != 1 || r[0][1] != "2" {
 		t.Fatal(r)
 	}
 	s.GroundLocal = false
@@ -276,4 +278,149 @@ func Test0692ReportAudit(t *testing.T) {
 	if strings.Contains(b, "=0·") || strings.Contains(b, "≈") {
 		t.Fatal("zero substitution or approximate sign")
 	}
+}
+
+func Test0694BoundaryLoads(t *testing.T) {
+	for _, tc := range []struct {
+		shape string
+		angle float64
+		extra bool
+	}{
+		{"mono", -30.4, true}, {"mono", 29.6, false}, {"mono", 59.7, false}, {"mono", 60.2, false},
+		{"gable", 14.7, true}, {"gable", 15.3, false}, {"gable", 40.3, true}, {"multi_gable", 29.7, true}, {"cone", 29.7, true},
+	} {
+		t.Run(fmt.Sprintf("%s_%g", tc.shape, tc.angle), func(t *testing.T) {
+			s := sampleSnow(tc.shape)
+			s.Angle = tc.angle
+			s.SlopeMode = "angle"
+			s.Span = 18
+			s.Width = 24
+			s.RoofHeight = 40
+			s.Count = 3
+			s.Exposed = false
+			s.WarmRoof = false
+			s.JanuarySet = true
+			s.JanuaryTemp = -10
+			base, e := snowComputeBase(s)
+			if e != nil {
+				t.Fatal(e)
+			}
+			z, e := SnowCompute(s)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if len(z.BoundaryWarnings) > 0 {
+				t.Fatal(z.BoundaryWarnings)
+			}
+			if z.Angle != base.Angle || z.Rise != base.Rise || len(z.Cases) < len(base.Cases) || !reflect.DeepEqual(z.Cases[:len(base.Cases)], base.Cases) {
+				t.Fatal("actual calculation modified")
+			}
+			if (len(z.Cases) > len(base.Cases)) != tc.extra {
+				t.Fatalf("base %d total %d; expected extra %v", len(base.Cases), len(z.Cases), tc.extra)
+			}
+			for _, c := range z.Cases[len(base.Cases):] {
+				if len(c.Boundary) == 0 || !snow694Positive(c) {
+					t.Fatal("invalid additional case")
+				}
+				for _, a := range c.Boundary {
+					if math.Abs(a.Actual-a.Limit) > .5000001 {
+						t.Fatal(a)
+					}
+				}
+			}
+			if tc.shape == "mono" && tc.angle == -30.4 && math.Abs(z.MaxMu(z.Cases[len(base.Cases)])-1) > 1e-8 {
+				t.Fatal("boundary mu should be 1")
+			}
+			if tc.shape == "gable" && tc.angle == 14.7 {
+				found := false
+				for _, c := range z.Cases[len(base.Cases):] {
+					if math.Abs(z.MaxMu(c)-1.25) < 1e-8 {
+						found = true
+					}
+				}
+				if !found {
+					t.Fatal("boundary variant 2 absent")
+				}
+			}
+		})
+	}
+}
+
+func Test0694SignedAndReports(t *testing.T) {
+	dir := t.TempDir()
+	if v := os.Getenv("EBALA_QA_0694"); v != "" {
+		dir = v
+	}
+	export := func(name string, s SnowCalc, zero, boundary bool) {
+		t.Helper()
+		z, e := SnowCompute(s)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if len(z.BoundaryWarnings) > 0 {
+			t.Fatal(z.BoundaryWarnings)
+		}
+		for _, mode := range []wordReportMode{wordReportBrief, wordReportFull} {
+			suffix := "_full"
+			if mode == wordReportBrief {
+				suffix = "_brief"
+			}
+			p := filepath.Join(dir, name+suffix+".docx")
+			if e = ExportSnowWordMode(z, p, mode); e != nil {
+				t.Fatal(e)
+			}
+			doc, imgs := readSnowWord0655(t, p)
+			if strings.Contains(doc, "Число вариантов снегового загружения:") || strings.Contains(doc, "Расчётные загружения и правила их совместного применения") {
+				t.Fatal("obsolete report summary")
+			}
+			if zero {
+				if len(imgs) != 0 || strings.Contains(doc, "<m:oMath") || !strings.Contains(doc, "Снеговая нагрузка на покрытие не учитывается") {
+					t.Fatal("invalid zero roof report")
+				}
+			}
+			if boundary {
+				if !strings.Contains(doc, "граничный уклон") || !strings.Contains(doc, "рекомендуется проверить") || strings.Contains(doc, "требуется повторный расчёт") {
+					t.Fatal("invalid boundary report")
+				}
+			}
+		}
+	}
+	for _, a := range []float64{-20, 20} {
+		for _, b := range []float64{-20, 20} {
+			s := sampleSnow("mono")
+			s.Angle = a
+			s.SlopeMode = "angle"
+			s.Span = 6
+			s.Width = 24
+			s.RoofHeight = 10
+			s.Exposed = false
+			rise := 6 * math.Tan(20*math.Pi/180)
+			if a < 0 {
+				s.RoofHeight += rise
+			}
+			rh := 10.
+			if b > 0 {
+				rh += rise
+			}
+			s.RightRoof = &SnowRoofPart{Shape: "mono", Span: 6, Width: 24, Angle: b, SlopeMode: "angle", RoofHeight: rh}
+			z, e := SnowCompute(s)
+			if e != nil {
+				t.Fatal(e)
+			}
+			l, r := snowPairParts(z)
+			if l.resolvedAngle() != a || r.resolvedAngle() != b || math.Abs(snowEdgeAtAbutment(l, true)-10) > 1e-8 || math.Abs(snowEdgeAtAbutment(r, false)-10) > 1e-8 {
+				t.Fatalf("incorrect signed geometry: %+v %+v", l, r)
+			}
+			export(fmt.Sprintf("mono_pair_%g_%g", a, b), s, false, false)
+		}
+	}
+	s := sampleSnow("mono")
+	s.Angle = -30.4
+	s.SlopeMode = "angle"
+	s.RoofHeight = 40
+	s.Exposed = false
+	export("mono_negative_boundary", s, false, true)
+	s.Angle = 60.2
+	s.RoofHeight = 40
+	export("mono_zero", s, true, false)
 }

@@ -91,7 +91,7 @@ func Test0655ParapetWordModes(t *testing.T) {
 			t.Fatalf("missing shared result %q", term)
 		}
 	}
-	for _, term := range []string{"Нормативное основание:", "По (Б.5):", "Определяем ширину зоны по формуле (Б.6)", "В принятой расчётной трактовке Б.13(в)"} {
+	for _, term := range []string{"Расчёт по:", "По (Б.5):", "Определяем ширину зоны по формуле (Б.6)", "В принятой расчётной трактовке Б.13(в)"} {
 		if strings.Contains(a, term) || !strings.Contains(b, term) {
 			t.Fatalf("wrong detail %q", term)
 		}

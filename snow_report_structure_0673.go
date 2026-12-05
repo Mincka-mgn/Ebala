@@ -113,6 +113,12 @@ func snowWordViews0673(s SnowCalc, views []SnowLoadView, root string) []snowWord
 		}
 	}
 	out := make([]snowWordView0673, 0, len(views))
+	if paired && len(groups[0].items) == 0 && len(groups[1].items) == 0 {
+		for i, v := range groups[2].items {
+			out = append(out, snowWordView0673{View: v, Number: fmt.Sprintf("%s.%d", root, i+1)})
+		}
+		return out
+	}
 	n := 0
 	for _, g := range groups {
 		if len(g.items) == 0 {

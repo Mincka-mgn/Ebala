@@ -118,7 +118,7 @@ func snow68ConeTables(s SnowCalc, c SnowCase) (string, bool) {
 			heads := []string{"z, м / β"}
 			widths := []int{1450}
 			for _, a := range angles[start:end] {
-				heads = append(heads, word68Number(a, 2)+"°")
+				heads = append(heads, word68Number(a, 1)+"°")
 				widths = append(widths, 8050/(end-start))
 			}
 			rows := [][]string{}

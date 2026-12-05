@@ -54,7 +54,7 @@ func snow691StepDerivation(s SnowCalc, c SnowCase) (string, bool) {
 			}
 		}
 	}
-	return snowWordParagraph("Нормативное основание: "+snowNormReference(c.Source)+".") + snowWordParagraph("Сохранённые ординаты не совпадают с проверяемой схемой Б.8; для воспроизводимого обоснования требуется повторный расчёт."), true
+	return snowWordParagraph("Расчёт по: "+snowNormReference(c.Source)+".") + snowWordParagraph("Сохранённые ординаты не совпадают с проверяемой схемой Б.8; для воспроизводимого обоснования требуется повторный расчёт."), true
 }
 func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 	return snow693B8TextAt(s, v, zone, 0)
@@ -64,15 +64,21 @@ func snow693B8TextAt(s SnowCalc, v snowB8Result, zone string, x0 float64) string
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	eq := func(a, t string) { b.WriteString(snow68MainMath(a)); f(t) }
-	n := func(x float64) string { return word68Number(x, 6) }
+	n := func(x float64) string { return word68Number(x, 3) }
 	u, d := s.stepRoofs()
 	gu, gd := snowTransportDefault(u), snowTransportDefault(d)
-	p("Нормативное основание: Б.8 СП 20.13330.2016, рисунок Б.11, формулы (Б.5), (Б.6). Снеговой мешок является самостоятельным загружением нижнего покрытия (его не требуется прибавлять к другим эпюрам нижнего покрытия).")
+	p("Расчёт по: Б.8 СП 20.13330.2016, рисунок Б.11, формулы (Б.5), (Б.6). Снеговой мешок является самостоятельным загружением нижнего покрытия (его не требуется прибавлять к другим эпюрам нижнего покрытия).")
 	if zone != "" {
 		p(zone)
 	}
-	p("Проверяем перепад h и разрыв δ между покрытиями.")
-	f(fmt.Sprintf("h=%s м≥@f{@s{S}{0}}{2}=@f{%s}{2}=%s м; δ=%s м≤1,5 м", n(v.h), n(s.Ground), n(s.Ground/2), n(s.StepGap)))
+	p("Проверяем перепад высот h между покрытиями.")
+	if s.StepGap > 0 {
+		p("Учитываем разрыв между покрытиями.")
+	}
+	f(fmt.Sprintf("h=%s м≥@f{@s{S}{0}}{2}=@f{%s}{2}=%s м", n(v.h), n(s.Ground), n(s.Ground/2)))
+	if s.StepGap > 0 {
+		f(fmt.Sprintf("δ=%s м≤1,5 м", n(s.StepGap)))
+	}
 	p("Определяем расчётные длины снегопереноса l′₁ и l′₂ и доли снега m₁ и m₂, переносимого ветром к перепаду высот с верхнего и нижнего покрытий соответственно (Б.8, б), в)).")
 	for i, x := range []struct {
 		roof      SnowRoofPart
@@ -80,11 +86,16 @@ func snow693B8TextAt(s SnowCalc, v snowB8Result, zone string, x0 float64) string
 		l, m, sum float64
 	}{{u, gu, v.l1, v.m1, v.contrib1}, {d, gd, v.l2, v.m2, v.contrib2}} {
 		k := fmt.Sprint(i + 1)
-		p(fmt.Sprintf("Покрытие %s: %s, размер вдоль переноса %s м, уклон %s°.", k, snowShapeTitle(x.roof.Shape), n(x.roof.Span), word68Number(x.roof.resolvedAngle(), 2)))
+		if i == 0 && s.Shape == "wall" && strings.Contains(zone, "фонаря") && x.sum == 0 {
+			p("При определении местных снегоотложений у фонаря снегопереносом с покрытия фонаря пренебрегаем. Принимаем l′₁=0 и m₁l′₁=0.")
+			continue
+		}
+		p(fmt.Sprintf("Покрытие %s: %s, размер вдоль переноса %s м, уклон %s°.", k, snowShapeTitle(x.roof.Shape), n(x.roof.Span), word68Number(x.roof.resolvedAngle(), 1)))
 		if x.g.HasObstacle {
 			p(fmt.Sprintf("Расстояние до препятствия %s м, его высота %s м. Учитываем сокращение длины переноса по Б.8 и расположение продольного участка.", n(x.g.ObstacleDistance), n(x.g.ObstacleHeight)))
 		}
 		length := snowTransportLength(x.roof, x.g)
+
 		if i == 0 && s.Shape == "wall" {
 			p("Верхнее покрытие отсутствует, поэтому длина переноса равна нулю.")
 		} else {
@@ -194,7 +205,10 @@ func snow693B8TextAt(s SnowCalc, v snowB8Result, zone string, x0 float64) string
 	default:
 		eq("@s{μ}{1}=max@d{0,2;@f{@s{l′}{2}−0,5@s{μ}{max}b}{@s{l′}{2}−0,5b}}", fmt.Sprintf("@s{μ}{1}=max@d{0,2;@f{%s−0,5·%s·%s}{%s−0,5·%s}}=%s", n(v.l2), n(v.peak), n(v.b), n(v.l2), n(v.b), n(v.bg)))
 	}
-	p("Определяем коэффициент формы μ в пределах снегового мешка. Координата x соответствует координате на эпюре. Разрыв не входит в площадь нижнего покрытия.")
+	p("Определяем изменение коэффициента формы μ по мере удаления от стенки.")
+	if s.StepGap > 0 {
+		p("Разрыв не входит в площадь нижнего покрытия.")
+	}
 	end := math.Min(d.Span, v.b-s.StepGap)
 	beginMu := v.peak + (v.bg-v.peak)*s.StepGap/v.b
 	endMu := v.peak + (v.bg-v.peak)*(s.StepGap+end)/v.b
@@ -223,7 +237,7 @@ func snow693B8TextAt(s SnowCalc, v snowB8Result, zone string, x0 float64) string
 func snow691Loads(s SnowCalc, c SnowCase) string {
 	s = snowCaseCalc(s, c)
 	var b strings.Builder
-	n := func(v float64) string { return word68Number(v, 6) }
+	n := func(v float64) string { return word68Number(v, 3) }
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	values := []float64{}

@@ -177,7 +177,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		{"Размер вдоль снегопереноса L, м", word68Number(s.Span, 3)},
 		{"Размер поперёк снегопереноса B, м", word68Number(s.Width, 3)},
 		{"Высота парапета h, м", word68Number(s.H, 3)},
-		{"Угол наклона покрытия α, °", word68Number(s.Angle, 2)},
+		{"Угол наклона покрытия α, °", word68Number(s.Angle, 1)},
 		{"Снеговой район", s.SiteLabel()},
 		{"Sg, кПа", word68Number(s.Ground, 3)},
 		{"ce / ct / γf", word68Number(s.CE, 3) + " / " + word68Number(s.CT, 3) + " / " + word68Number(s.Gamma, 3)},
@@ -207,10 +207,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 	resultSection := snowWordResultSection0673(mode)
 	if brief {
 		heading(resultSection + ". Результаты расчёта")
-	} else {
-		heading("3.1. Расчётные загружения и правила их совместного применения")
 	}
-	para(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views)))
 	para("Нагрузки отнесены к горизонтальной проекции. Варианты независимые; между собой не суммируются. Определяющий вариант устанавливается по результатам расчёта конструкций.")
 	if status := snowParapetStatus(s); status != "" {
 		para(status)
@@ -227,7 +224,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		}
 
 		if !brief {
-			para("Нормативное основание: " + snowNormReference(c.Source) + ".")
+			para("Расчёт по: " + snowNormReference(c.Source) + ".")
 			b.WriteString(snowParapetCase068(s, c))
 		} else if !snowParapetWordCurrent(s, c) {
 			para("Сохранённый расчёт; для актуализации методики требуется повторный расчёт.")

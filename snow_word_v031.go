@@ -30,12 +30,12 @@ func snowWordCoefTrace(s SnowCalc) []string {
 		"В эпюрах подписи читаются так: чёрная нормативная (красная расчётная / зелёная пониженная), кПа. Например: 2,20 (3,08/1,10). Размеры в метрах.",
 	}
 	if s.JanuarySet {
-		o = append(o, "Средняя температура января T = "+decimalInput(s.JanuaryTemp, 2)+" °C; источник: "+snowClimateOrigin(s)+".")
+		o = append(o, "Средняя температура января T = "+decimalInput(s.JanuaryTemp, 2)+" °C.")
 	} else {
 		o = append(o, "Средняя температура января не задана; снижение снеговой нагрузки по условиям температуры не производится.")
 	}
 	if s.WinterWindSet {
-		o = append(o, "Средняя скорость ветра холодного периода V = "+decimalInput(s.WinterWind, 2)+" м/с; источник: "+snowClimateOrigin(s)+".")
+		o = append(o, "Средняя скорость ветра холодного периода V = "+decimalInput(s.WinterWind, 2)+" м/с.")
 	} else {
 		o = append(o, "Средняя скорость ветра холодного периода не задана.")
 	}
@@ -108,17 +108,17 @@ func snowWordCoefTrace(s SnowCalc) []string {
 }
 func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 	if c.StepDrift {
-		return []string{"Нормативное основание: " + snowNormReference(c.Source) + ".", c.Note}
+		return []string{"Расчёт по: " + snowNormReference(c.Source) + ".", c.Note}
 	}
 	if snowGeneralPairApplied(s) || snowB7Applied(s) {
-		return []string{"Нормативное основание: " + snowNormReference(c.Source) + ".", c.Note}
+		return []string{"Расчёт по: " + snowNormReference(c.Source) + ".", c.Note}
 	}
 	if snowStandardPairApplied(s) {
 		m, _ := snowStandardPair(s)
 		s = m
 	}
 	s = snowCaseCalc(s, c)
-	source := "Нормативное основание: " + snowNormReference(c.Source) + "."
+	source := "Расчёт по: " + snowNormReference(c.Source) + "."
 	if showTitle {
 		source += " Схема «" + c.Title + "»."
 	}

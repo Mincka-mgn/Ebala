@@ -23,23 +23,26 @@ type SnowPolarPoint struct {
 	Zone   int     `json:"zone,omitempty"`
 }
 type SnowCase struct {
-	Title         string           `json:"title"`
-	Source        string           `json:"source"`
-	Note          string           `json:"note,omitempty"`
-	Intervals     []SnowInterval   `json:"intervals"`
-	Polar         []SnowPolarPoint `json:"polar,omitempty"`
-	PeakMu        float64          `json:"peak_mu,omitempty"`
-	Cross         []SnowInterval   `json:"cross_intervals,omitempty"`
-	LanternGroup  string           `json:"lantern_group,omitempty"`
-	LanternZone   string           `json:"lantern_zone,omitempty"`
-	RoofGroup     string           `json:"roof_group,omitempty"`
-	LocalRoof     *SnowRoofPart    `json:"local_roof,omitempty"`
-	StepDrift     bool             `json:"step_drift,omitempty"`
-	CaseCE        *float64         `json:"case_ce,omitempty"`
-	Sector        *SnowSector      `json:"sector,omitempty"`
-	PlanMask      *SnowPlanMask    `json:"plan_mask,omitempty"`
-	PlanRegions   []SnowPlanRegion `json:"plan_regions,omitempty"`
-	IntervalsRole string           `json:"intervals_role,omitempty"`
+	Title         string              `json:"title"`
+	Source        string              `json:"source"`
+	Note          string              `json:"note,omitempty"`
+	Intervals     []SnowInterval      `json:"intervals"`
+	Polar         []SnowPolarPoint    `json:"polar,omitempty"`
+	PeakMu        float64             `json:"peak_mu,omitempty"`
+	Cross         []SnowInterval      `json:"cross_intervals,omitempty"`
+	LanternGroup  string              `json:"lantern_group,omitempty"`
+	LanternZone   string              `json:"lantern_zone,omitempty"`
+	RoofGroup     string              `json:"roof_group,omitempty"`
+	LocalRoof     *SnowRoofPart       `json:"local_roof,omitempty"`
+	StepDrift     bool                `json:"step_drift,omitempty"`
+	CaseCE        *float64            `json:"case_ce,omitempty"`
+	CaseCT        *float64            `json:"case_ct,omitempty"`
+	Boundary      []SnowBoundaryAngle `json:"boundary_angles,omitempty"`
+	BoundaryRoof  *SnowRoofPart       `json:"boundary_roof,omitempty"`
+	Sector        *SnowSector         `json:"sector,omitempty"`
+	PlanMask      *SnowPlanMask       `json:"plan_mask,omitempty"`
+	PlanRegions   []SnowPlanRegion    `json:"plan_regions,omitempty"`
+	IntervalsRole string              `json:"intervals_role,omitempty"`
 }
 type SnowRoofPart struct {
 	Shape             string                 `json:"shape,omitempty"`  // flat, mono, gable, vault
@@ -152,6 +155,7 @@ type SnowCalc struct {
 	WarmRoof               bool                   `json:"warm_roof_with_draining,omitempty"`
 	RidgeEquipment         bool                   `json:"ridge_equipment,omitempty"`
 	Cases                  []SnowCase             `json:"cases,omitempty"`
+	BoundaryWarnings       []string               `json:"boundary_warnings,omitempty"`
 }
 
 const snowNormSource = "СП 20.13330.2016"
@@ -1141,6 +1145,16 @@ func snowRoofGradient(s SnowCalc) float64 {
 }
 func (s SnowCalc) ReducedApplicable() bool { return s.JanuarySet && s.JanuaryTemp <= -5 }
 func SnowCompute(s SnowCalc) (SnowCalc, error) {
+	z, e := snowComputeBase(s)
+	if e != nil {
+		return z, e
+	}
+	cases, warnings := snow694BoundaryCases(z)
+	z.Cases = cases
+	z.BoundaryWarnings = warnings
+	return z, nil
+}
+func snowComputeBase(s SnowCalc) (SnowCalc, error) {
 	if s.RoofAssembly != nil {
 		return snowAssemblyCompute(s)
 	}
@@ -1238,6 +1252,7 @@ func (s SnowCalc) FormulaLines() []string {
 			lines = append(lines, w)
 		}
 	}
+	lines = append(lines, s.BoundaryWarnings...)
 	return lines
 }
 func yesSnow(ok bool) string {

@@ -153,7 +153,7 @@ func snowCompactReport(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, string
 	var rows []row
 	var out []SnowLoadView
 	isPartial := func(v SnowLoadView) bool {
-		return len(v.Cases) > 0 && strings.Contains(strings.ToLower(v.Title+" "+v.Cases[0].Title+" "+v.Cases[0].LanternGroup), "частичн")
+		return len(v.Cases) > 0 && len(v.Cases[0].Boundary) == 0 && strings.Contains(strings.ToLower(v.Title+" "+v.Cases[0].Title+" "+v.Cases[0].LanternGroup), "частичн")
 	}
 	boundaries := func(c SnowCase) []float64 {
 		var points []float64

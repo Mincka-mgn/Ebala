@@ -155,6 +155,13 @@ func Test06514MultiGable(t *testing.T) {
 		for _, angle := range []float64{0, 14.99, 15, 15.01, 19.99, 20, 20.01, 29.99, 30, 30.01, 60, 75} {
 			s.Angle = angle
 			got := qaRoof(t, s)
+			var factual []SnowCase
+			for _, c := range got.Cases {
+				if len(c.Boundary) == 0 {
+					factual = append(factual, c)
+				}
+			}
+			got.Cases = factual
 			qaRoofMu(t, got.Cases[0], 1, 1)
 			uneven := qaFindRoofCases(got, "Неравномерная (вариант")
 			if (len(uneven) == 1) != (angle >= 15) {

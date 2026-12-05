@@ -51,10 +51,7 @@ func Test0656AllSnowWordModes(t *testing.T) {
 			b, bi := readSnowWord0655(t, long)
 			views := snowReportViews(out)
 			reportViews, maskTable := snowCompactReport(out, snow693NumberViews(out, views))
-			count := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
-			if out.RightRoof != nil && out.RightRoof.Shape != "none" {
-				count = "Расчётные загружения"
-			}
+
 			for docIndex, doc := range []string{a, b} {
 				root := []string{"3", "4"}[docIndex]
 				for _, head := range []string{"1. Общие положения", "2. Исходные данные", root + ". Результаты расчёта"} {
@@ -65,10 +62,10 @@ func Test0656AllSnowWordModes(t *testing.T) {
 				if (docIndex == 1) != strings.Contains(doc, ">3. Методика расчёта</w:t>") {
 					t.Fatal("wrong report detail structure")
 				}
-				if !strings.Contains(doc, count) {
-					t.Fatalf("missing load count %q", count)
+				if strings.Contains(doc, "Число вариантов снегового загружения:") {
+					t.Fatal("obsolete count")
 				}
-				start := strings.Index(doc, count)
+				start := strings.Index(doc, root+". Результаты расчёта")
 				var groupCounts [3]int
 				for i, view := range views {
 					expected := fmt.Sprintf("Загружение %d. ", i+1)
@@ -127,7 +124,7 @@ func Test0656AllSnowWordModes(t *testing.T) {
 			if len(a) >= len(b) {
 				t.Fatal("brief not shorter")
 			}
-			if strings.Contains(a, "Нормативное основание:") || !strings.Contains(b, "Нормативное основание:") {
+			if strings.Contains(a, "Расчёт по:") || !strings.Contains(b, "Расчёт по:") {
 				t.Fatal("wrong detail")
 			}
 			if strings.Contains(b, "в Excel") || strings.Contains(a, "в Excel") {
