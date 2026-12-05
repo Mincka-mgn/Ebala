@@ -9,7 +9,7 @@ import (
 
 // All values are read from the saved model. This helper never changes a case.
 func snow68ConeTables(s SnowCalc, c SnowCase) (string, bool) {
-	if s.Shape != "cone" || len(c.Polar) == 0 {
+	if (s.Shape != "cone" && s.Shape != "dome") || len(c.Polar) == 0 {
 		return "", false
 	}
 	s = snowCaseCalc(s, c)

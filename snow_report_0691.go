@@ -61,7 +61,7 @@ func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	eq := func(a, t string) { b.WriteString(snow68MainMath(a)); f(t) }
-	n := func(x float64) string { return word68Number(x, 3) }
+	n := func(x float64) string { return word68Number(x, 6) }
 	u, d := s.stepRoofs()
 	gu, gd := snowTransportDefault(u), snowTransportDefault(d)
 	p("Нормативное основание: Б.8 СП 20.13330.2016, рисунок Б.11, формулы (Б.5), (Б.6). Снеговой мешок является самостоятельным загружением нижнего покрытия.")
@@ -105,7 +105,11 @@ func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 				k2 = 1
 				p("При обратном уклоне принимаем множитель по уклону равным единице.")
 			}
-			p("При ширине нижнего покрытия менее 21 м коэффициент переноса определяется с учётом ширины, направления и уклона.")
+			p("По Б.8(в), рисунок Б.11б, a — ширина нижнего покрытия поперёк направления снегопереноса, β — продольный уклон по направлению от перепада, φ — уклон в поперечном сечении 1–1. Для кровли с постоянным профилем вдоль здания поперечный уклон равен нулю, даже при ненулевом уклоне ската в направлении переноса.")
+			p(fmt.Sprintf("a=%s м; β=%s°; φ=%s°.", n(d.Width), n(gd.Beta), n(gd.Phi)))
+			f(fmt.Sprintf("@s{k}{1}=@r{@f{%s}{21}}=%s", n(d.Width), n(math.Sqrt(d.Width/21))))
+			f(fmt.Sprintf("@s{k}{2}= %s", n(k2)))
+			f(fmt.Sprintf("@s{k}{3}=max@d{0,3;1−@f{%s}{30}}=%s", n(gd.Phi), n(math.Max(.3, 1-gd.Phi/30))))
 			eq("@s{m}{2}=max@d{0,1;0,5·@r{@f{B}{21}}·@s{k}{2}·max@d{0,3;1−@f{φ}{30}}}", fmt.Sprintf("@s{m}{2}=max@d{0,1;0,5·@r{@f{%s}{21}}·%s·max@d{0,3;1−@f{%s}{30}}}=%s", n(d.Width), n(k2), n(gd.Phi), n(x.m)))
 		} else if len(x.g.Profiles) > 0 {
 			p("При неоднородном профиле складываем вклады отдельных участков с их коэффициентами переноса.")
@@ -173,7 +177,7 @@ func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 func snow691Loads(s SnowCalc, c SnowCase) string {
 	s = snowCaseCalc(s, c)
 	var b strings.Builder
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	values := []float64{}

@@ -15,7 +15,7 @@ func snow68B1Method(s SnowCalc, c SnowCase, brief bool) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	source := c.Source
 	note1 := strings.Contains(source, "примечание 1")
 	note2 := strings.Contains(source, "примечание 2")
@@ -112,7 +112,7 @@ func snow68B1Common(s SnowCalc) string {
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	eq := func(a, v string) { b.WriteString(snow68MainMath(a)); f(v) }
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	paired := s.RightRoof != nil && s.RightRoof.Shape != "none"
 	p("Определяем коэффициент сноса снега ce по пп. 10.5–10.9 СП 20.13330.2016.")
 	current := SnowEnvironment(s)
@@ -165,8 +165,8 @@ func snow68B1Common(s SnowCalc) string {
 			}
 			small, large := math.Min(length, s.Width), math.Max(length, s.Width)
 			lc := math.Min(100, 2*small-small*small/large)
-			p(fmt.Sprintf("Покрытие открыто для ветра, тип местности %s; температура января %s °C, средняя скорость ветра %s м/с. Определяем характерный размер покрытия по п. 10.7, где b и L — меньший и больший размеры в плане.", s.Terrain, word68Number(s.JanuaryTemp, 1), n(s.WinterWind)))
-			eq("@s{l}{c}=min@d{100;2b−@f{@p{b}{2}}{L}}", fmt.Sprintf("@s{l}{c}=min@d{100;2·%s−@f{@p{%s}{2}}{%s}}=%s м", n(small), n(small), n(large), n(lc)))
+			p(fmt.Sprintf("Покрытие открыто для ветра, тип местности %s; температура января %s °C, средняя скорость ветра %s м/с. Определяем характерный размер покрытия по п. 10.7, где b и Lmax — меньший и больший габариты в плане.", s.Terrain, word68Number(s.JanuaryTemp, 1), n(s.WinterWind)))
+			eq("@s{l}{c}=min@d{100;2b−@f{@p{b}{2}}{@s{L}{max}}}", fmt.Sprintf("@s{l}{c}=min@d{100;2·%s−@f{@p{%s}{2}}{%s}}=%s м", n(small), n(small), n(large), n(lc)))
 			heights := []float64{5, 10, 20, 40, 60, 80, 100, 150, 200, 250, 300}
 			vals := []float64{.5, .65, .85, 1.1, 1.3, 1.45, 1.6, 1.9, 2.1, 2.3, 2.5}
 			if s.Terrain == "А" {
@@ -240,7 +240,7 @@ func snow68B1Common(s SnowCalc) string {
 
 func snow68B1Load(s SnowCalc, c SnowCase) string {
 	var b strings.Builder
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	// All B.1 epures are piecewise constant. Repeated equal ordinates
 	// share the calculation, but every distinct value is explicitly evaluated.
 	values := []float64{}

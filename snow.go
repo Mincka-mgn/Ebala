@@ -387,6 +387,9 @@ func snowParamsValid(s SnowCalc) error {
 			return err
 		}
 	}
+	if (s.Shape == "cone" || s.Shape == "dome") && snowAbove(s.Rise, s.RoofHeight) {
+		return fmt.Errorf("Высота вершины H должна быть не меньше подъёма кровли f (H ≥ f)")
+	}
 	if s.Shape == "dome" {
 		if s.Rise <= 0 || s.Rise >= s.Span {
 			return fmt.Errorf("Для сферического купола требуется 0 < f < D")

@@ -68,14 +68,17 @@ func Test0691DetailedSnowReports(t *testing.T) {
 	s.SkylightWidth = 6
 	s.H = .5
 	s.Ground = 3
+	s.GroundLocal = true
 	s.Angle = 5
 	items = append(items, item{"07 Низкий фонарь - альтернативные схемы", s, nil})
 	s = base("cone")
+	s.RoofHeight = 24
 	s.Span = 80
 	s.Width = 80
 	s.Angle = 25
 	items = append(items, item{"08 Коническая крыша - пространственное загружение", s, []string{"10.8"}})
 	s = base("dome")
+	s.RoofHeight = 24
 	s.Span = 80
 	s.Width = 80
 	s.Rise = 18
@@ -87,6 +90,7 @@ func Test0691DetailedSnowReports(t *testing.T) {
 	s.Width = 30
 	s.H = 2
 	s.Ground = 1
+	s.GroundLocal = true
 	items = append(items, item{"10 Парапет - местный снеговой мешок", s, nil})
 	s = base("gable")
 	s.Angle = 30
@@ -147,7 +151,7 @@ func Test0691DetailedSnowReports(t *testing.T) {
 					t.Fatal("different epure", k)
 				}
 			}
-			at, bt := tables.FindAllString(a, -1), tables.FindAllString(b, -1)
+			at, bt := tables.FindAllString(a, -1), snow692ResultTables(tables.FindAllString(b, -1))
 			if len(at) != len(bt) {
 				t.Fatal("different table count", len(at), len(bt))
 			}
@@ -177,5 +181,82 @@ func Test0691DetailedSnowReports(t *testing.T) {
 		if e := os.WriteFile(filepath.Join(dir, "Содержание.txt"), []byte("\xef\xbb\xbf"+index.String()), 0644); e != nil {
 			t.Fatal(e)
 		}
+	}
+}
+
+func snow692ResultTables(a []string) []string {
+	var b []string
+	for _, v := range a {
+		if !strings.Contains(v, "μ (расчёт нагрузок)") {
+			b = append(b, v)
+		}
+	}
+	return b
+}
+
+func Test0692ReportAudit(t *testing.T) {
+	for _, shape := range []string{"cone", "dome"} {
+		s := sampleSnow(shape)
+		s.Span = 80
+		s.Width = 80
+		s.Angle = 25
+		s.Rise = 18
+		s.SlopeMode = "height"
+		s.RoofHeight = 10
+		if _, e := SnowCompute(s); e == nil {
+			t.Fatal(shape, "accepted H<f")
+		}
+		s.RoofHeight = 30
+		if _, e := SnowCompute(s); e != nil {
+			t.Fatal(shape, e)
+		}
+	}
+	s := sampleSnow("flat")
+	s.Region = "IV"
+	s.Ground = 1
+	s.GroundLocal = true
+	r := snow692GroundRows(s)
+	if len(r) != 2 || r[0][1] != "2" || !strings.Contains(r[1][1], "ручной") {
+		t.Fatal(r)
+	}
+	s.GroundLocal = false
+	if !strings.Contains(snow692GroundRows(s)[1][1], "не сохранено") {
+		t.Fatal("invented source")
+	}
+	s.Ground = 2
+	if !strings.Contains(snow692GroundRows(s)[1][1], "Соответствует") {
+		t.Fatal("regional source")
+	}
+	s = sampleSnow("multi_gable")
+	s.Count = 3
+	s.Angle = 35
+	s.SlopeMode = "angle"
+	z, e := SnowCompute(s)
+	if e != nil {
+		t.Fatal(e)
+	}
+	v := snowReportViews(z)
+	w, mask := snowCompactReport(z, v)
+	if len(w) >= len(v) || mask == "" {
+		t.Fatal("partial compaction failed")
+	}
+	for _, p := range v {
+		if !strings.Contains(strings.ToLower(p.Title), "частичн") {
+			continue
+		}
+		for _, base := range w {
+			if m, ok := snow692Mask(z, base, p); ok {
+				for i, c := range p.Cases {
+					if !snowNormSameProfile(c.Intervals, snowNormMaskedProfile(base.Cases[i].Intervals, m)) {
+						t.Fatal("mask does not recover source")
+					}
+				}
+				break
+			}
+		}
+	}
+	b := snow692LoadMethod(z, v)
+	if strings.Contains(b, "=0·") || strings.Contains(b, "≈") {
+		t.Fatal("zero substitution or approximate sign")
 	}
 }

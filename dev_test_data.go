@@ -219,6 +219,9 @@ func devSnowExample(shape, right string, n int, r *rand.Rand) (SnowCalc, int) {
 			s.RoofHeight = math.Max(s.RoofHeight, s.Rise+3)
 		}
 	}
+	if shape == "cone" {
+		s.RoofHeight = math.Max(s.RoofHeight, s.Span/2*math.Tan(s.Angle*math.Pi/180)+3)
+	}
 	if shape == "superstructure" {
 		g := SnowB14Input{A: 3, B: 4, H: 2, S0: 2, Beta: 35}
 		s.Ground = 2

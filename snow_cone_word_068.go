@@ -13,7 +13,7 @@ func snow68ConeMethod(s SnowCalc, c SnowCase, baseRef string) string {
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	eq := func(a, v string) { b.WriteString(snow68MainMath(a)); f(v) }
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	p("Нормативное основание: " + snowNormReference(c.Source) + ".")
 	lo, hi, partial := snowPartialSectorBounds(c)
 	if partial {

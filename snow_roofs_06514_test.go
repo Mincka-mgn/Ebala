@@ -396,7 +396,7 @@ func Test06514Word(t *testing.T) {
 					t.Fatal(kind, mode, "missing numbered heading", i)
 				}
 			}
-			if kind == "skylight" && (!strings.Contains(doc, "одновременно с зонами") || !strings.Contains(doc, "Подъём покрытия фонаря")) {
+			if kind == "skylight" && (!strings.Contains(doc, "Зоны A, B, C одной схемы по длине фонаря действуют совместно") || !strings.Contains(doc, "Подъём покрытия фонаря")) {
 				t.Fatal("lantern report missing geometry or concurrence")
 			}
 			if mode == "full" && kind == "multi_vault" && (strings.Contains(doc, "Симметричная схема Б.2") || !strings.Contains(doc, "Б.6, рисунок Б.9")) {

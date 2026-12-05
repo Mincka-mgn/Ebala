@@ -109,7 +109,7 @@ func TestSnowV025LanternAndExports(t *testing.T) {
 	// Word acceptance is independent of the disabled Excel exporter.
 	doc := normsDocXML(t, word)
 	for _, v := range snowDisplayViews(s) {
-		if !strings.Contains(doc, v.Title) {
+		if !strings.Contains(doc, snow692Title(v.Title)) {
 			t.Fatal("missing loading heading", v.Title)
 		}
 	}

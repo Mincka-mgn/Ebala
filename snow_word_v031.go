@@ -7,10 +7,10 @@ import (
 )
 
 func snowWordHeading(label string) string {
-	return `<w:p><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="260" w:after="120"/></w:pPr><w:r><w:rPr><w:b/><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t>` + tempXML(label) + `</w:t></w:r></w:p>`
+	return `<w:p><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="160" w:after="80"/></w:pPr><w:r><w:rPr><w:b/><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t>` + tempXML(label) + `</w:t></w:r></w:p>`
 }
 func snowWordParagraph(s string) string {
-	return `<w:p><w:pPr><w:spacing w:after="100"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">` + tempXML(s) + `</w:t></w:r></w:p>`
+	return `<w:p><w:pPr><w:spacing w:after="60"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">` + tempXML(s) + `</w:t></w:r></w:p>`
 }
 func snowNormReference(s string) string {
 	if strings.Contains(s, snowNormSource) {

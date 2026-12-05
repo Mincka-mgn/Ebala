@@ -22,6 +22,7 @@ func Test048DomeOnionCap(t *testing.T) {
 	s := sampleSnow("dome")
 	s.Span = 18
 	s.Rise = 14
+	s.RoofHeight = 20
 	out, e := SnowCompute(s)
 	if e != nil {
 		t.Fatalf("f > D/2 must be accepted: %v", e)

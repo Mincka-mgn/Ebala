@@ -21,26 +21,17 @@ func TestSnowLanternZoneLabelsInBothWordModes(t *testing.T) {
 			t.Fatal(err)
 		}
 		doc, _ := readSnowWord0655(t, path)
-		want := []struct{ heading, other string }{
-			{"1.1. Зона A", "B и C"},
-			{"1.2. Зона B", "A и C"},
-			{"1.3. Зона C. По бокам фонаря и сам фонарь", "A и B"},
-			{"2.3. Зона C. У боковых стенок фонаря", "A и B"},
+		want := []string{"1.1. Зоны A и B", "1.2. Зона C. По бокам фонаря и сам фонарь", "2.1. Зона A", "2.2. Зона B", "2.3. Зона C. У боковых стенок фонаря"}
+		for _, heading := range want {
+			if !strings.Contains(doc, heading+"</w:t>") {
+				t.Errorf("%v: no heading %q", mode, heading)
+			}
 		}
-		for _, item := range want {
-			start := strings.Index(doc, item.heading+"</w:t>")
-			if start < 0 {
-				t.Errorf("%v: no heading %q", mode, item.heading)
-				continue
-			}
-			after := doc[start+len(item.heading):]
-			end := strings.Index(after, "<w:keepNext/>")
-			if end >= 0 {
-				after = after[:end]
-			}
-			if !strings.Contains(after, "одновременно с зонами "+item.other+" этого загружения.") {
-				t.Errorf("%v: no companion zones immediately after %q", mode, item.heading)
-			}
+		if strings.Count(doc, "Зоны A, B, C одной схемы по длине фонаря действуют совместно") != 1 {
+			t.Error("shared concurrence rule missing or repeated")
+		}
+		if strings.Contains(doc, "1.2. Зона B</w:t>") {
+			t.Error("duplicated identical A/B epure")
 		}
 		for _, internal := range []string{"Схема «1C.", "Схема «2C.", "Схема «Зона B»"} {
 			if strings.Contains(doc, internal) {

@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 )
 
 // Print-ready figures are embedded into Word and separate Excel worksheets.
@@ -287,6 +286,25 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 		}
 	}
 	sort.SliceStable(values, func(i, j int) bool { return values[i].x < values[j].x })
+	if continuous {
+		compact := values[:0]
+		for i, v := range values {
+			if i > 0 && math.Abs(v.mu-values[i-1].mu) < 1e-10 {
+				same := true
+				for _, p := range profile {
+					if p.X > values[i-1].x && p.X < v.x && math.Abs(p.Mu-v.mu) > 1e-10 {
+						same = false
+						break
+					}
+				}
+				if same && v.x > values[i-1].x {
+					continue
+				}
+			}
+			compact = append(compact, v)
+		}
+		values = compact
+	}
 	rightEnds := []int{-100, -100, -100}
 	lanes := []int{44, 124, 171}
 	for _, v := range values {
@@ -506,7 +524,7 @@ func snowRoofImage(s SnowCalc) ([]byte, error) {
 	return nil, fmt.Errorf("отсутствует файл геометрической схемы %s (проверьте Resources/SnowRoofs)", name)
 }
 func snowDiagramNumber(v float64) string {
-	return strings.ReplaceAll(strconv.FormatFloat(v, 'f', 2, 64), ".", ",")
+	return word68Number(v, 3)
 }
 func snowLoadValue(s SnowCalc, mu float64) string {
 	a := snowDiagramNumber(s.Q(mu)) + " (" + snowDiagramNumber(s.QDesign(mu))

@@ -25,7 +25,7 @@ func Test038PrintedSnowLoadsAndColors(t *testing.T) {
 		t.Fatal("expected reduced load in this example")
 	}
 	label := snowLoadValue(out, 1)
-	if !strings.Contains(label, ",00") || !strings.Contains(label, " (") || !strings.Contains(label, "/") || !strings.HasSuffix(label, ")") {
+	if label != "2 (2,8/1)" || !strings.Contains(label, " (") || !strings.Contains(label, "/") || !strings.HasSuffix(label, ")") {
 		t.Fatalf("unreadable printed notation: %s", label)
 	}
 	b, e := snowImage(out, out.Cases[0])

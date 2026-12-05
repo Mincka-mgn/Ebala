@@ -9,6 +9,7 @@ func Test06516ConeExact(t *testing.T) {
 	for _, a := range []float64{6.99, 7, 7.01, 20, 20.01, 29.99, 30, 30.01, 45, 59.99, 60, 60.01, 75} {
 		s := sampleSnow("cone")
 		s.Span = 24
+		s.RoofHeight = 60
 		s.Angle = a
 		s.SlopeMode = "angle"
 		s.RightRoof = nil
@@ -67,6 +68,7 @@ func Test06516DomeProfiles(t *testing.T) {
 	for _, f := range []float64{.01, .05, .050001, .1, .134, .2, .28867513459, .5, .8} {
 		s := sampleSnow("dome")
 		s.Span = 24
+		s.RoofHeight = 60
 		s.Rise = s.Span * f
 		s.SlopeMode = "height"
 		s.DomeObstacles = true
@@ -129,6 +131,7 @@ func Test06516DomeProfiles(t *testing.T) {
 	}
 	s := sampleSnow("dome")
 	s.Span = 24
+	s.RoofHeight = 60
 	s.Rise = 4
 	s.SlopeMode = "height"
 	s.DomeObstacles = false
@@ -180,6 +183,7 @@ func Test06516ThermalAndExposure(t *testing.T) {
 func Test06516ConeRearSectorTable(t *testing.T) {
 	s := sampleSnow("cone")
 	s.Span = 24
+	s.RoofHeight = 60
 	s.Angle = 35
 	s.SlopeMode = "angle"
 	v, e := SnowCompute(s)

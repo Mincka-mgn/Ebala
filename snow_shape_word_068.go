@@ -12,7 +12,7 @@ func snow68ShapeMethod(s SnowCalc) string {
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	eq := func(a, v string) { b.WriteString(snow68MainMath(a)); f(v) }
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	a := func(v float64) string { return word68Number(v, 2) }
 	switch s.Shape {
 	case "flat", "mono", "gable":
@@ -37,9 +37,17 @@ func snow68ShapeMethod(s SnowCalc) string {
 		}
 		R := l*l/(8*h) + h/2
 		angle := 2 * math.Atan2(2*h, l) * 180 / math.Pi
-		p("Определяем радиус круговой дуги R и угол наклона касательной у края покрытия αкр по пролёту (диаметру) L и стреле подъёма f.")
-		eq("R=@f{@p{L}{2}}{8f}+@f{f}{2}", fmt.Sprintf("R=@f{@p{%s}{2}}{8·%s}+@f{%s}{2}=%s м", n(l), n(h), n(h), n(R)))
-		eq("@s{α}{кр}=2arctan@d{@f{2f}{L}}", fmt.Sprintf("@s{α}{кр}=2arctan@d{@f{2·%s}{%s}}=%s°", n(h), n(l), a(angle)))
+		radius := "R"
+		length := "L"
+		if s.Shape == "dome" {
+			radius = "@s{R}{сф}"
+			length = "D"
+			p("Rсф — радиус сферической поверхности, D — диаметр основания, z — радиальная координата от центра горизонтальной проекции, β — полярный угол. Радиус плана равен половине диаметра горизонтальной проекции и не является радиусом сферы. При f>D/2 диаметр горизонтальной проекции равен 2Rсф; наружная крутая зона не загружена.")
+		} else {
+			p("Определяем радиус круговой дуги R и угол наклона касательной у края покрытия αкр по пролёту L и стреле подъёма f.")
+		}
+		eq(radius+"=@f{@p{"+length+"}{2}}{8f}+@f{f}{2}", fmt.Sprintf(radius+"=@f{@p{%s}{2}}{8·%s}+@f{%s}{2}=%s м", n(l), n(h), n(h), n(R)))
+		eq("@s{α}{кр}=2arctan@d{@f{2f}{"+length+"}}", fmt.Sprintf("@s{α}{кр}=2arctan@d{@f{2·%s}{%s}}=%s°", n(h), n(l), a(angle)))
 		if s.Shape == "vault" {
 			p("Определяем местный угол α по расстоянию от середины пролёта. Для симметричной схемы применяем формулу (Б.1) при α<60°; при α≥60° принимаем μ₁=0.")
 			b.WriteString(snow68MainMath("α@d{x}=arcsin@d{@f{|x−L/2|}{R}}"))
@@ -55,14 +63,14 @@ func snow68ShapeMethod(s SnowCalc) string {
 			b.WriteString(snow68MainMath("μ@d{x}=@s{μ}{a}+@f{@s{μ}{b}−@s{μ}{a}}{b−a}·@d{x−a}"))
 		} else {
 			p("Для симметричного загружения купола определяем местный угол по радиальной координате z. Принимаем коэффициент по таблице Б.2: 1 при α≤30°, 0 при α≥60°, между ними линейную зависимость.")
-			b.WriteString(snow68MainMath("α@d{z}=arcsin@d{@f{z}{R}}"))
+			b.WriteString(snow68MainMath("α@d{z}=arcsin@d{@f{z}{@s{R}{сф}}}"))
 			b.WriteString(snow68MainMath("@s{μ}{1}=@f{60°−α}{30°}"))
 			if h/l > .05 {
 				cr := 2.55 - math.Exp(.8-14*h/l)
 				r1 := R * .5
 				p("Поскольку отношение f/D превышает 0,05, рассматриваем пространственный занос по Б.11. Определяем коэффициент Cr1 и радиус сечения r1 с углом 30° для формулы (Б.10).")
 				eq("@s{C}{r1}=2,55−@p{e}{0,8−14f/D}", fmt.Sprintf("@s{C}{r1}=2,55−@p{e}{0,8−14·%s/%s}=%s", n(h), n(l), n(cr)))
-				eq("@s{r}{1}=R·sin30°", fmt.Sprintf("@s{r}{1}=%s·0,5=%s м", n(R), n(r1)))
+				eq("@s{r}{1}=@s{R}{сф}·sin30°", fmt.Sprintf("@s{r}{1}=%s·0,5=%s м", n(R), n(r1)))
 				p("При z≤r1 определяем коэффициент формы по (Б.10), где β — полярный угол.")
 				b.WriteString(snow68MainMath("@s{μ}{2}@d{z;β}=@s{C}{r1}·@p{@d{@f{z}{@s{r}{1}}}}{2}·sinβ"))
 				p("При z>r1 интерполируем ординаты при 30°, 45° и 60°: Cr1, 1,5 и 0, умноженные на sin β. За пределами загруженной половины μ=0.")
@@ -93,11 +101,11 @@ func snow68ShapeMethod(s SnowCalc) string {
 		p("В соответствии с Б.4, рисунок Б.7, рассматриваем равномерное загружение и чередование коэффициентов на половинах каждого шедового пролёта.")
 		f("@s{μ}{равн}=1; @s{μ}{1}=1,4; @s{μ}{2}=0,6")
 	case "multi_gable", "multi_vault":
-		p("Определяем общую ширину покрытия L по числу пролётов n и ширине одного пролёта l.")
-		eq("L=n·l", fmt.Sprintf("L=%d·%s=%s м", s.Count, n(s.Span), n(float64(s.Count)*s.Span)))
+		p("Определяем общую ширину покрытия по числу пролётов n и ширине одного пролёта L.")
+		eq("@s{L}{общ}=n·L", fmt.Sprintf("@s{L}{общ}=%d·%s=%s м", s.Count, n(s.Span), n(float64(s.Count)*s.Span)))
 		if s.Shape == "multi_vault" && s.Span > 0 {
-			p("Определяем отношение стрелы подъёма f к ширине одного пролёта l для выбора варианта по Б.6.")
-			eq("@f{f}{l}", fmt.Sprintf("@f{%s}{%s}=%s", n(s.Rise), n(s.Span), n(s.Rise/s.Span)))
+			p("Определяем отношение стрелы подъёма f к ширине одного пролёта L для выбора варианта по Б.6.")
+			eq("@f{f}{L}", fmt.Sprintf("@f{%s}{%s}=%s", n(s.Rise), n(s.Span), n(s.Rise/s.Span)))
 		}
 		p("Для равномерной схемы принимаем μ=1. Для остальных схем коэффициенты и границы участков принимаем по соответствующим рисункам приложения Б; при линейном изменении ординат применяем интерполяцию между концами участка.")
 		b.WriteString(snow68MainMath("μ@d{x}=@s{μ}{1}+@f{@s{μ}{2}−@s{μ}{1}}{@s{x}{2}−@s{x}{1}}·@d{x−@s{x}{1}}"))

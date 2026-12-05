@@ -171,6 +171,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 	}
 	heading("1. Общие положения")
 	para("Плоское покрытие с парапетом")
+	para(snow692Rounding)
 	heading("2. Исходные данные")
 	rows := [][]string{
 		{"Размер вдоль снегопереноса L, м", word68Number(s.Span, 3)},
@@ -187,6 +188,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 	if !s.ReducedApplicable() {
 		rows = append(rows, []string{"Пониженная нормативная нагрузка", "Не определяется"})
 	}
+	rows = append(rows, snow692GroundRows(s)...)
 	table([]string{"Параметр", "Значение"}, rows, []int{5750, 3750})
 	heading("2.1. Геометрия покрытия")
 	roof, err := snowWordInputGeometrySingle(s)
@@ -199,6 +201,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 	if !brief {
 		heading("3. Методика расчёта")
 		b.WriteString(snowParapetFullMethod068(s))
+		b.WriteString(snow692LoadMethod(s, views))
 	}
 	resultSection := snowWordResultSection0673(mode)
 	if brief {
@@ -218,9 +221,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		view := section.View
 		c := view.Cases[0]
 		heading(section.Number + ". " + view.Title)
-		if brief {
-			para("Самостоятельное загружение; с другими вариантами не суммировать.")
-		}
+
 		if !brief {
 			para("Нормативное основание: " + snowNormReference(c.Source) + ".")
 			b.WriteString(snowParapetCase068(s, c))

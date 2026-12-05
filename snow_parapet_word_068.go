@@ -12,11 +12,11 @@ func snowParapetFullMethod068(s SnowCalc) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	eq := func(g, v string) { b.WriteString(snow68MainMath(g)); f(v) }
 	h, l, sg := s.H, s.Span, s.Ground
 	p("СП 20.13330.2016, раздел 10 и приложение Б. Sg — нормативный вес снегового покрова на земле, кПа (таблица 10.1). В формулах приложения Б принимаем S0 = Sg согласно примечанию 2 к п. 10.4; это значение отличается от нагрузки на покрытие по формуле (10.1).")
-	p("Промежуточные значения в отчёте округлены; вычисления выполнены без промежуточного округления.")
+
 	p(fmt.Sprintf("ce — коэффициент сноса снега (пп. 10.6–10.9), ct — термический коэффициент (п. 10.10), γf — коэффициент надёжности по нагрузке (п. 10.12). Принятые значения: ce = %s; ct = %s; γf = %s.", n(s.CE), n(s.CT), n(s.Gamma)))
 	if s.JanuarySet {
 		p("Источник температуры января: " + snowClimateOrigin(s) + ".")
@@ -64,7 +64,7 @@ func snowParapetB8Derivation068(s SnowCalc) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	eq := func(g, v string) { b.WriteString(snow68MainMath(g)); f(v) }
 	q := snowParapetB8(s)
 	h, l, sg := s.H, s.Span, s.Ground
@@ -122,7 +122,11 @@ func snowParapetB8Derivation068(s SnowCalc) string {
 			f(fmt.Sprintf("@f{2·%s}{%s}−1+2·%s=%s", n(h), n(sg), n(q.m2), n(q.denominator)))
 			f("b=@s{b}{пред}=" + n(q.width) + " м")
 		} else if q.widthMethod == "capped" {
-			p("Полученная по формуле (Б.6) ширина не меньше предельной. Принимаем предельную ширину.")
+			p("Сравниваем числитель формулы (Б.6) с произведением положительного знаменателя и предельной ширины. Если числитель не меньше этого произведения, принимаем предельную ширину без деления.")
+			if q.numerator > 0 && num(q.denominator*q.widthLimit) {
+				f(fmt.Sprintf("2h·@d{@p{μ}{*}−1+2@s{m}{2}}=2·%s·@d{%s−1+2·%s}=%s", n(h), n(q.raw), n(q.m2), n(q.numerator)))
+				f(fmt.Sprintf("@d{@f{2h}{@s{S}{0}}−1+2@s{m}{2}}·@s{b}{пред}=%s·%s=%s", n(q.denominator), n(q.widthLimit), n(q.denominator*q.widthLimit)))
+			}
 			f("b=@s{b}{пред}=" + n(q.width) + " м")
 		} else {
 			f(fmt.Sprintf("b=@f{%s−1+2·%s}{@f{2·%s}{%s}−1+2·%s}·2·%s=%s м", n(q.raw), n(q.m2), n(h), n(sg), n(q.m2), n(h), n(q.width)))
@@ -154,7 +158,7 @@ func snowParapetCase068(s SnowCalc, c SnowCase) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	if !snowParapetWordCurrent(s, c) {
 		p("Приведены сохранённые результаты. Для расчётного обоснования по текущей методике требуется повторный расчёт.")
 		return b.String()
@@ -181,13 +185,6 @@ func snowParapetCase068(s SnowCalc, c SnowCase) string {
 		}
 	} else {
 		b.WriteString(snowParapetB8Derivation068(s))
-	}
-	mu := s.MaxMu(c)
-	p("Численная подстановка для максимальной ординаты. Для остальных ординат используется та же зависимость; результаты собраны в таблице.")
-	f(fmt.Sprintf("@s{S}{н}=%s·%s·%s·%s=%s кПа", n(mu), n(s.CE), n(s.CT), n(s.Ground), n(s.Q(mu))))
-	f(fmt.Sprintf("@s{S}{р}=%s·%s=%s кПа", n(s.Gamma), n(s.Q(mu)), n(s.QDesign(mu))))
-	if s.ReducedApplicable() {
-		f(fmt.Sprintf("@s{S}{пониж}=0,5·%s·%s=%s кПа", n(mu), n(s.Ground), n(s.QReduced(mu))))
 	}
 	return b.String()
 }

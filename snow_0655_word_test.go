@@ -207,7 +207,7 @@ func Test068ParapetWordSample(t *testing.T) {
 	if !strings.Contains(word68Math("@r{@f{a}{b}}"), "<m:rad>") {
 		t.Fatal("root structure")
 	}
-	if strings.Count(full, "вычисления выполнены без промежуточного округления") != 1 {
+	if strings.Count(full, snow692Rounding) != 1 || strings.Count(brief, snow692Rounding) != 1 {
 		t.Fatal("rounding note")
 	}
 	if strings.Contains(brief, "Методика расчёта") {

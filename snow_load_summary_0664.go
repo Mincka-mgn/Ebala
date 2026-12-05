@@ -83,8 +83,9 @@ func snowLoadKind0664(v SnowLoadView) int {
 }
 func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 	var b strings.Builder
-	var count [3][3]int // group 0=single/shared, 1=left, 2=right
+	var count [3]int
 	paired := s.RightRoof != nil && s.RightRoof.Shape != "none" && s.RoofAssembly == nil
+	partial := false
 	for _, v := range views {
 		g := 0
 		if paired && len(v.Cases) > 0 {
@@ -93,23 +94,16 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 				g = 0
 			}
 		}
-		count[g][snowLoadKind0664(v)]++
+		count[g]++
+		partial = partial || snowLoadKind0664(v) == 1
 	}
-	total := func(g int) int { return count[g][0] + count[g][1] + count[g][2] }
-	if paired && total(1)+total(2) > 0 {
-		rows := [][]string{}
-		for i, label := range []string{"Полные", "Частичные", "Местные (перепад высот и др.)"} {
-			if i > 0 && count[1][i]+count[2][i] == 0 {
-				continue
-			}
-			rows = append(rows, []string{label, strconv.Itoa(count[1][i]), strconv.Itoa(count[2][i])})
+	actual := snowAPIGroups(s, s.Cases)
+	if paired && count[1]+count[2] > 0 {
+		b.WriteString(snow68Table("", []string{"Расчётные загружения", "Левое покрытие", "Правое покрытие"}, [][]string{{"Самостоятельные варианты", strconv.Itoa(count[1]), strconv.Itoa(count[2])}}, []int{4500, 2500, 2500}))
+		if count[0] > 0 {
+			b.WriteString(snowWordParagraph(fmt.Sprintf("Совместные схемы для обоих покрытий: %d.", count[0])))
 		}
-		rows = append(rows, []string{"Итого", strconv.Itoa(total(1)), strconv.Itoa(total(2))})
-		b.WriteString(snow68Table("", []string{"Расчётные загружения", "Левое покрытие", "Правое покрытие"}, rows, []int{4500, 2500, 2500}))
-		if total(0) > 0 {
-			b.WriteString(snowWordParagraph(fmt.Sprintf("Совместные схемы для обоих покрытий (не входят в число независимых загружений): %d, в том числе полных — %d, частичных — %d, местных — %d.", total(0), count[0][0], count[0][1], count[0][2])))
-		}
-		if total(1) > 0 && total(2) > 0 {
+		if count[1] > 0 && count[2] > 0 {
 			b.WriteString(snowWordParagraph(snowPairReportNote0664))
 			for _, c := range s.Cases {
 				if c.StepDrift && c.LocalRoof != nil {
@@ -123,16 +117,11 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 		}
 	} else {
 		b.WriteString(snowWordParagraph(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))))
-		t := fmt.Sprintf("В том числе полных — %d", count[0][0])
-		if count[0][1] > 0 {
-			t += fmt.Sprintf(", частичных — %d", count[0][1])
-		}
-		if count[0][2] > 0 {
-			t += fmt.Sprintf(", местных — %d", count[0][2])
-		}
-		b.WriteString(snowWordParagraph(t + "."))
 	}
-	if count[0][1]+count[1][1]+count[2][1] > 0 {
+	if len(actual) != len(views) {
+		b.WriteString(snowWordParagraph(fmt.Sprintf("Число представленных вариантов (до замены частичных эпюр таблицей масок): %d; в расчётном наборе %d самостоятельных схем с учётом эквивалентных положений. Продольные зоны одной схемы не считаются отдельными загружениями.", len(views), len(actual))))
+	}
+	if partial {
 		b.WriteString(snowWordParagraph(snowPartialReportNote0664))
 	}
 	return b.String()

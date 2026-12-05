@@ -98,7 +98,7 @@ func Test0656AllSnowWordModes(t *testing.T) {
 							t.Fatalf("missing group heading %q", section.GroupHeading)
 						}
 					}
-					title := section.Number + ". " + section.View.Title
+					title := section.Number + ". " + snow692Title(section.View.Title)
 					next := strings.Index(doc[start:], ">"+tempXML(title)+"</w:t>")
 					if next < 0 {
 						t.Fatalf("missing Word load heading %q", title)
@@ -114,7 +114,7 @@ func Test0656AllSnowWordModes(t *testing.T) {
 					t.Fatalf("different figure %s", k)
 				}
 			}
-			at, bt := tables.FindAllString(a, -1), tables.FindAllString(b, -1)
+			at, bt := tables.FindAllString(a, -1), snow692ResultTables(tables.FindAllString(b, -1))
 			if len(at) != len(bt) || len(at) < 3 {
 				t.Fatalf("tables %d != %d", len(at), len(bt))
 			}

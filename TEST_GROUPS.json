@@ -1,14 +1,15 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.1",
+    "reviewed_for":  "0.69.2",
     "files":  [
                   {
                       "file":  "snow_0691_report_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "B074A2835D7ADEC772024F418F0E7DD379E062978F1FF0E8055934B8E117C9D1",
+                      "sha256":  "705EEA75DCFC5E3B068E8AEA31F56A307737D030570A9510966899DA9796596F",
                       "tests":  [
-                                    {"name": "Test0691DetailedSnowReports", "return_when": "Обязательная проверка развёрнутых снеговых отчётов."}
+                                    {"name": "Test0691DetailedSnowReports", "return_when": "Обязательная проверка развёрнутых снеговых отчётов."},
+                                    {"name": "Test0692ReportAudit", "return_when": "Обязательная проверка исправлений аудита 0.69.1."}
                                 ]
                   },
                   {
@@ -1495,7 +1496,7 @@
                       "file":  "snow_038_diagram_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "71C6E42C47DED7D1448AE515AA11E4430DC34AB7D4A2738050EC51A5E3266BF4",
+                      "sha256":  "34A81BD93829F90022FE1F9498C78F2236FCFBA7B14D97CF8780103251DCF363",
                       "tests":  [
                                     {
                                         "name":  "Test038PrintedSnowLoadsAndColors",
@@ -1547,7 +1548,7 @@
                       "file":  "snow_045_report_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "97C5F5E1D3D0ADBC5839A76283C8BE4EE3B3471643A20267E2921A48C94C2F17",
+                      "sha256":  "870F0F8414356AA281497288B06CF7394A48C7DE91256978D3E11FDBB16F80D4",
                       "tests":  [
                                     {
                                         "name":  "TestSnow045B3WordGroups",
@@ -1721,7 +1722,7 @@
                       "file":  "snow_048_sphere_cone_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "9B51CF87D24F57BDD32EFCF19E347E8483A54494E8892F71FCD414B331E7C8D0",
+                      "sha256":  "4954A7A78DE287448DD5E8FBCA9C16D91F6F7469623F34FA6C3752AB08912774",
                       "tests":  [
                                     {
                                         "name":  "Test048DomeOnionCap",
@@ -1907,7 +1908,7 @@
                       "file":  "snow_0655_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "E1AF6F556A82EF3563679D3ABB2C8660DB405076F60247665A5C64252E91F19C",
+                      "sha256":  "BDB21FD69E5F7A1CBC997A78B4D6F3CEEA743BAF92795B348D3A0FE2063A2742",
                       "tests":  [
                                     {
                                         "name":  "Test0655ParapetWordModes",
@@ -1939,7 +1940,7 @@
                       "file":  "snow_0656_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "8E6C040DE546B3EDEFD68EE89819BB7FBEEC0FD88FB01792C43D21E8150F4750",
+                      "sha256":  "1616C8911FFB385B38BE3EB92E4F36EDD76E59C11204DF8CB8A4FED64E15762E",
                       "tests":  [
                                     {
                                         "name":  "Test0656AllSnowWordModes",
@@ -2357,7 +2358,7 @@
                       "file":  "snow_lantern_labels_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "2D70B1271316E91ADA0BBC144CD3425A6906AB0E5841B2AEF56096A6BC8D79EE",
+                      "sha256":  "74F51D98DE60BF84F39F812A635AAD9EE9DA086DCAFB560E295224003FA47185",
                       "tests":  [
                                     {
                                         "name":  "TestSnowLanternZoneLabelsInBothWordModes",
@@ -2494,7 +2495,7 @@
                       "file":  "snow_norms_round_20261127_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "42CC6D76DF0881241712144D8019671380FCC7C6594E2FB6EBFB4BB9EBF082E7",
+                      "sha256":  "1192D1A681129AF925FAF4CA5CA8411847B00550C8EACEAE4DFD0DF3E38C2958",
                       "tests":  [
                                     {
                                         "name":  "TestNorms20261127DomeSectors",
@@ -2635,7 +2636,7 @@
                       "file":  "snow_roofs_06514_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "0BFD90DBD47E79891BB93C00A92B6D9106B1580AFCA9A55F515C90AEA0FDAD69",
+                      "sha256":  "CE7CA3AA76CBC5D885637E412B49DA2DE96422E0335CA4445B46AC33962A2D05",
                       "tests":  [
                                     {
                                         "name":  "Test06514Lantern",
@@ -2659,7 +2660,7 @@
                       "file":  "snow_round_06516_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "5F55770D0BFC672BACC79D88E63B512EB286774BD60D183AD74729A350C448CB",
+                      "sha256":  "065029D0D229B612AFB45E8012DC91AFA861BB88CB09C68FAD29AAD5790DFCE6",
                       "tests":  [
                                     {
                                         "name":  "Test06516ConeExact",
@@ -2760,7 +2761,7 @@
                       "file":  "snow_v025_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "A4C8487E920A5C350F91890F021FE5333759755B398490A3A8883D238647A97F",
+                      "sha256":  "3E58AF1DD1B76F115160027AFDF92A72527B569B9D45CD2F43798AD336A195B6",
                       "tests":  [
                                     {
                                         "name":  "TestSnowV025ExposureAndThermal",
@@ -2949,7 +2950,7 @@
                       "file":  "snow_vault_06511_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "324322EAE3D8A0F354D1C46668AF60A85B3906F2B46A46ED953176202F1D12D8",
+                      "sha256":  "3DD79819F0ECB8D8919F5E6F28B3963F38DF9E347E518EFE9F20953755D5D9DD",
                       "tests":  [
                                     {
                                         "name":  "Test06511VaultFormula",

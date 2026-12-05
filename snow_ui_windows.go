@@ -947,7 +947,7 @@ func buildSnowUI() {
 	create("BUTTON", "Навес", WS_CHILD|WS_VISIBLE|0x00000003, 271, 722, 248, 25, snowRightCanopy)
 	create("BUTTON", "Неутеплённая, таяние от тепла,\nнадлежащий водоотвод", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 24, 607, 237, 38, snowWarm)
 	create("BUTTON", "Неутеплённая, таяние от тепла,\nнадлежащий водоотвод", WS_CHILD|WS_VISIBLE|0x00000003|BS_MULTILINE, 271, 607, 248, 38, snowRightWarm)
-	create("BUTTON", "Купол: препятствия, шероховатость, защита от ветра", WS_CHILD|WS_VISIBLE|0x00000003, 24, 647, 495, 25, snowDomeObstacles)
+	create("BUTTON", "Купол: препятствия, шероховатость (вариант 3)", WS_CHILD|WS_VISIBLE|0x00000003, 24, 647, 495, 25, snowDomeObstacles)
 	create("BUTTON", "Ходовые мостики или светоаэрационные устройства по коньку", WS_CHILD|0x00000003|BS_MULTILINE, 24, 607, 235, 75, snowRidge)
 	create("BUTTON", "Ходовые мостики или светоаэрационные устройства по коньку", WS_CHILD|0x00000003|BS_MULTILINE, 271, 607, 248, 75, snowRightRidge)
 	create("STATIC", "", WS_CHILD|0x00000011, 264, 345, 2, 480, snowRoofDivider)

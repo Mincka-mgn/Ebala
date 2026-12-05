@@ -139,7 +139,10 @@ func snowAPICombined(s SnowCalc) []any {
 // Compress partial masks only when the exact numerical epures are recoverable
 // from a retained base view. Nonrepresentable cases remain individually drawn.
 func snowCompactReport(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, string) {
-	if s.RightRoof == nil || s.RightRoof.Shape == "none" || s.RoofAssembly != nil {
+	if s.RightRoof == nil || s.RightRoof.Shape == "none" {
+		return snow692CompactSingle(s, views)
+	}
+	if s.RoofAssembly != nil {
 		return views, ""
 	}
 	type row struct {
@@ -232,6 +235,11 @@ func snowCompactReport(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, string
 				}
 				g := strings.Join(geom, "; ")
 				name := strings.Join(names, ", ")
+				label := v.Title
+				if i := strings.Index(label, ". "); i >= 0 {
+					label = label[:i]
+				}
+				name = label + ": " + name
 				idx := -1
 				for i, r := range rows {
 					if r.base == base.Title && r.zones == g {
@@ -266,9 +274,9 @@ func snowCompactReport(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, string
 	}
 	data := [][]string{}
 	for _, r := range rows {
-		data = append(data, []string{r.base, r.zones, strings.Join(r.masks, "; ")})
+		data = append(data, []string{snow692Title(r.base), r.zones, strings.Join(r.masks, "; ")})
 	}
-	note := snowWordParagraph("Частичные загружения: координаты участков x, м, отсчитываются от начала соответствующей эпюры. Каждый набор номеров, разделённый точкой с запятой, является самостоятельным загружением. На указанных участках сохраняются ординаты исходной эпюры, на остальных нагрузка равна нулю. Зоны A, B, C действуют совместно.")
+	note := snowWordParagraph("Частичные загружения: координаты участков x, м, отсчитываются от начала соответствующей эпюры. Каждому номеру загружения соответствует набор номеров нагруженных участков; остальные участки не загружены. На указанных участках сохраняются ординаты исходной эпюры, на остальных нагрузка равна нулю. Зоны A, B, C действуют совместно.")
 	return out, note + snow68Table("Частичные загружения", []string{"Исходная эпюра", "Участки x, м", "Нагруженные участки"}, data, []int{3300, 3400, 2800})
 }
 func snowPairSameLevelNote(s SnowCalc) string {

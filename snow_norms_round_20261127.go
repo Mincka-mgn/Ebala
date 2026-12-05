@@ -176,6 +176,6 @@ func snowDomeSectorImageUnits(s SnowCalc, c SnowCase, factor float64, unit strin
 	f.text(946, 18, 5, "План загружения", snowInk)
 	f.text(938, 60, 4, fmt.Sprintf("β=%g°–%g°", lo, hi), snowInk)
 	f.text(cx+r+8, cy-16, 4, "0°", snowInk)
-	f.text(938, 420, 3, "r от центра, R="+decimalInput(D/2, 2)+" м", snowInk)
+	f.text(938, 420, 3, "z от центра, радиус плана="+decimalInput(D/2, 2)+" м", snowInk)
 	return f.png()
 }

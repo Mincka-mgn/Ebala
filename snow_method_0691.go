@@ -11,8 +11,8 @@ import (
 func snow691Common(s SnowCalc) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
-	p("Расчёт выполняем по разделу 10 и приложению Б СП 20.13330.2016 на горизонтальную проекцию покрытия. Значения в подстановках округлены; вычисления выполняем без промежуточного округления.")
-	p(fmt.Sprintf("Принимаем нормативный вес снегового покрова на земле Sg=%s кПа (%s).", word68Number(s.Ground, 3), s.SiteLabel()))
+	p("Расчёт выполняем по разделу 10 и приложению Б СП 20.13330.2016 на горизонтальную проекцию покрытия. ")
+	p(fmt.Sprintf("Принимаем нормативный вес снегового покрова на земле Sg=%s кПа согласно исходным данным.", word68Number(s.Ground, 6)))
 	if s.JanuarySet || s.WinterWindSet {
 		p("Источник климатических параметров: " + snowClimateOrigin(s) + ".")
 	}
@@ -34,12 +34,15 @@ func snow691RoundCE(s SnowCalc, c SnowCase) string {
 		return ""
 	}
 	var b strings.Builder
-	n := func(v float64) string { return word68Number(v, 3) }
+	n := func(v float64) string { return word68Number(v, 6) }
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	full := len(c.Polar) == 0 && c.Sector == nil
 	if _, _, ok := snowPartialSectorBounds(c); ok {
 		full = false
+	}
+	if full && s.Shape == "dome" {
+		p("Пункт 10.8 СП предусматривает снижение при равномерно распределённой нагрузке. Для полного симметричного варианта 1 купола в принятой инженерной трактовке применяем этот коэффициент и при радиальном изменении μ по таблице Б.2. Признак шероховатости или надстроек определяет дополнительный вариант 3 по Б.11, но сам по себе не означает защиту здания от прямого ветра по п. 10.6.")
 	}
 	want := 1.
 	if full {
@@ -52,7 +55,7 @@ func snow691RoundCE(s SnowCalc, c SnowCase) string {
 	}
 	switch {
 	case !full:
-		p("Для неравномерного или частичного загружения снижение по п. 10.8 не применяем.")
+		p("Для неосесимметричного или частичного загружения снижение по п. 10.8 не применяем.")
 	case !s.Exposed:
 		p("Покрытие защищено от ветра; снижение по п. 10.6 не применяем.")
 	case snowTerrainC(s):
@@ -62,11 +65,11 @@ func snow691RoundCE(s SnowCalc, c SnowCase) string {
 	case s.JanuaryTemp > -5:
 		p("Температура января выше −5 °C; снижение по п. 10.9 не применяем.")
 	case s.Span <= 60:
-		p("По п. 10.8 для равномерного загружения при диаметре до 60 м принимаем коэффициент сноса 0,85.")
+		p("Для полного симметричного загружения при диаметре до 60 м принимаем коэффициент сноса 0,85 по п. 10.8.")
 	case s.Span >= 100:
 		p("По п. 10.8 при диаметре не менее 100 м снижение от сноса не применяем.")
 	default:
-		p("По п. 10.8 определяем коэффициент сноса линейной интерполяцией между 0,85 при D=60 м и 1 при D=100 м.")
+		p("Для полного симметричного загружения определяем коэффициент сноса по п. 10.8 линейной интерполяцией между 0,85 при D=60 м и 1 при D=100 м.")
 		b.WriteString(snow68MainMath("@s{c}{e}=0,85+@f{1−0,85}{100−60}·@d{D−60}"))
 		f(fmt.Sprintf("@s{c}{e}=0,85+@f{0,15}{40}·@d{%s−60}=%s", n(s.Span), n(*c.CaseCE)))
 		return b.String()
@@ -84,7 +87,7 @@ func snow691ShapeCommon(s SnowCalc) string {
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" && (snowGeneralPairApplied(s) || snowB7Applied(s)) {
 		l, r := snowPairParts(s)
 		var b strings.Builder
-		n := func(v float64) string { return word68Number(v, 3) }
+		n := func(v float64) string { return word68Number(v, 6) }
 		p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 		f := func(t string) { b.WriteString(word68Math(t)) }
 		p("Определяем общую ширину покрытия по фактическим пролётам.")
@@ -133,25 +136,53 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(x float64) string { return word68Number(x, 3) }
+	n := func(x float64) string { return word68Number(x, 6) }
 	title := strings.ToLower(c.Title + " " + c.LanternGroup)
 	partial := strings.Contains(title, "частичн") || strings.Contains(src, "10.4") || strings.Contains(src, "дополнительная проверка")
 	if snowB7Applied(s) && c.LocalRoof == nil {
-		p("Нормативное основание: " + snowNormReference(src) + ".")
+		p("Нормативное основание: " + snow692Text(snowNormReference(src)) + ".")
+		l, r := snowPairParts(s)
 		if strings.Contains(title, "частичн") {
-			p("В пределах нагруженных участков сохраняем коэффициенты исходной схемы; вне этих участков принимаем нулевую нагрузку.")
+			p("На выбранных участках сохраняем ординаты исходной схемы, за их пределами μ=0.")
 		}
-		if zone != "" {
-			p("Для пролёта с фонарём распределяем коэффициенты по данной зоне рисунка Б.5. Для смежного пролёта без фонаря применяем соответствующее загружение Б.5 или Б.6. Границы участков показаны на общей эпюре.")
+		for i, x := range []SnowRoofPart{l, r} {
+			side := []string{"Левый пролёт", "Правый пролёт"}[i]
+			if x.Shape == "skylight" {
+				factors := snowLanternFactors(snowPartCalc(s, x))
+				z := c.LanternZone
+				if strings.Contains(zone, "A и B") {
+					z = "B"
+				}
+				_, lanternTitle, hasLanternTitle := strings.Cut(c.LanternGroup, " / ")
+				second := (hasLanternTitle && strings.Contains(strings.ToLower(lanternTitle), "вариант 2")) || strings.HasPrefix(c.Title, "2") || strings.HasPrefix(c.Title, "5") || strings.HasPrefix(c.Title, "6") || strings.HasPrefix(c.Title, "7") || strings.HasPrefix(c.Title, "8") || strings.HasPrefix(c.Title, "9")
+				if strings.Contains(c.Source, "Н-01.2") || strings.Contains(strings.ToLower(c.LanternGroup), "реализация б") {
+					factors.mu3 = 1
+				}
+				switch {
+				case z == "B":
+					p(side + " с фонарём, зона B: μ=1 по Б.3.")
+				case !second && z == "A":
+					p(side + " с фонарём, зона A: μ=1 по рисунку Б.5, вариант 1.")
+				case !second && z == "C":
+					p(side + " с фонарём, зона C: на фонаре μ₁=" + n(factors.mu1) + ", по бокам μ₂=" + n(factors.mu2) + " (рисунок Б.5, вариант 1).")
+				case second && z == "A":
+					p(side + " с фонарём, зона A: на центральной полосе a+2b₁ коэффициент μ₃=" + n(factors.mu3) + ", на остальной части μ=1 (рисунок Б.5, вариант 2).")
+				case second && z == "C":
+					p(side + " с фонарём, зона C: у боковых стенок μ₃=" + n(factors.mu3) + ", на фонаре μ=0, на остальной части μ=1 (рисунок Б.5, вариант 2).")
+				default:
+					p(side + ": коэффициенты по Б.3, согласно эпюре соответствующей зоны.")
+				}
+			} else if strings.Contains(c.Source, "вариант 2 Б.5/Б.6") {
+				if x.Shape == "vault" {
+					p(side + " без фонаря: по Б.6, рисунок Б.9, линейное распределение 2–0–2.")
+				} else {
+					p(side + " без фонаря: по Б.5 на двух скатах μ=0,6 и μ=1,4 с ориентацией по общей эпюре.")
+				}
+			} else {
+				p(side + " без фонаря: по Б.5/Б.6 исходный коэффициент μ=1.")
+			}
 		}
-		f("μ=0") // zero is relevant only where present; not a new coefficient
-		// The actual ordinates are established by the combined profile; do not
-		// imply the above zero for an everywhere-loaded case.
-		out := b.String()
-		if !strings.Contains(title, "частичн") {
-			out = strings.TrimSuffix(out, word68Math("μ=0"))
-		}
-		return out, true
+		return b.String(), true
 	}
 	switch local.Shape {
 	case "vault", "dome", "multi_gable", "multi_vault", "shed", "skylight":
@@ -198,7 +229,7 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 		}
 	case "skylight":
 		v := snowLanternFactors(local)
-		z := strings.TrimPrefix(zone, "Зона ")
+		z := strings.TrimSuffix(strings.TrimPrefix(zone, "Зона "), ". ")
 		if z == "" {
 			z = c.LanternZone
 		}
@@ -210,8 +241,8 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 			}
 		}
 		second := strings.Contains(title, "вариант 2") || strings.HasPrefix(c.Title, "2") || strings.HasPrefix(c.Title, "5") || strings.HasPrefix(c.Title, "6") || strings.HasPrefix(c.Title, "7") || strings.HasPrefix(c.Title, "8") || strings.HasPrefix(c.Title, "9")
-		alt := strings.Contains(src, "Н-01.2") || strings.Contains(title, "реализация б")
-		if strings.HasPrefix(z, "B") {
+		alt := strings.Contains(src, "Н-01.2") || strings.Contains(title, "реализация б") || strings.Contains(title, "вариант б")
+		if strings.HasPrefix(z, "B") || strings.Contains(z, "A и B") {
 			p("В зоне B по рисунку Б.5 исходный коэффициент формы равен единице.")
 			f("μ=1")
 		} else if second {
@@ -276,7 +307,7 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 			if q.Mu > 0 {
 				R := local.Span*local.Span/(8*local.Rise) + local.Rise/2
 				alpha := math.Asin(math.Min(1, q.Radius/R)) * 180 / math.Pi
-				p("В расчётной точке полярной сетки с максимальным коэффициентом формы подставляем радиальную координату и полярный угол.")
+				p("В точке итоговой полярной таблицы с максимальным коэффициентом формы подставляем координату z от центра плана, радиус сферы Rсф и полярный угол β.")
 				f(fmt.Sprintf("α=arcsin@d{@f{%s}{%s}}=%s°; β=%s°", n(q.Radius), n(R), n(alpha), n(q.Beta)))
 				if variant == 3 {
 					f(fmt.Sprintf("@s{μ}{2}=3·@r{@f{2·%s}{%s}}·sin@d{3·%s°}·sin%s°=%s", n(local.Rise), n(local.Span), n(alpha), n(q.Beta), n(q.Mu)))

@@ -18,6 +18,7 @@ func TestNorms20261127DomeSectors(t *testing.T) {
 			s.Span = 80
 			s.Width = 80
 			s.Rise = s.Span * f
+			s.RoofHeight = 80
 			s.DomeObstacles = obstacles
 			s.RightRoof = nil
 			s.JanuarySet = true
@@ -115,6 +116,7 @@ func TestNorms20261127RoundCE(t *testing.T) {
 				s.Span = d
 				s.Width = d
 				s.Rise = d * .2
+				s.RoofHeight = d
 				s.Angle = 35
 				s.DomeObstacles = true
 				s.JanuarySet = true
@@ -153,6 +155,7 @@ func TestNorms20261127RoundWord(t *testing.T) {
 	s.Span = 80
 	s.Width = 80
 	s.Rise = 16
+	s.RoofHeight = 24
 	s.DomeObstacles = true
 	s.JanuarySet = true
 	s.JanuaryTemp = -10
