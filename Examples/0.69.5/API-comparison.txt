@@ -1,2 +1,0 @@
-﻿boundary : raw cases 2 -> 2; combined 1 -> 2; unchanged prior numerical cases: 2
-b7 : raw cases 108 -> 162; combined 36 -> 54; unchanged prior numerical cases: 108

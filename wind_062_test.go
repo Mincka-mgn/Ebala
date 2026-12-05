@@ -85,13 +85,17 @@ func TestWind062CustomerWordIsCleanAndGrouped(t *testing.T) {
 			t.Fatalf("customer DOCX contains developer text: %q", bad)
 		}
 	}
-	for _, want := range []string{"Ветер вдоль конька", "Ветер поперёк конька", "Итого нормативная", "Итого расчётная", "wₘ =", "Знаковый вариант 2", "Размеры участков кровли", `<w:jc w:val="center"/>`} {
+	for _, want := range []string{"Ветер вдоль конька", "Ветер поперёк конька", "Итого нормативная", "Итого расчётная", "<m:oMath>", "Знаковый вариант 2", "Размеры участков кровли", `<w:jc w:val="center"/>`} {
 		if !strings.Contains(xml, want) {
 			t.Errorf("missing customer-facing item %q", want)
 		}
 	}
-	if figures != 4 {
-		t.Errorf("expected two explanatory pictures per direction, got %d", figures)
+	wantFigures := 4
+	for _, v := range c.Variants {
+		wantFigures += len(v.Zones)
+	}
+	if figures != wantFigures {
+		t.Errorf("missing plans or pressure epures: %d/%d", figures, wantFigures)
 	}
 }
 
@@ -120,7 +124,7 @@ func TestWind062NumbersRussianAndNoFalsePrecision(t *testing.T) {
 		n int
 		s string
 	}{
-		{.920000, 3, "0,92"}, {2, 3, "2,0"}, {1.92449, 3, "1,924"}, {-0.685637, 3, "−0,686"}, {1215.002, 3, "1 215,002"}, {12.04, 1, "12,0"},
+		{.920000, 3, "0,92"}, {2, 3, "2"}, {1.92449, 3, "1,924"}, {-0.685637, 3, "−0,686"}, {1215.002, 3, "1215,002"}, {12.04, 1, "12"},
 	} {
 		if a := windWordFmt(v.x, v.n); a != v.s {
 			t.Errorf("%v -> %q expected %q", v.x, a, v.s)

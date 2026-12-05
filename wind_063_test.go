@@ -105,8 +105,15 @@ func TestWind063LongZoneNoBreakAndAllDimensions(t *testing.T) {
 			if !strings.Contains(desc, "ширина ") || !strings.Contains(desc, "протяжённость ") {
 				t.Fatalf("roof dimensions missing: %s", desc)
 			}
-			if !strings.Contains(windWordZoneTitle(z), "ширина ") {
-				t.Fatal("Word title missing width")
+			rows := wind696ZoneRows(v, true, z.Alternative, false)
+			found := false
+			for _, r := range rows {
+				if r[0] == z.Code && r[1] == wind696Number(z.Rectangles[0].Y1-z.Rectangles[0].Y0) && r[2] == wind696Number(z.Rectangles[0].X1-z.Rectangles[0].X0) {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatal("Word zone geometry missing")
 			}
 			break
 		}
@@ -134,7 +141,7 @@ func TestWind063DocxDiagramsNoBreakBothAxes(t *testing.T) {
 			raw, _ := io.ReadAll(r)
 			r.Close()
 			txt := string(raw)
-			for _, q := range []string{"План здания. Ветер вдоль конька", "План здания. Ветер поперёк конька", "ширина", "протяжённость"} {
+			for _, q := range []string{"План здания. Ветер вдоль конька", "План здания. Ветер поперёк конька", "Ширина", "Протяжённость"} {
 				if !strings.Contains(txt, q) {
 					t.Errorf("missing Word text %q", q)
 				}
@@ -157,8 +164,12 @@ func TestWind063DocxDiagramsNoBreakBothAxes(t *testing.T) {
 			count++
 		}
 	}
-	if count != 4 {
-		t.Fatalf("expected four Word diagrams, got %d", count)
+	want := 4
+	for _, v := range c.Variants {
+		want += len(v.Zones)
+	}
+	if count != want {
+		t.Fatalf("expected %d plans and epures, got %d", want, count)
 	}
 	_ = os.ErrNotExist
 }

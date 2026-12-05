@@ -217,7 +217,7 @@ func windReportDiagram(v WindVariant, roof bool, alt string) ([]byte, error) {
 		f.line(left, y, right, y, dim)
 		f.line(left, y-7, left, y+7, dim)
 		f.line(right, y-7, right, y+7, dim)
-		label := decimalInput(xCuts[k+1]-xCuts[k], 2) + " м"
+		label := decimalInput(xCuts[k+1]-xCuts[k], 3) + " м"
 		tx := (left+right)/2 - snowCaptionWidth(label, 4)/2
 		ty := y - 62
 		if right-left < 105 {
@@ -238,7 +238,7 @@ func windReportDiagram(v WindVariant, roof bool, alt string) ([]byte, error) {
 		f.line(x, top, x, bottom, dim)
 		f.line(x-7, top, x+7, top, dim)
 		f.line(x-7, bottom, x+7, bottom, dim)
-		label := decimalInput(yCuts[k+1]-yCuts[k], 2) + " м"
+		label := decimalInput(yCuts[k+1]-yCuts[k], 3) + " м"
 		mid := (top + bottom) / 2
 		labelY := mid - 18
 		if labelY < lastY+29 {
@@ -275,7 +275,7 @@ func windReportWallDiagram(v WindVariant) ([]byte, error) {
 		f.line(from, y+42, to, y+42, dim)
 		f.line(from, y+36, from, y+50, dim)
 		f.line(to, y+36, to, y+50, dim)
-		label := decimalInput(z.To-z.From, 2) + " м"
+		label := decimalInput(z.To-z.From, 3) + " м"
 		if to-from > 115 {
 			f.text((from+to)/2-44, y+57, 4, label, black)
 		} else {
@@ -293,3 +293,97 @@ func windReportWallDiagram(v WindVariant) ([]byte, error) {
 }
 
 var _ = fmt.Sprintf
+
+// Signed vertical pressure epure, using the saved ordinates including
+// the two one-sided points at each genuine equivalent-height jump.
+func wind696Epure(c WindCalculation) ([]byte, error) {
+	f := newSnowFigure()
+	points := wind696Points(c)
+	unit, factor, prec := wind696Unit(c.Input)
+	lo, hi := 0., 0.
+	for _, p := range points {
+		for _, q := range []float64{p.Result.NormPa, p.Result.DesignPa} {
+			lo = math.Min(lo, q)
+			hi = math.Max(hi, q)
+		}
+	}
+	if hi-lo < 1e-10 {
+		lo, hi = -1, 1
+	}
+	span := hi - lo
+	lo -= span * .15
+	hi += span * .15
+	if lo >= 0 {
+		lo = -span * .15
+	}
+	if hi <= 0 {
+		hi = span * .15
+	}
+	x := func(p float64) int { return 185 + int(math.Round((p-lo)/(hi-lo)*1030)) }
+	z0, z1 := points[0].Z, points[len(points)-1].Z
+	if z1 <= z0 {
+		z0 = 0
+		z1 = math.Max(1, points[0].Z)
+	}
+	y := func(z float64) int { return 345 - int(math.Round((z-z0)/(z1-z0)*250)) }
+	zero := x(0)
+	f.line(zero, 70, zero, 350, snowInk)
+	f.text(14, 12, 4, "z, м", snowInk)
+	for k := 0; k <= 4; k++ {
+		z := z0 + (z1-z0)*float64(k)/4
+		yy := y(z)
+		f.line(180, yy, 1220, yy, snowDim)
+		f.text(12, yy-15, 4, wind696Number(z), snowInk)
+	}
+	f.line(180, 345, 1220, 345, snowInk)
+	f.text(1050, 385, 3, "w, "+unit, snowInk)
+	for k := 0; k <= 4; k++ {
+		p := lo + (hi-lo)*float64(k)/4
+		xx := x(p)
+		f.line(xx, 345, xx, 354, snowInk)
+		s := windWordFmt(p*factor, prec)
+		f.text(xx-snowCaptionWidth(s, 3)/2, 358, 3, s, snowInk)
+	}
+	// Include zero as an explicit tick even when the regular scale misses it.
+	f.line(zero, 345, zero, 355, snowInk)
+	f.text(zero-8, 322, 3, "0", snowInk)
+	for k, p := range points {
+		yy := y(p.Z)
+		f.line(zero, yy, x(p.Result.DesignPa), yy, snowDim)
+		if len(points) == 1 {
+			dx, nx := x(p.Result.DesignPa), x(p.Result.NormPa)
+			for j := -3; j <= 3; j++ {
+				f.line(dx-3, yy+j, dx+3, yy+j, snowInk)
+			}
+			f.line(nx-5, yy-5, nx+5, yy-5, snowInk)
+			f.line(nx+5, yy-5, nx+5, yy+5, snowInk)
+			f.line(nx+5, yy+5, nx-5, yy+5, snowInk)
+			f.line(nx-5, yy+5, nx-5, yy-5, snowInk)
+		}
+		if k > 0 {
+			a := points[k-1]
+			f.line(x(a.Result.DesignPa), y(a.Z), x(p.Result.DesignPa), yy, snowInk)
+			// Dashed normative curve, distinct from the solid design curve.
+			x1, y1, x2, y2 := x(a.Result.NormPa), y(a.Z), x(p.Result.NormPa), yy
+			d := math.Hypot(float64(x2-x1), float64(y2-y1))
+			if d < 1 {
+				continue
+			}
+			for l := 0.; l < d; l += 12 {
+				end := math.Min(d, l+7)
+				f.line(x1+int(float64(x2-x1)*l/d), y1+int(float64(y2-y1)*l/d), x1+int(float64(x2-x1)*end/d), y1+int(float64(y2-y1)*end/d), snowInk)
+			}
+		}
+	}
+	f.line(180, 420, 245, 420, snowInk)
+	f.text(260, 406, 4, "Расчётная", snowInk)
+	for k := 0; k < 6; k++ {
+		f.line(600+k*12, 420, 607+k*12, 420, snowInk)
+	}
+	f.text(680, 406, 4, "Нормативная", snowInk)
+	if hi > 0 && lo < 0 {
+		f.text(180, 45, 3, "Разрежение (−)", snowInk)
+		f.text(1000, 45, 3, "Давление (+)", snowInk)
+	}
+	return f.png()
+}

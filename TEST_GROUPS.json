@@ -1,6 +1,6 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.5",
+    "reviewed_for":  "0.69.6",
     "files":  [
                   {
                       "file":  "snow_0691_report_test.go",
@@ -3479,7 +3479,7 @@
                       "file":  "wind_057_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "F2515A4044ADFB51AC01F95238C9E5B89F542E7284FCB4D04B1A27647FF64C49",
+                      "sha256":  "9E229A51E3CC7D02D01074C8CECBB0E927CC96B70C430055F95FC48BDA3722F3",
                       "tests":  [
                                     {
                                         "name":  "TestWind057ControlExampleWallBasicB",
@@ -3711,7 +3711,7 @@
                       "file":  "wind_062_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "01A37CB2B8CEF87AF1FC3F4941D57A11482DAD5E96A5279B01520A0E9E70A42A",
+                      "sha256":  "F285B8CF6CD9E5C6EB4BE0C3CB24048783BB12BB0AF1AED8053EDB614017683F",
                       "tests":  [
                                     {
                                         "name":  "TestWind062ZeroRoofHasNoRoofCasesInAnyOutput",
@@ -3735,7 +3735,7 @@
                       "file":  "wind_063_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "EF4B7D06F43635DCDDF1DFF96048CA86C609AD9BC8B2D584671498248E1AF68B",
+                      "sha256":  "6A85D840FD33770EC539A77C78ABCEB898919E0D7F66D81D4325B4C95E6CB7DB",
                       "tests":  [
                                     {
                                         "name":  "TestWind063WindwardRoofZonesBelowRidgeAcrossWind",
@@ -3775,7 +3775,7 @@
                       "file":  "wind_064_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "8C376154987C2EB6DDD2C450501F457D9BF753AA5FF6582818299EF60ABC6407",
+                      "sha256":  "02413207EE677323E6429D522038B04A4061A68869E1A90E5EE10E606C8C4D6F",
                       "tests":  [
                                     {
                                         "name":  "TestWind064StructuralDampingReference",
