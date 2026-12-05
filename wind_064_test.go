@@ -62,6 +62,7 @@ func wind064ReadZip(t *testing.T, p string) map[string]string {
 
 func TestWind064ReportAcceptance(t *testing.T) {
 	defer wind696Acceptance(t)
+	wind697CoreAcceptance(t)
 	windTestData(t)
 	for _, pulse := range []string{"mean", "nonresonant"} {
 		t.Run(pulse, func(t *testing.T) {
@@ -104,7 +105,7 @@ func wind696Acceptance(t *testing.T) {
 		variants bool
 	}
 	samples := []sample{}
-	for _, beta := range []float64{0, 5, 20, 37.5, 60} {
+	for _, beta := range []float64{0, 5, 14.6, 20, 30.4, 37.5, 60} {
 		for _, pulse := range []string{"mean", "nonresonant"} {
 			in := testRoofCaseBase(beta)
 			in.PulseMode = pulse
@@ -255,14 +256,9 @@ func wind696Acceptance(t *testing.T) {
 			}
 			for k, z := range zs {
 				points := wind696Points(z)
-				_, fac, prec := wind696Unit(z.Input)
+				wind697CheckTable(t, rt[k], z)
 				for _, p := range points {
 					r := p.Result
-					for _, v := range []float64{r.MeanPa, r.PulsePa, r.NormPa, r.DesignPa} {
-						if !strings.Contains(rt[k], ">"+windWordFmt(v*fac, prec)+"</w:t>") {
-							t.Fatal("ordinate missing", k, v)
-						}
-					}
 					if math.Abs(r.MeanPa+r.PulsePa-r.NormPa) > 1e-7 || math.Abs(r.DesignPa-r.NormPa*z.Input.Gamma) > 1e-7 {
 						t.Fatal("incorrect saved pressure sum")
 					}
@@ -296,6 +292,173 @@ func wind696Acceptance(t *testing.T) {
 		}
 		if e := exportTempWordMode(combined, filepath.Join(dir, name), mode); e != nil {
 			t.Fatal(e)
+		}
+	}
+}
+func wind697CheckTable(t *testing.T, xml string, c WindCalculation) {
+	t.Helper()
+	pts := wind696Points(c)
+	_, fac, prec := wind696Unit(c.Input)
+	vals := func(r WindResult) []float64 { return []float64{r.MeanPa, r.PulsePa, r.NormPa, r.DesignPa} }
+	rows := regexp.MustCompile("(?s)<w:tr>.*?</w:tr>").FindAllString(xml, -1)
+	cells := regexp.MustCompile("(?s)<w:tc>.*?</w:tc>")
+	tx := regexp.MustCompile("(?s)<w:t(?: [^>]*)?>(.*?)</w:t>")
+	covered := make([]bool, len(pts))
+	for _, r := range rows[1:] {
+		var v []string
+		for _, cell := range cells.FindAllString(r, -1) {
+			m := tx.FindStringSubmatch(cell)
+			if len(m) < 2 {
+				t.Fatal("missing cell text")
+			}
+			v = append(v, m[1])
+		}
+		if len(v) != 5 {
+			t.Fatal("incorrect columns", v)
+		}
+		interval := strings.Split(v[0], "–")
+		a, b := -1, -1
+		for j, p := range pts {
+			if len(interval) == 1 {
+				if !covered[j] && wind696Level(pts, j) == v[0] {
+					a, b = j, j
+					break
+				}
+			} else if wind696Number(p.Z) == interval[0] {
+				match := true
+				for k, q := range vals(p.Result) {
+					if strings.Split(v[k+1], " → ")[0] != windWordFmt(q*fac, prec) {
+						match = false
+					}
+				}
+				if match {
+					a = j
+					break
+				}
+			}
+		}
+		if len(interval) == 2 && a >= 0 {
+			for j := a + 1; j < len(pts); j++ {
+				if wind696Number(pts[j].Z) != interval[1] {
+					continue
+				}
+				match := true
+				for k, q := range vals(pts[j].Result) {
+					s := strings.Split(v[k+1], " → ")
+					if s[len(s)-1] != windWordFmt(q*fac, prec) {
+						match = false
+					}
+				}
+				if match {
+					b = j
+					break
+				}
+			}
+		}
+		if a < 0 || b < a {
+			t.Fatal("unmatched height interval", v)
+		}
+		va, vb := vals(pts[a].Result), vals(pts[b].Result)
+		for k, q := range va {
+			want := windWordFmt(q*fac, prec)
+			if math.Abs(q-vb[k]) > 1e-10 {
+				want += " → " + windWordFmt(vb[k]*fac, prec)
+			}
+			if v[k+1] != want {
+				t.Fatal("wrong endpoint", v, want)
+			}
+		}
+		for j := a; j <= b; j++ {
+			if j > a && pts[j].Z-pts[j-1].Z < 1e-8 {
+				t.Fatal("merged discontinuity")
+			}
+			f := 0.
+			if b > a {
+				f = (pts[j].Z - pts[a].Z) / (pts[b].Z - pts[a].Z)
+			}
+			for k, q := range vals(pts[j].Result) {
+				if math.Abs(q-(va[k]+f*(vb[k]-va[k]))) > 1e-7 {
+					t.Fatal("hidden nonlinear ordinate", j, k)
+				}
+			}
+			covered[j] = true
+		}
+	}
+	for j, q := range covered {
+		if !q {
+			t.Fatal("unrepresented ordinate", j, pts[j].Z)
+		}
+	}
+}
+func wind697CoreAcceptance(t *testing.T) {
+	windTestData(t)
+	db, e := getWindDB()
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, q := range []struct{ rho, chi, want float64 }{{.01, 20, 1}, {20, .01, 1}} {
+		x, e := db.interpNu(q.rho, q.chi)
+		if e != nil || x != q.want {
+			t.Fatal("nu below table", x, e)
+		}
+	}
+	tab := db.Tables["11.6"]
+	xs, ys := tab.Arguments["rho_m"], tab.Arguments["chi_m"]
+	x, e := db.interpNu(2*xs[len(xs)-1], 2*ys[len(ys)-1])
+	if e != nil || math.Abs(x-tab.Values[len(xs)-1][len(ys)-1]) > 1e-12 {
+		t.Fatal("nu above table", x, e)
+	}
+	for _, beta := range []float64{0, 14.6, 15, 15.4, 29.6, 30, 30.4, 31} {
+		in := testRoofCaseBase(beta)
+		in.PulseMode = "mean"
+		c, e := CalculateWindVariants(in)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if beta == 0 {
+			wind697CheckFlatRoof(t, c)
+		}
+		extra := 0
+		for _, v := range c.Variants {
+			groups := map[string][]WindZoneCalculation{}
+			for _, z := range v.Zones {
+				if z.Surface == "roof" {
+					groups[z.Alternative] = append(groups[z.Alternative], z)
+					continue
+				}
+				end := in.Height
+				if (v.ID == "RIDGE" && z.Code != "D" && z.Code != "E") || (v.ID == "CROSS" && (z.Code == "D" || z.Code == "E")) {
+					end -= in.RoofRise
+				}
+				p := z.Calculation.Profile
+				if math.Abs(p[len(p)-1].Z-end) > 1e-8 || z.Calculation.Input.Height != in.Height {
+					t.Fatal("wall profile top", v.ID, z.Code)
+				}
+			}
+			for _, g := range groups {
+				area := 0.
+				for _, z := range g {
+					for _, r := range z.Rectangles {
+						area += (r.X1 - r.X0) * (r.Y1 - r.Y0)
+					}
+				}
+				if math.Abs(area-in.Rho*in.Depth) > 1e-8 {
+					t.Fatal("incomplete case")
+				}
+				if g[0].Calculation.Input.RoofBoundaryDeg != nil {
+					extra++
+					a := *g[0].Calculation.Input.RoofBoundaryDeg
+					if math.Abs(beta-a) > .5+1e-10 || math.Abs(g[0].Calculation.Input.RoofPitchDeg-beta) > 1e-8 {
+						t.Fatal("boundary changed actual geometry")
+					}
+				}
+			}
+		}
+		if (beta == 14.6 || beta == 30.4) && extra == 0 {
+			t.Fatal("missing new sign case", beta)
+		}
+		if (beta == 0 || beta == 15 || beta == 30 || beta == 31) && extra != 0 {
+			t.Fatal("unnecessary boundary case", beta)
 		}
 	}
 }

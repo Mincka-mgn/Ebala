@@ -175,9 +175,9 @@ func windReportDiagram(v WindVariant, roof bool, alt string) ([]byte, error) {
 		}
 	}
 	// Structural reference: an unmistakable solid ridge across the WHOLE plan.
-	hasRidge := roof
+	hasRidge := false
 	for _, z := range v.Zones {
-		if z.Surface == "roof" {
+		if z.Surface == "roof" && z.Calculation.Input.RoofRise > 0 {
 			hasRidge = true
 			break
 		}
@@ -288,7 +288,7 @@ func windReportWallDiagram(v WindVariant) ([]byte, error) {
 	f.line(82, 395, 82, 323, black)
 	f.line(70, 340, 82, 323, black)
 	f.line(94, 340, 82, 323, black)
-	f.text(102, 352, 4, "Ветер", black)
+	f.text(102, 397, 4, "Ветер", black)
 	return f.png()
 }
 
@@ -296,94 +296,133 @@ var _ = fmt.Sprintf
 
 // Signed vertical pressure epure, using the saved ordinates including
 // the two one-sided points at each genuine equivalent-height jump.
+func wind697NiceStep(v float64) float64 {
+	if v <= 0 {
+		return 1
+	}
+	p := math.Pow(10, math.Floor(math.Log10(v)))
+	for _, a := range []float64{1, 2, 2.5, 5, 10} {
+		if a*p >= v {
+			return a * p
+		}
+	}
+	return 10 * p
+}
+func wind697Thick(f *snowFigure, x1, y1, x2, y2 int, c color.RGBA) {
+	for d := -2; d <= 2; d++ {
+		f.line(x1+d, y1, x2+d, y2, c)
+		f.line(x1, y1+d, x2, y2+d, c)
+	}
+}
 func wind696Epure(c WindCalculation) ([]byte, error) {
 	f := newSnowFigure()
-	points := wind696Points(c)
-	unit, factor, prec := wind696Unit(c.Input)
+	p := wind696Points(c)
+	unit, fac, prec := wind696Unit(c.Input)
+	type curve struct {
+		name  string
+		ink   color.RGBA
+		value func(WindResult) float64
+	}
+	curves := []curve{{"Средняя", color.RGBA{31, 92, 190, 255}, func(r WindResult) float64 { return r.MeanPa }}}
+	if c.Input.PulseMode != "mean" {
+		curves = append(curves, curve{"Пульсационная", color.RGBA{205, 111, 12, 255}, func(r WindResult) float64 { return r.PulsePa }}, curve{"Нормативная суммарная", color.RGBA{18, 126, 60, 255}, func(r WindResult) float64 { return r.NormPa }})
+	}
 	lo, hi := 0., 0.
-	for _, p := range points {
-		for _, q := range []float64{p.Result.NormPa, p.Result.DesignPa} {
-			lo = math.Min(lo, q)
-			hi = math.Max(hi, q)
+	for _, q := range p {
+		for _, v := range curves {
+			n := v.value(q.Result) * fac
+			lo = math.Min(lo, n)
+			hi = math.Max(hi, n)
 		}
 	}
-	if hi-lo < 1e-10 {
-		lo, hi = -1, 1
+	step := wind697NiceStep((hi - lo) / 5)
+	if hi == lo {
+		step = .25
 	}
-	span := hi - lo
-	lo -= span * .15
-	hi += span * .15
-	if lo >= 0 {
-		lo = -span * .15
+	low, high := math.Floor(lo/step)*step, math.Ceil(hi/step)*step
+	if low == high {
+		high = low + step
 	}
-	if hi <= 0 {
-		hi = span * .15
-	}
-	x := func(p float64) int { return 185 + int(math.Round((p-lo)/(hi-lo)*1030)) }
-	z0, z1 := points[0].Z, points[len(points)-1].Z
-	if z1 <= z0 {
-		z0 = 0
-		z1 = math.Max(1, points[0].Z)
-	}
-	y := func(z float64) int { return 345 - int(math.Round((z-z0)/(z1-z0)*250)) }
-	zero := x(0)
-	f.line(zero, 70, zero, 350, snowInk)
-	f.text(14, 12, 4, "z, м", snowInk)
-	for k := 0; k <= 4; k++ {
-		z := z0 + (z1-z0)*float64(k)/4
-		yy := y(z)
-		f.line(180, yy, 1220, yy, snowDim)
-		f.text(12, yy-15, 4, wind696Number(z), snowInk)
-	}
-	f.line(180, 345, 1220, 345, snowInk)
-	f.text(1050, 385, 3, "w, "+unit, snowInk)
-	for k := 0; k <= 4; k++ {
-		p := lo + (hi-lo)*float64(k)/4
-		xx := x(p)
-		f.line(xx, 345, xx, 354, snowInk)
-		s := windWordFmt(p*factor, prec)
-		f.text(xx-snowCaptionWidth(s, 3)/2, 358, 3, s, snowInk)
-	}
-	// Include zero as an explicit tick even when the regular scale misses it.
-	f.line(zero, 345, zero, 355, snowInk)
-	f.text(zero-8, 322, 3, "0", snowInk)
-	for k, p := range points {
-		yy := y(p.Z)
-		f.line(zero, yy, x(p.Result.DesignPa), yy, snowDim)
-		if len(points) == 1 {
-			dx, nx := x(p.Result.DesignPa), x(p.Result.NormPa)
-			for j := -3; j <= 3; j++ {
-				f.line(dx-3, yy+j, dx+3, yy+j, snowInk)
-			}
-			f.line(nx-5, yy-5, nx+5, yy-5, snowInk)
-			f.line(nx+5, yy-5, nx+5, yy+5, snowInk)
-			f.line(nx+5, yy+5, nx-5, yy+5, snowInk)
-			f.line(nx-5, yy+5, nx-5, yy-5, snowInk)
+	// Give edge values and their captions breathing room.
+	x := func(v float64) int { return 245 + int(math.Round((v-low)/(high-low)*950)) }
+	z0, z1 := p[0].Z, p[len(p)-1].Z
+	single := z1-z0 < 1e-10
+	y := func(z float64) int {
+		if single {
+			return 180
 		}
-		if k > 0 {
-			a := points[k-1]
-			f.line(x(a.Result.DesignPa), y(a.Z), x(p.Result.DesignPa), yy, snowInk)
-			// Dashed normative curve, distinct from the solid design curve.
-			x1, y1, x2, y2 := x(a.Result.NormPa), y(a.Z), x(p.Result.NormPa), yy
-			d := math.Hypot(float64(x2-x1), float64(y2-y1))
-			if d < 1 {
-				continue
-			}
-			for l := 0.; l < d; l += 12 {
-				end := math.Min(d, l+7)
-				f.line(x1+int(float64(x2-x1)*l/d), y1+int(float64(y2-y1)*l/d), x1+int(float64(x2-x1)*end/d), y1+int(float64(y2-y1)*end/d), snowInk)
+		return 326 - int(math.Round((z-z0)/(z1-z0)*225))
+	}
+	grid := color.RGBA{214, 218, 222, 255}
+	f.text(15, 18, 4, "z, м", snowInk)
+	f.text(230, 15, 3, "Разрежение (−)", snowInk)
+	f.text(1050, 15, 3, "Давление (+)", snowInk)
+	if single {
+		f.text(12, 164, 4, wind696Number(z0), snowInk)
+		f.line(235, 180, 1205, 180, grid)
+	} else {
+		zs := []float64{z0, z1}
+		hs := wind697NiceStep((z1 - z0) / 4)
+		for z := math.Ceil(z0/hs) * hs; z < z1; z += hs {
+			if z-z0 > (z1-z0)*.09 && z1-z > (z1-z0)*.09 {
+				zs = append(zs, z)
 			}
 		}
+		for _, z := range zs {
+			yy := y(z)
+			f.line(235, yy, 1205, yy, grid)
+			f.text(12, yy-15, 4, wind696Number(z), snowInk)
+		}
 	}
-	f.line(180, 420, 245, 420, snowInk)
-	f.text(260, 406, 4, "Расчётная", snowInk)
-	for k := 0; k < 6; k++ {
-		f.line(600+k*12, 420, 607+k*12, 420, snowInk)
+	f.line(x(0), 85, x(0), 335, snowInk)
+	f.line(235, 335, 1205, 335, snowInk)
+	for j := 0; j <= int(math.Round((high-low)/step)); j++ {
+		v := low + float64(j)*step
+		xx := x(v)
+		f.line(xx, 335, xx, 344, snowInk)
+		s := windWordFmt(v, prec)
+		f.text(xx-snowCaptionWidth(s, 3)/2, 349, 3, s, snowInk)
 	}
-	f.text(680, 406, 4, "Нормативная", snowInk)
-	if hi > 0 && lo < 0 {
-		f.text(180, 45, 3, "Разрежение (−)", snowInk)
-		f.text(1000, 45, 3, "Давление (+)", snowInk)
+	f.text(1230, 348, 3, "w, "+unit, snowInk)
+	// Labels for the maximum absolute value of each curve; stagger them
+	// vertically so close ordinates do not obscure one another.
+	for k, v := range curves {
+		max := 0
+		for j, q := range p {
+			if math.Abs(v.value(q.Result)) > math.Abs(v.value(p[max].Result)) {
+				max = j
+			}
+		}
+		for j, q := range p {
+			xx, yy := x(v.value(q.Result)*fac), y(q.Z)
+			if j > 0 {
+				a := p[j-1]
+				wind697Thick(f, x(v.value(a.Result)*fac), y(a.Z), xx, yy, v.ink)
+			}
+			if single {
+				wind697Thick(f, xx-5, yy, xx+5, yy, v.ink)
+				wind697Thick(f, xx, yy-5, xx, yy+5, v.ink)
+			}
+		}
+		val := v.value(p[max].Result) * fac
+		xx, yy := x(val), y(p[max].Z)
+		s := windWordFmt(val, prec)
+		ty := 48 + k*20
+		tx := xx - snowCaptionWidth(s, 3)/2
+		if tx < 205 {
+			tx = 205
+		}
+		if tx+snowCaptionWidth(s, 3) > 1350 {
+			tx = 1350 - snowCaptionWidth(s, 3)
+		}
+		f.line(xx, yy, xx, ty+18, v.ink)
+		f.text(tx, ty, 3, s, v.ink)
+	}
+	// In mean-only mode the single curve is also the normative result.
+	for j, v := range curves {
+		xx := []int{100, 490, 865}[j]
+		wind697Thick(f, xx, 420, xx+55, 420, v.ink)
+		f.text(xx+70, 406, 3, v.name, v.ink)
 	}
 	return f.png()
 }

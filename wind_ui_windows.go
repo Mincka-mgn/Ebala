@@ -889,7 +889,10 @@ func windShowResult() {
 		}
 		s := fmt.Sprintf("%s\r\nЗона %s; c = %.3f\r\n", name, c.Input.AeroZone, c.Result.C)
 		if z != nil && z.Surface == "roof" {
-			s += fmt.Sprintf("Кровля: β = %.2f°; %s, вариант %s.\r\n", c.Input.RoofPitchDeg, c.Input.AeroTable, z.Alternative)
+			s += fmt.Sprintf("Кровля: β = %.1f°; %s, вариант %s.\r\n", c.Input.RoofPitchDeg, c.Input.AeroTable, z.Alternative)
+			if c.Input.RoofBoundaryDeg != nil {
+				s += fmt.Sprintf("Дополнительное загружение: c для граничного угла %.1f°.\r\n", *c.Input.RoofBoundaryDeg)
+			}
 			s += "Расчётный уровень ветрового давления: H (конёк)."
 		} else {
 			if z != nil {

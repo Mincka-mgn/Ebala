@@ -71,14 +71,88 @@ func windWordTable(c WindCalculation, title string) string {
 	unit, factor, prec := wind696Unit(c.Input)
 	points := wind696Points(c)
 	rows := [][]string{}
-	for k, p := range points {
-		r := p.Result
-		rows = append(rows, []string{wind696Level(points, k), windWordFmt(r.MeanPa*factor, prec), windWordFmt(r.PulsePa*factor, prec), windWordFmt(r.NormPa*factor, prec), windWordFmt(r.DesignPa*factor, prec)})
+	vals := func(r WindResult) []float64 { return []float64{r.MeanPa, r.PulsePa, r.NormPa, r.DesignPa} }
+	// No linear approximation of a nonlinear product k*zeta.
+	for _, g := range wind697Groups(points, vals, c.Input.PulseMode == "mean" && c.Input.KMode != "formula") {
+		row := []string{wind697Level(points, g)}
+		for k, v := range vals(points[g[0]].Result) {
+			end := vals(points[g[1]].Result)[k]
+			a, b := windWordFmt(v*factor, prec), windWordFmt(end*factor, prec)
+			if math.Abs(v-end) > 1e-10 {
+				a += " → " + b
+			}
+			row = append(row, a)
+		}
+		rows = append(rows, row)
 	}
 	var b strings.Builder
-	wind696Table(&b, title, []string{"Отметка, м", "Средняя, " + unit, "Пульсационная, " + unit, "Итого нормативная, " + unit, "Итого расчётная, " + unit}, []int{1360, 2080, 2070, 2290, 2310}, rows)
+	wind696Table(&b, title, []string{"Отметка, м", "Средняя, " + unit, "Пульсационная, " + unit, "Итого нормативная, " + unit, "Итого расчётная, " + unit}, []int{1700, 1960, 2050, 2060, 2040}, rows)
 	return b.String()
 }
+
+func wind697Groups(p []WindProfilePoint, values func(WindResult) []float64, linear bool) [][2]int {
+	var out [][2]int
+	for a := 0; a < len(p); {
+		b := a
+		for k := a + 1; k < len(p); k++ {
+			if p[k].Z-p[k-1].Z < 1e-8 {
+				break
+			}
+			v0, v1 := values(p[a].Result), values(p[k].Result)
+			ok := true
+			for j := a; j <= k && ok; j++ {
+				v := values(p[j].Result)
+				t := 0.
+				if linear {
+					t = (p[j].Z - p[a].Z) / (p[k].Z - p[a].Z)
+				}
+				for m := range v {
+					want := v0[m] + t*(v1[m]-v0[m])
+					if math.Abs(v[m]-want) > 1e-10*math.Max(1, math.Abs(want)) {
+						ok = false
+						break
+					}
+				}
+			}
+			if !ok {
+				break
+			}
+			b = k
+		}
+		out = append(out, [2]int{a, b})
+		if linear && b > a && b+1 < len(p) && p[b+1].Z-p[b].Z >= 1e-8 {
+			a = b
+		} else {
+			a = b + 1
+		}
+	}
+	return out
+}
+func wind697Range(a, b float64) string {
+	if math.Abs(a-b) < 1e-10 {
+		return wind696Number(a)
+	}
+	return wind696Number(a) + " → " + wind696Number(b)
+}
+func wind697Level(p []WindProfilePoint, r [2]int) string {
+	if r[0] == r[1] {
+		return wind696Level(p, r[0])
+	}
+	return wind696Number(p[r[0]].Z) + "–" + wind696Number(p[r[1]].Z)
+}
+func wind697HeightCondition(i WindInput, d float64) string {
+	n := wind696Number
+	h := i.Height
+	s := "По п. 11.1.5 СП 20.13330.2016: "
+	if h <= d {
+		return s + "H ≤ d (" + n(h) + " ≤ " + n(d) + "), эквивалентная высота zₑ = " + n(h) + " м."
+	}
+	if h <= 2*d {
+		return s + "d < H ≤ 2d (" + n(d) + " < " + n(h) + " ≤ " + n(2*d) + "). Ниже отметки " + n(h-d) + " м принимаем zₑ = " + n(d) + " м, начиная с этой отметки — zₑ = " + n(h) + " м."
+	}
+	return s + "H > 2d (" + n(h) + " > " + n(2*d) + "). До отметки " + n(d) + " м принимаем zₑ = " + n(d) + " м; выше, до " + n(h-d) + " м, zₑ = z; начиная с " + n(h-d) + " м, zₑ = " + n(h) + " м."
+}
+
 func wind696Method(c WindCalculation) string {
 	i := c.Input
 	var b strings.Builder
@@ -88,13 +162,10 @@ func wind696Method(c WindCalculation) string {
 	p("Коэффициент k учитывает изменение давления по высоте. Коэффициент c определяет величину и знак давления на поверхность.")
 	if i.Geometry == "building" {
 		p("Эквивалентную высоту zₑ для стен определяем по п. 11.1.5. Здесь d — размер здания поперёк направления ветра, H — высота здания (в СП обозначена h), z — отметка над землёй.")
-		f("@s{z}{e}=H,  H≤d")
-		f("@s{z}{e}=d,  d<H≤2d,  z<H−d")
-		f("@s{z}{e}=H,  d<H≤2d,  z≥H−d")
-		f("@s{z}{e}=d,  H>2d,  z≤d")
-		f("@s{z}{e}=z,  H>2d,  d<z<H−d")
-		f("@s{z}{e}=H,  H>2d,  z≥H−d")
-		if i.RoofRise > 0 && len(c.Variants) > 0 {
+		if len(c.Variants) == 0 {
+			p(wind697HeightCondition(i, i.Depth))
+		}
+		if len(c.Variants) > 0 {
 			p("Для кровельных зон давление определяем на эквивалентной высоте H; по высоте от карниза до конька оно принимается постоянным.")
 		}
 	} else if i.Geometry == "free_wall" {
@@ -110,15 +181,10 @@ func wind696Method(c WindCalculation) string {
 	} else {
 		p("Коэффициент k определяем по таблице 11.2. Между табличными отметками применяем линейную интерполяцию; до 5 м принимаем значение для 5 м.")
 	}
-	p("Для промежуточных значений коэффициентов используем линейную интерполяцию:")
-	f("q=q₁+@f{x−x₁}{x₂−x₁}·@d{q₂−q₁}")
-	p("Здесь q — коэффициент, x — соответствующий аргумент (высота, угол или размер).")
 	f("@s{w}{m}=@s{w}{0}·k@d{@s{z}{e}}·c  (11.2)")
 	if i.PulseMode != "mean" {
 		p("Коэффициент пульсаций ζ определяем по таблице 11.4, коэффициент пространственной корреляции ν — по таблицам 11.6 и 11.7 в зависимости от размеров ρ и χ. Между узлами таблицы 11.6 применяем билинейную интерполяцию.")
-		f("@s{ν}{1}=@s{ν}{11}+@f{χ−@s{χ}{1}}{@s{χ}{2}−@s{χ}{1}}·@d{@s{ν}{12}−@s{ν}{11}}")
-		f("@s{ν}{2}=@s{ν}{21}+@f{χ−@s{χ}{1}}{@s{χ}{2}−@s{χ}{1}}·@d{@s{ν}{22}−@s{ν}{21}}")
-		f("ν=@s{ν}{1}+@f{ρ−@s{ρ}{1}}{@s{ρ}{2}−@s{ρ}{1}}·@d{@s{ν}{2}−@s{ν}{1}}")
+
 		if i.PulseMode == "dynamic" {
 			p("Для сохранённого динамического расчёта применяется коэффициент динамичности ξ. Его значения и безразмерный период Tg₁ приведены ниже. Принятая аппроксимация графика рисунка 11.1 не является нормативной формулой.")
 			f("@s{w}{g}=@s{w}{m}·ξ·ζ@d{@s{z}{e}}·ν  (11.7)")
@@ -127,7 +193,7 @@ func wind696Method(c WindCalculation) string {
 			f("@s{w}{g}=@s{w}{m}·ζ@d{@s{z}{e}}·ν  (11.5)")
 		}
 	} else {
-		p("В настоящем расчёте определена только средняя составляющая. Пульсационная составляющая не учитывается; это не является освобождением от её проверки по пп. 11.1.2 и 11.1.8.")
+		p("Определяем среднюю составляющую ветровой нагрузки.")
 	}
 	f("w=@s{w}{m}+@s{w}{g}  (11.1)")
 	p("Расчётное давление определяем умножением нормативного значения на коэффициент надёжности по нагрузке γf (п. 11.4).")
@@ -152,14 +218,6 @@ func wind696Input(c WindCalculation) string {
 		rows = append(rows, []string{"Ветровой район", "—", i.Region})
 	}
 	rows = append(rows, []string{"Нормативное ветровое давление, " + unit, "w₀", windWordFmt(c.Result.W0Pa*fac, prec)}, []string{"Тип местности", "—", i.Terrain}, []string{"Коэффициент надёжности по нагрузке", "γf", wind696Number(i.Gamma)})
-	mode := "Средняя и пульсационная составляющие, формула (11.5)"
-	if i.PulseMode == "mean" {
-		mode = "Только средняя составляющая"
-	}
-	if i.PulseMode == "dynamic" {
-		mode = "Динамический расчёт, формула (11.7)"
-	}
-	rows = append(rows, []string{"Состав нагрузки", "—", mode})
 	if i.PulseMode == "dynamic" {
 		rows = append(rows, []string{"Первая собственная частота, Гц", "f₁", wind696Number(i.Frequency)}, []string{"Логарифмический декремент", "δ", wind696Number(i.Delta)})
 	}
@@ -236,6 +294,9 @@ func wind696ZoneRows(v WindVariant, roof bool, alt string, pulse bool) [][]strin
 			n = "2"
 		}
 		row := []string{z.Code, a, b, n, wind696Number(r.C)}
+		if !roof {
+			row = []string{z.Code, wind696Number(z.To - z.From), n, wind696Number(r.C)}
+		}
 		if pulse {
 			row = append(row, wind696Number(i.Rho), wind696Number(i.Chi), wind696Number(r.Nu))
 		}
@@ -257,26 +318,27 @@ func wind696Coefficients(v WindVariant, roof bool, alt string, pulse bool, full 
 			src = "таблица В.3а, рисунок В.4"
 		}
 	}
-	h := []string{"Зона", "Ширина одного участка, м", "Протяжённость одного участка, м", "Число участков", "c"}
+	h := []string{"Зона", "Ширина одного участка, м", "Протяжённость одного участка, м", "Число участков", "Аэродинамический коэффициент c"}
 	w := []int{900, 2350, 2500, 1600, 2000}
-	if pulse && full {
-		h = append(h, "ρ, м", "χ, м", "ν")
+	if !roof {
+		h = []string{"Зона", "Длина участка стены, м", "Число участков", "Аэродинамический коэффициент c"}
+		w = []int{1100, 3100, 2200, 3410}
+	}
+	if pulse {
+		h = append(h, "Размер поверхности ρ, м", "Размер поверхности χ, м", "Коэффициент пространственной корреляции ν")
 		w = []int{650, 1650, 1800, 1200, 1100, 1250, 1250, 1100}
+		if !roof {
+			w = []int{750, 1700, 1250, 1700, 1350, 1350, 1710}
+		}
 	}
 	b.WriteString(snowWordParagraph("Аэродинамические коэффициенты: " + src + " СП 20.13330.2016."))
 	if roof && full {
 		b.WriteString(snowWordParagraph("Коэффициенты c определяем по углу β и соответствующему знаковому варианту таблицы; промежуточные значения — линейной интерполяцией. Размеры участков кровли приведены в горизонтальной проекции."))
 	}
-	if pulse && full {
-		b.WriteString(snowWordParagraph("Для ν используем размеры расчётной поверхности по таблицам 11.6 и 11.7; для кровли — размеры одного участка в плане."))
+	if pulse {
+		b.WriteString(snowWordParagraph("Коэффициент пространственной корреляции ν определяем по таблице 11.6 по размерам расчётной поверхности ρ и χ (таблица 11.7). В принятой упрощённой методике для стен используем длину зоны и общую высоту здания, для кровли — размеры одного участка в плане. Расчёт пульсаций для отдельного элемента требует уточнения расчётной поверхности."))
 	}
-	wind696Table(&b, title+" и коэффициенты", h, w, wind696ZoneRows(v, roof, alt, pulse && full))
-	if full && roof {
-		b.WriteString(wind696RoofTrace(v, alt))
-	}
-	if full && pulse {
-		b.WriteString(wind696NuTable(v, roof, alt))
-	}
+	wind696Table(&b, title+" и коэффициенты", h, w, wind696ZoneRows(v, roof, alt, pulse))
 	return b.String()
 }
 
@@ -286,21 +348,31 @@ func wind696Heights(c WindCalculation) string {
 	points := wind696Points(c)
 	rows := [][]string{}
 	pulse := c.Input.PulseMode != "mean"
-	h := []string{"z, м", "zₑ, м", "k(zₑ)"}
+	h := []string{"Интервал высот z, м", "Эквивалентная высота zₑ, м", "Коэффициент изменения давления k"}
 	w := []int{3200, 3300, 3310}
 	if pulse {
-		h = append(h, "ζ(zₑ)")
+		h = append(h, "Коэффициент пульсаций ζ")
 		w = []int{2500, 2500, 2400, 2410}
 	}
-	for k, p := range points {
-		row := []string{wind696Level(points, k), wind696Number(p.Result.Ze), wind696Number(p.Result.K)}
+	vals := func(r WindResult) []float64 {
 		if pulse {
-			row = append(row, wind696Number(p.Result.Zeta))
+			return []float64{r.Ze, r.K, r.Zeta}
+		}
+		return []float64{r.Ze, r.K}
+	}
+	for _, g := range wind697Groups(points, vals, c.Input.KMode != "formula") {
+		a, b := vals(points[g[0]].Result), vals(points[g[1]].Result)
+		row := []string{wind697Level(points, g)}
+		for k := range a {
+			row = append(row, wind697Range(a[k], b[k]))
 		}
 		rows = append(rows, row)
 	}
 	var b strings.Builder
-	wind696Table(&b, "Эквивалентные высоты и коэффициенты давления", h, w, rows)
+	if c.Input.KMode != "formula" {
+		b.WriteString(snowWordParagraph("Стрелка в таблице обозначает линейное изменение между границами указанного участка."))
+	}
+	wind696Table(&b, "Эквивалентные высоты и коэффициенты", h, w, rows)
 	return b.String()
 }
 func wind696Substitution(c WindCalculation) string {
@@ -326,7 +398,7 @@ func wind696Substitution(c WindCalculation) string {
 func wind696Warnings(c WindCalculation) string {
 	var b strings.Builder
 	if c.Input.PulseMode == "mean" {
-		b.WriteString(snowWordParagraph("Приведена только средняя составляющая. Необходимость учёта пульсаций проверяется по п. 11.1.8 СП 20.13330.2016."))
+		b.WriteString(snowWordParagraph("Пульсационная составляющая в данном расчёте не учитывается. Необходимость её учёта проверяется по п. 11.1.8 СП 20.13330.2016."))
 	} else if c.Input.PulseMode == "nonresonant" {
 		b.WriteString(snowWordParagraph("Применимость формулы (11.5) необходимо подтвердить условиями п. 11.1.8 СП 20.13330.2016."))
 	}
@@ -388,6 +460,7 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 	}
 	b.WriteString(snowWordHeading(root + ". Результаты расчёта"))
 	b.WriteString(wind696Warnings(c))
+	b.WriteString(snowWordParagraph("В таблицах результатов одинаковые значения приведены на интервалах высот; стрелка обозначает линейное изменение нагрузки. На границах скачка учитываются значения с обеих сторон."))
 	if len(c.Variants) == 0 {
 		b.WriteString(snowWordParagraph("Аэродинамический коэффициент c=" + wind696Number(c.Result.C) + "."))
 		if c.Input.AeroTable != "manual" {
@@ -398,12 +471,6 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 				b.WriteString(snowWordParagraph("Размеры для корреляции: ρ=" + wind696Number(c.Input.Rho) + " м, χ=" + wind696Number(c.Input.Chi) + " м; ν=" + wind696Number(c.Result.Nu) + "."))
 			}
 			b.WriteString(wind696Heights(c))
-			b.WriteString(wind696HeightTrace(c))
-			if c.Input.PulseMode != "mean" {
-				if x := wind696NuTrace(c); x != nil {
-					wind696Table(&b, "Узлы таблицы 11.6", []string{"ρ₁; ρ₂, м", "χ₁; χ₂, м", "ν₁₁", "ν₁₂", "ν₂₁", "ν₂₂"}, []int{2200, 2200, 1600, 1600, 1600, 1600}, [][]string{x})
-				}
-			}
 			b.WriteString(wind696Substitution(c))
 		}
 		if e := wind696Result(&b, c, "Давление на расчётную поверхность", imageNum, rel, entries); e != nil {
@@ -417,11 +484,12 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 		b.WriteString(snowWordHeading(section + ". " + v.Name))
 		if v.ID != "W" {
 			application := "Зоны стен данного направления действуют совместно."
-			if c.Input.RoofRise > 0 {
+			if c.Input.RoofRise >= 0 {
 				application = "Зоны стен и соответствующего варианта кровли данного направления действуют совместно."
 			}
 			b.WriteString(snowWordParagraph("Размер поперёк ветра d=" + wind696Number(v.AcrossM) + " м; размер вдоль ветра " + wind696Number(v.AlongM) + " м. " + application + " Противоположное направление получают зеркальным расположением зон; два направления рассматривают раздельно."))
 			if full {
+				b.WriteString(snowWordParagraph(wind697HeightCondition(c.Input, v.AcrossM)))
 				b.WriteString(word68Math("e=min@d{d;2H}=min@d{" + wind696Number(v.AcrossM) + ";" + wind696Number(2*c.Input.Height) + "}=" + wind696Number(v.E) + " м"))
 			}
 		} else {
@@ -455,12 +523,15 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 		b.WriteString(snowWordHeading(section + ".1. Результаты для стен"))
 		b.WriteString(wind696Coefficients(v, false, "", c.Input.PulseMode != "mean", full))
 		if full {
-			for _, z := range v.Zones {
-				if z.Surface != "roof" {
-					b.WriteString(wind696Heights(z.Calculation))
-					b.WriteString(wind696HeightTrace(z.Calculation))
-					break
+			var tallest *WindCalculation
+			for j := range v.Zones {
+				z := &v.Zones[j]
+				if z.Surface != "roof" && (tallest == nil || z.Calculation.Input.Z > tallest.Input.Z) {
+					tallest = &z.Calculation
 				}
+			}
+			if tallest != nil {
+				b.WriteString(wind696Heights(*tallest))
 			}
 			if !substituted {
 				for _, z := range v.Zones {
@@ -501,6 +572,12 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 			for k, alt := range alts {
 				if len(alts) > 1 {
 					b.WriteString(snowWordHeading(fmt.Sprintf("%s.2.%d. Знаковый вариант %s по таблице В.3а", section, k+1, alt)))
+				}
+				for _, z := range v.Zones {
+					if z.Surface == "roof" && z.Alternative == alt && z.Calculation.Input.RoofBoundaryDeg != nil {
+						b.WriteString(snowWordParagraph("Дополнительное загружение: фактический угол " + windWordFmt(z.Calculation.Input.RoofPitchDeg, 1) + "°, коэффициенты c определены для граничного угла " + windWordFmt(*z.Calculation.Input.RoofBoundaryDeg, 1) + "°. Рекомендуется проверить это загружение совместно со стеновыми зонами; фактическая геометрия сохранена."))
+						break
+					}
 				}
 				b.WriteString(wind696Coefficients(v, true, alt, c.Input.PulseMode != "mean", full))
 				for _, z := range v.Zones {
@@ -1216,176 +1293,3 @@ func windExcelEpure(entries map[string]string, db *windDB, c WindCalculation, in
 
 // The normative tables are used here only for explaining the saved values.
 // A saved result is never replaced with a newly evaluated one.
-func wind696HeightBrackets(db *windDB, table, terrain string, ze float64) ([]string, bool) {
-	t, ok := db.Tables[table]
-	if !ok || len(t.Rows) == 0 {
-		return nil, false
-	}
-	col := -1
-	for k, s := range t.Columns {
-		if s == terrain {
-			col = k
-		}
-	}
-	if col < 1 {
-		return nil, false
-	}
-	n := wind696Number
-	first, e := numberCell(t.Rows[0][0])
-	if e != nil {
-		return nil, false
-	}
-	if ze <= first {
-		a, e := numberCell(t.Rows[0][col])
-		if e != nil {
-			return nil, false
-		}
-		return []string{n(first), n(a), "—", "—"}, true
-	}
-	for k := 1; k < len(t.Rows); k++ {
-		z2, e := numberCell(t.Rows[k][0])
-		if e != nil {
-			return nil, false
-		}
-		if ze <= z2 || k == len(t.Rows)-1 {
-			z1, e1 := numberCell(t.Rows[k-1][0])
-			a, e2 := numberCell(t.Rows[k-1][col])
-			b, e3 := numberCell(t.Rows[k][col])
-			if e1 != nil || e2 != nil || e3 != nil {
-				return nil, false
-			}
-			return []string{n(z1), n(a), n(z2), n(b)}, true
-		}
-	}
-	return nil, false
-}
-func wind696DB(r WindResult) *windDB {
-	db, e := getWindDB()
-	if e != nil || r.DataSHA256 == "" || r.DataSHA256 != db.SHA {
-		return nil
-	}
-	return db
-}
-func wind696HeightTrace(c WindCalculation) string {
-	db := wind696DB(c.Result)
-	if db == nil {
-		return snowWordParagraph("Табличные узлы сохранённого расчёта не восстановлены: нормативная база не совпадает. Приведены сохранённые значения коэффициентов.")
-	}
-	var b strings.Builder
-	n := wind696Number
-	if c.Input.KMode == "formula" {
-		a, e := db.tableValue("11.3", c.Input.Terrain, "alpha")
-		k, e2 := db.tableValue("11.3", c.Input.Terrain, "k10")
-		if e == nil && e2 == nil {
-			b.WriteString(snowWordParagraph("По таблице 11.3 для местности " + c.Input.Terrain + " принимаем α=" + n(a) + ", k₁₀=" + n(k) + "."))
-			b.WriteString(word68Math("k=" + n(k) + "·@p{@d{@f{" + n(c.Result.Ze) + "}{10}}}{" + n(2*a) + "}=" + n(c.Result.K)))
-		}
-	}
-	rows := [][]string{}
-	seen := map[float64]bool{}
-	for _, p := range wind696Points(c) {
-		r := p.Result
-		if seen[r.Ze] {
-			continue
-		}
-		seen[r.Ze] = true
-		if c.Input.KMode != "formula" {
-			if x, ok := wind696HeightBrackets(db, "11.2", c.Input.Terrain, r.Ze); ok {
-				rows = append(rows, append([]string{n(r.Ze), "k"}, append(x, n(r.K))...))
-			}
-		}
-		if c.Input.PulseMode != "mean" {
-			if x, ok := wind696HeightBrackets(db, "11.4", c.Input.Terrain, r.Ze); ok {
-				rows = append(rows, append([]string{n(r.Ze), "ζ"}, append(x, n(r.Zeta))...))
-			}
-		}
-	}
-	wind696Table(&b, "Табличные узлы для определения коэффициентов", []string{"zₑ, м", "Коэффициент", "z₁, м", "q₁", "z₂, м", "q₂", "q"}, []int{1600, 1800, 1500, 1400, 1500, 1400, 1610}, rows)
-	return b.String()
-}
-func wind696NuTrace(c WindCalculation) []string {
-	db := wind696DB(c.Result)
-	if db == nil {
-		return nil
-	}
-	t, ok := db.Tables["11.6"]
-	if !ok {
-		return nil
-	}
-	xs, ys := t.Arguments["rho_m"], t.Arguments["chi_m"]
-	i, j, _, e := bracketAxis(xs, c.Input.Rho)
-	m, n, _, e2 := bracketAxis(ys, c.Input.Chi)
-	if e != nil || e2 != nil {
-		return nil
-	}
-	f := wind696Number
-	return []string{f(xs[i]) + "; " + f(xs[j]), f(ys[m]) + "; " + f(ys[n]), f(t.Values[i][m]), f(t.Values[i][n]), f(t.Values[j][m]), f(t.Values[j][n])}
-}
-func wind696NuTable(v WindVariant, roof bool, alt string) string {
-	var b strings.Builder
-	rows := [][]string{}
-	for _, z := range v.Zones {
-		if (z.Surface == "roof") != roof || roof && z.Alternative != alt {
-			continue
-		}
-		if x := wind696NuTrace(z.Calculation); x != nil {
-			rows = append(rows, append([]string{z.Code}, x...))
-		}
-	}
-	wind696Table(&b, "Узлы таблицы 11.6 для определения ν", []string{"Зона", "ρ₁; ρ₂, м", "χ₁; χ₂, м", "ν₁₁", "ν₁₂", "ν₂₁", "ν₂₂"}, []int{900, 2150, 2150, 1400, 1400, 1400, 1400}, rows)
-	return b.String()
-}
-func wind696RoofTrace(v WindVariant, alt string) string {
-	var b strings.Builder
-	rows := [][]string{}
-	for _, z := range v.Zones {
-		if z.Surface != "roof" || z.Alternative != alt {
-			continue
-		}
-		i, r := z.Calculation.Input, z.Calculation.Result
-		db := wind696DB(r)
-		if db == nil {
-			continue
-		}
-		angles, e := db.roofAxes(i.AeroTable)
-		if e != nil {
-			continue
-		}
-		branch := 1
-		if alt == "2" {
-			branch = 2
-		}
-		beta := i.RoofPitchDeg
-		lo, hi := beta, beta
-		for k, a := range angles {
-			if math.Abs(a-beta) < 1e-10 {
-				lo, hi = a, a
-				break
-			}
-			if a > beta && k > 0 {
-				lo, hi = angles[k-1], a
-				break
-			}
-		}
-		// At angles above the fork use the positive 30-degree endpoint.
-		loBranch, hiBranch := branch, branch
-		if i.AeroTable == "В.3а" {
-			_, max, e := db.roofForkBounds()
-			if e == nil && beta > max && lo == max {
-				loBranch = 2
-			}
-		}
-		x, e1 := db.roofCoefficient(i.AeroTable, z.Code, lo, loBranch)
-		y, e2 := db.roofCoefficient(i.AeroTable, z.Code, hi, hiBranch)
-		if e1 != nil || e2 != nil {
-			continue
-		}
-		if lo == hi {
-			rows = append(rows, []string{z.Code, windWordFmt(lo, 1), wind696Number(x), "—", "—", wind696Number(r.C)})
-		} else {
-			rows = append(rows, []string{z.Code, windWordFmt(lo, 1), wind696Number(x), windWordFmt(hi, 1), wind696Number(y), wind696Number(r.C)})
-		}
-	}
-	wind696Table(&b, "Табличные значения для определения c", []string{"Зона", "β₁, °", "c₁", "β₂, °", "c₂", "c"}, []int{1400, 1800, 1700, 1800, 1700, 1410}, rows)
-	return b.String()
-}

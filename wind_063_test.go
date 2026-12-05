@@ -175,11 +175,6 @@ func TestWind063DocxDiagramsNoBreakBothAxes(t *testing.T) {
 }
 func TestWind063NoRidgeWhenRoofRiseZero(t *testing.T) {
 	v := wind063Variant(t, 0, "RIDGE")
-	for _, z := range v.Zones {
-		if z.Surface == "roof" {
-			t.Fatal("unwanted roof at h=0")
-		}
-	}
 	raw, e := windReportDiagram(v, false, "")
 	if e != nil {
 		t.Fatal(e)

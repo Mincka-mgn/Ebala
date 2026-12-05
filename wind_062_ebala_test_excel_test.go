@@ -22,13 +22,7 @@ func TestWind062ZeroRoofHasNoRoofCasesInAnyOutputDeferredExcel(t *testing.T) {
 	if len(c.Variants) != 2 {
 		t.Fatalf("expected two wind directions, got %d", len(c.Variants))
 	}
-	for _, v := range c.Variants {
-		for _, z := range v.Zones {
-			if z.Surface == "roof" {
-				t.Fatalf("h=0 created roof case %s/%s", v.ID, z.Code)
-			}
-		}
-	}
+	wind697CheckFlatRoof(t, c)
 	dir := t.TempDir()
 	report := TempReport{Version: 1, Winds: []WindCalculation{c}, WindTitles: []string{"Здание без подъёма кровли"}}
 	doc := filepath.Join(dir, "Проверка.docx")
@@ -49,8 +43,8 @@ func TestWind062ZeroRoofHasNoRoofCasesInAnyOutputDeferredExcel(t *testing.T) {
 			stream, _ := f.Open()
 			raw, _ := io.ReadAll(stream)
 			stream.Close()
-			if strings.Contains(string(raw), "Результаты для кровли") || strings.Contains(string(raw), "зона F") || strings.Contains(string(raw), "Разбивка двускатной кровли") {
-				t.Fatal("h=0 roof escaped into DOCX")
+			if !strings.Contains(string(raw), "Результаты для кровли") || !strings.Contains(string(raw), "Зона F") {
+				t.Fatal("flat roof missing from DOCX")
 			}
 		}
 	}

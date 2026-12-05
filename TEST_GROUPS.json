@@ -1,6 +1,6 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.6",
+    "reviewed_for":  "0.69.7",
     "files":  [
                   {
                       "file":  "snow_0691_report_test.go",
@@ -3699,7 +3699,7 @@
                       "file":  "wind_062_ebala_test_excel_test.go",
                       "build_tag":  "ebala_test_excel",
                       "group":  "excel",
-                      "sha256":  "B02BBE777D9BEEE1A696E40ABEDF95EBA8139B9E54E8BDFA325713FD00C7C569",
+                      "sha256":  "7B03066E98BCA7369F8EBBC21FCE2EC2A1B098B2967FE0E7AFBF645AE2DD0D2C",
                       "tests":  [
                                     {
                                         "name":  "TestWind062ZeroRoofHasNoRoofCasesInAnyOutputDeferredExcel",
@@ -3711,7 +3711,7 @@
                       "file":  "wind_062_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "F285B8CF6CD9E5C6EB4BE0C3CB24048783BB12BB0AF1AED8053EDB614017683F",
+                      "sha256":  "5E42008848B9A1180EB95AA1C2548AE48FF1CAC093746829FAFDA5DAAF24062E",
                       "tests":  [
                                     {
                                         "name":  "TestWind062ZeroRoofHasNoRoofCasesInAnyOutput",
@@ -3735,7 +3735,7 @@
                       "file":  "wind_063_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "6A85D840FD33770EC539A77C78ABCEB898919E0D7F66D81D4325B4C95E6CB7DB",
+                      "sha256":  "CA522097E7B24AE9495F3627A28665565143772C2015AA8760E8EE7AC370A978",
                       "tests":  [
                                     {
                                         "name":  "TestWind063WindwardRoofZonesBelowRidgeAcrossWind",
@@ -3775,7 +3775,7 @@
                       "file":  "wind_064_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "02413207EE677323E6429D522038B04A4061A68869E1A90E5EE10E606C8C4D6F",
+                      "sha256":  "95A027FD1B14A24B9431CBE324516BC7FF6D1489B1BAF63D636B448DFCB5749F",
                       "tests":  [
                                     {
                                         "name":  "TestWind064StructuralDampingReference",
