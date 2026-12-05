@@ -257,11 +257,30 @@ func snow693ImageCenter(p string, keep bool) string {
 	return p
 }
 
-// In numerical substitutions retain up to six decimals internally, but round
-// the displayed result of each completed equation to three.
+// Display precision is separate from the full-precision calculation.
 var snow693FinalNumber = regexp.MustCompile(`([=])(-?[0-9]+,[0-9]{4,})([^0-9]*)$`)
 
+func snow695Angle(v float64) string {
+	t := decimalInput(v, 1)
+	if t == "-0" {
+		return "0"
+	}
+	return t
+}
+
+var snow695AngleTextRE = regexp.MustCompile(`(-?[0-9]+[,.][0-9]{2,})°`)
+
+func snow695AngleText(t string) string {
+	return snow695AngleTextRE.ReplaceAllStringFunc(t, func(x string) string {
+		v, e := strconv.ParseFloat(strings.ReplaceAll(strings.TrimSuffix(x, "°"), ",", "."), 64)
+		if e != nil {
+			return x
+		}
+		return snow695Angle(v) + "°"
+	})
+}
 func snow693EquationResult(t string) string {
+	t = snow695AngleText(t)
 	if strings.ContainsAny(t, "≤≥<>") {
 		return t
 	}

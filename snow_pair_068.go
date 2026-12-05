@@ -150,6 +150,9 @@ func snowB7Plain(p SnowRoofPart, right bool) []SnowCase {
 	if len(a) > 0 {
 		out = append(out, snowCase("Вариант 2", "Б.7а; вариант 2 Б.5/Б.6", "Неравномерное загружение", a...))
 	}
+	if p.Shape == "gable" && p.resolvedAngle() >= 30 {
+		out = append(out, snowCase("Вариант 2 рисунка Б.9", "Б.7а; вариант 2 Б.5, рисунок Б.9", "Линейное распределение 2–0–2", snowValleyTriangles(L, 1)...))
+	}
 	if p.Shape == "gable" && p.resolvedAngle() > 20 || p.Shape == "vault" && snowVaultPartialRequired(p.Span, p.Rise) {
 		base := append([]SnowCase(nil), out...)
 		for _, c := range base {

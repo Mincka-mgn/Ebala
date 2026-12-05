@@ -47,32 +47,59 @@ func Test046ShedNormativeVariantsAndHeight(t *testing.T) {
 	}
 }
 func Test046ParapetGeometryAndDrift(t *testing.T) {
-	s := sampleSnow("parapet")
-	s.Ground = 2
-	s.H = 2
-	s.Span = 10
-	s.Width = 18
-	s.Angle = 0
-	got, e := SnowCompute(s)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if len(got.Cases) != 2 {
-		t.Fatalf("expected B.13 and B.8 checks; got %d", len(got.Cases))
-	}
-	if math.Abs(got.MaxMu(got.Cases[0])-2) > 1e-12 {
-		t.Fatalf("μmax at parapet: got %g", got.MaxMu(got.Cases[0]))
-	}
-	if got.Cases[0].Intervals[len(got.Cases[0].Intervals)-1].Mu != 1 {
-		t.Fatal("far field must have μ=1")
-	}
-	s.H = .8
-	got, e = SnowCompute(s)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if len(got.Cases) != 1 {
-		t.Fatalf("local drift shouldn't appear for h<=S0/2: %d", len(got.Cases))
+	// Independent B.13(b) and agreed B.13(c) reference ordinates.
+	// L=10, B=18, h=2, Sg=2: m2=0.462910049886,
+	// mu*=3.314550249431; peak=3; b=6.730369777710; background=.2.
+	for _, tc := range []struct {
+		name            string
+		l, b, h, sg     float64
+		local, extra    bool
+		peak, width, bg float64
+	}{
+		{"both", 10, 18, 2, 2, true, true, 3, 6.730369777710043, .2},
+		{"neither", 10, 18, .8, 2, false, false, 0, 0, 1},
+		{"height trigger only", 10, 30, 1.5, 4, false, true, 1.125, 7.5, .925},
+		{"length trigger only", 30, 30, .8, 2, false, true, 1.2, 4, .9857142857142858},
+		{"strict height", 24, 30, 1.2, 2, true, false, 0, 0, 1},
+		{"no increased peak", 30, 30, .5, 2, false, false, 0, 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := sampleSnow("parapet")
+			s.Ground = tc.sg
+			s.H = tc.h
+			s.Span = tc.l
+			s.Width = tc.b
+			s.Angle = 0
+			z, e := SnowCompute(s)
+			if e != nil {
+				t.Fatal(e)
+			}
+			b, c, uniform := 0, 0, 0
+			for _, q := range z.Cases {
+				if strings.Contains(q.Source, "Б.13(в)") {
+					c++
+					if len(q.Intervals) != 2 || math.Abs(q.Intervals[0].Mu-tc.peak) > 1e-10 || math.Abs(q.Intervals[0].X2-tc.width) > 1e-10 || math.Abs(q.Intervals[0].endMu()-tc.bg) > 1e-10 || math.Abs(q.Intervals[1].Mu-tc.bg) > 1e-10 {
+						t.Fatal("B.13(c) ordinates", q.Intervals)
+					}
+				} else if strings.Contains(q.Title, "Местная нагрузка у парапета") && strings.Contains(q.Source, "Б.13") {
+					b++
+					want := math.Min(3, 2*tc.h/tc.sg)
+					if len(q.Intervals) != 2 || math.Abs(q.Intervals[0].Mu-want) > 1e-10 || math.Abs(q.Intervals[0].X2-2*tc.h) > 1e-10 || q.Intervals[0].endMu() != 1 || q.Intervals[1].Mu != 1 {
+						t.Fatal("B.13(b) ordinates", q.Intervals)
+					}
+				} else if strings.Contains(q.Title, "Основная нагрузка") && strings.Contains(q.Source, "Б.13") {
+					uniform++
+					if len(q.Intervals) != 1 || q.Intervals[0].Mu != 1 || q.Intervals[0].X2 != tc.l {
+						t.Fatal("uniform", q.Intervals)
+					}
+				} else {
+					t.Fatal("unexpected scheme", q)
+				}
+			}
+			if (b == 1) != tc.local || (c == 1) != tc.extra || b > 1 || c > 1 || ((uniform == 1) != (!tc.local && !tc.extra)) {
+				t.Fatal("wrong scheme applicability", b, c, uniform)
+			}
+		})
 	}
 }
 func Test046ApprovedSnowAssets(t *testing.T) {

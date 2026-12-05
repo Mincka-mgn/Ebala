@@ -72,6 +72,9 @@ func snowCADSlope(v snowInputSketch) (alpha, rise string) {
 }
 func snowCADLabel(v snowInputSketch, k string) string {
 	alpha, rise := snowCADSlope(v)
+	if v.report {
+		alpha, rise = v.reportAlpha, v.reportRise
+	}
 	value := map[string]string{"H": v.height, "L": v.span, "D": v.span, "B": v.width, "α": alpha, "f": rise, "h": rise, "a": v.a, "hф": v.hf, "h₁ф": v.ff, "n": v.count}[k]
 	if v.shape == "parapet" && k == "h" {
 		value = v.hf

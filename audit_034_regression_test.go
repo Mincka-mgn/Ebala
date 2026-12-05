@@ -60,11 +60,22 @@ func TestAudit034A02SpatialConeNoReduction(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if out.CE != 1 {
-		t.Fatalf("A02 spatial cone ce=%v", out.CE)
-	}
 	if len(out.Cases) < 2 || len(out.Cases[1].Polar) == 0 {
-		t.Fatalf("A02 spatial cone cases=%d", len(out.Cases))
+		t.Fatal("missing spatial cone cases")
+	}
+	for i, c := range out.Cases {
+		want := 1.
+		if i == 0 {
+			want = .85
+		}
+		if c.CaseCE == nil || math.Abs(*c.CaseCE-want) > 1e-12 {
+			t.Fatalf("case %d: want ce=%g", i, want)
+		}
+		z := snowCaseCalc(out, c)
+		// Independent SP 10.8 and 10.11 values at mu=1; Sg=2, gamma=1.4.
+		if math.Abs(z.Q(1)-2*want) > 1e-12 || math.Abs(z.QDesign(1)-2.8*want) > 1e-12 || math.Abs(z.QReduced(1)-1) > 1e-12 {
+			t.Fatal("incorrect case loads", i)
+		}
 	}
 }
 

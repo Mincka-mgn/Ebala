@@ -13,7 +13,7 @@ func snow68ShapeMethod(s SnowCalc) string {
 	f := func(t string) { b.WriteString(word68Math(t)) }
 	eq := func(a, v string) { b.WriteString(snow68MainMath(a)); f(v) }
 	n := func(v float64) string { return word68Number(v, 3) }
-	a := func(v float64) string { return word68Number(v, 1) }
+	a := func(v float64) string { return snow695Angle(v) }
 	switch s.Shape {
 	case "flat", "mono", "gable":
 		alpha := math.Abs(s.Angle)

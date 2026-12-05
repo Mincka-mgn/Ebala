@@ -34,7 +34,7 @@ func snow68ConeTables(s SnowCalc, c SnowCase) (string, bool) {
 				return "", false
 			}
 		}
-		rows := [][]string{{fmt.Sprintf("%s ≤ β < %s", n(lo), n(hi)), n(mu), n(s.Q(mu)), n(s.QDesign(mu))}, {"Остальная часть", "0", "0", "0"}}
+		rows := [][]string{{fmt.Sprintf("%s ≤ β < %s", snow695Angle(lo), snow695Angle(hi)), n(mu), n(s.Q(mu)), n(s.QDesign(mu))}, {"Остальная часть", "0", "0", "0"}}
 		heads := []string{"Сектор β, °", "μ", "Sн, кПа", "Sр, кПа"}
 		widths := []int{3700, 1800, 2000, 2000}
 		if s.ReducedApplicable() {
@@ -97,7 +97,7 @@ func snow68ConeTables(s SnowCalc, c SnowCase) (string, bool) {
 		b.WriteString(snowWordParagraph("z — радиальная координата, β — полярный угол. При 90° < β ≤ 180° принимаем значения при угле 180° − β; на остальной половине нагрузка равна нулю."))
 	}
 	if partial {
-		b.WriteString(snowWordParagraph(fmt.Sprintf("Загруженный сектор %s°–%s° включительно; за его пределами μ=0. Исходное распределение не перенормируем.", n(lo), n(hi))))
+		b.WriteString(snowWordParagraph(fmt.Sprintf("Загруженный сектор %s°–%s° включительно; за его пределами μ=0. Исходное распределение не перенормируем.", snow695Angle(lo), snow695Angle(hi))))
 	}
 	fs := []struct {
 		name string
@@ -118,7 +118,7 @@ func snow68ConeTables(s SnowCalc, c SnowCase) (string, bool) {
 			heads := []string{"z, м / β"}
 			widths := []int{1450}
 			for _, a := range angles[start:end] {
-				heads = append(heads, word68Number(a, 1)+"°")
+				heads = append(heads, snow695Angle(a)+"°")
 				widths = append(widths, 8050/(end-start))
 			}
 			rows := [][]string{}
@@ -131,7 +131,7 @@ func snow68ConeTables(s SnowCalc, c SnowCase) (string, bool) {
 			}
 			title := f.name
 			if len(angles) > 7 {
-				title += fmt.Sprintf(" (β=%s°–%s°)", n(angles[start]), n(angles[end-1]))
+				title += fmt.Sprintf(" (β=%s°–%s°)", snow695Angle(angles[start]), snow695Angle(angles[end-1]))
 			}
 			b.WriteString(snow68Table(title, heads, rows, widths))
 		}

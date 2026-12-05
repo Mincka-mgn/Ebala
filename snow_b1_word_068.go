@@ -88,13 +88,13 @@ func snow68B1Method(s SnowCalc, c SnowCase, brief bool) string {
 		p("Определяем базовый коэффициент формы μ₀ по таблице Б.1 для абсолютного значения уклона покрытия α.")
 		switch {
 		case alpha <= 30:
-			f("α=" + word68Number(alpha, 1) + "°≤30°; @s{μ}{0}=1")
+			f("α=" + snow695Angle(alpha) + "°≤30°; @s{μ}{0}=1")
 		case alpha >= 60:
-			f("α=" + word68Number(alpha, 1) + "°≥60°; @s{μ}{0}=0")
+			f("α=" + snow695Angle(alpha) + "°≥60°; @s{μ}{0}=0")
 		default:
 			p("Интерполируем между значениями 1 при 30° и 0 при 60°.")
 			b.WriteString(snow68MainMath("@s{μ}{0}=@f{60°−α}{30°}"))
-			f(fmt.Sprintf("@s{μ}{0}=@f{60−%s}{30}=%s", word68Number(alpha, 1), n(mu)))
+			f(fmt.Sprintf("@s{μ}{0}=@f{60−%s}{30}=%s", snow695Angle(alpha), n(mu)))
 		}
 	}
 	if v2 {

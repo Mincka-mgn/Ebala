@@ -74,7 +74,7 @@ func snowParapetWordCurrent(s SnowCalc, c SnowCase) bool {
 }
 
 func snowParapetWordTrace(s SnowCalc, c SnowCase) []string {
-	d := func(v float64) string { return decimalInput(v, 4) }
+	d := func(v float64) string { return decimalInput(v, 3) }
 	l, h, sg := s.Span, s.H, s.Ground
 	if !snowParapetWordCurrent(s, c) {
 		out := []string{"Приведены сохранённые результаты. Для расчётного обоснования по текущей методике требуется повторный расчёт."}
@@ -107,7 +107,7 @@ func snowParapetWordTrace(s SnowCalc, c SnowCase) []string {
 	hEff := math.Min(h, 8)
 	limit := 4 + 2*math.Min(1, math.Max(0, (l-48)/24))
 	out := []string{
-		fmt.Sprintf("Б.13(в): α = %s° < 15°; L = %s м, h = %s м. В принятой методике дополнительная схема рассматривается при L > 24 м или h > 1,2 м независимо от h/Sg. Примечание 3 к Б.8 для двух смежных покрытий к парапету не применяется.", d(s.Angle), d(l), d(h)),
+		fmt.Sprintf("Б.13(в): α = %s° < 15°; L = %s м, h = %s м. В принятой методике дополнительная схема рассматривается при L > 24 м или h > 1,2 м независимо от h/Sg. Примечание 3 к Б.8 для двух смежных покрытий к парапету не применяется.", snow695Angle(s.Angle), d(l), d(h)),
 		"Б.8(б, в): верхнее покрытие отсутствует, m1 = 0; длина снегопереноса l2′ = L (ограничение 3B для кровли без парапета не используется).",
 	}
 	if s.Width < 21 {
@@ -177,7 +177,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		{"Размер вдоль снегопереноса L, м", word68Number(s.Span, 3)},
 		{"Размер поперёк снегопереноса B, м", word68Number(s.Width, 3)},
 		{"Высота парапета h, м", word68Number(s.H, 3)},
-		{"Угол наклона покрытия α, °", word68Number(s.Angle, 1)},
+		{"Угол наклона покрытия α, °", snow695Angle(s.Angle)},
 		{"Снеговой район", s.SiteLabel()},
 		{"Sg, кПа", word68Number(s.Ground, 3)},
 		{"ce / ct / γf", word68Number(s.CE, 3) + " / " + word68Number(s.CT, 3) + " / " + word68Number(s.Gamma, 3)},

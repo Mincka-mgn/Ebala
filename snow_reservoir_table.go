@@ -16,7 +16,7 @@ func snowWordReservoirRows(s SnowCalc, c SnowCase) [][]string {
 			if p.Zone > 0 {
 				zone = fmt.Sprint(p.Zone)
 			}
-			out = append(out, []string{word68Number(p.Beta, 1), decimalInput(s.Span/2-p.Radius, 3), zone, word68Number(p.Mu, 3), snowWordLoad(s.Q(p.Mu)), snowWordLoad(s.QDesign(p.Mu)), snowReducedCell(s, p.Mu)})
+			out = append(out, []string{snow695Angle(p.Beta), decimalInput(s.Span/2-p.Radius, 3), zone, word68Number(p.Mu, 3), snowWordLoad(s.Q(p.Mu)), snowWordLoad(s.QDesign(p.Mu)), snowReducedCell(s, p.Mu)})
 		}
 		return out
 	}

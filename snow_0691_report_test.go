@@ -278,6 +278,43 @@ func Test0692ReportAudit(t *testing.T) {
 	if strings.Contains(b, "=0·") || strings.Contains(b, "≈") {
 		t.Fatal("zero substitution or approximate sign")
 	}
+	// Check formatted, actually exported Word text, including a signed
+	// mixed pair, a high-precision angle and a derived circular roof angle.
+	dir := t.TempDir()
+	for _, shape := range []string{"mono", "dome", "cone", "vault"} {
+		raw := sampleSnow(shape)
+		raw.Span = 12
+		raw.Width = 24
+		raw.RoofHeight = 20
+		raw.Exposed = false
+		raw.Angle = 40.1234
+		raw.Rise = 2.34567
+		if shape == "mono" {
+			raw.Angle = -40.1234
+			raw.RoofHeight = 10 + 12*math.Tan(40.1234*math.Pi/180)
+			raw.RightRoof = &SnowRoofPart{Shape: "mono", Span: 12, Width: 24, Angle: -20.23456, SlopeMode: "angle", RoofHeight: 10}
+		}
+		if shape == "dome" || shape == "vault" {
+			raw.SlopeMode = "height"
+		}
+		z, e := SnowCompute(raw)
+		if e != nil {
+			t.Fatal(e)
+		}
+		for _, mode := range []wordReportMode{wordReportBrief, wordReportFull} {
+			p := filepath.Join(dir, fmt.Sprintf("%s_%v.docx", shape, mode))
+			if e = ExportSnowWordMode(z, p, mode); e != nil {
+				t.Fatal(e)
+			}
+			doc, _ := readSnowWord0655(t, p)
+			if m := regexp.MustCompile(`[0-9]+[,.][0-9]{2,}\s*°`).FindString(doc); m != "" {
+				t.Fatal("angle precision in Word", shape, m)
+			}
+			if shape == "mono" && (!strings.Contains(doc, ">-40,1</w:t>") || !strings.Contains(doc, ">-20,2</w:t>")) {
+				t.Fatal("angle table not rounded")
+			}
+		}
+	}
 }
 
 func Test0694BoundaryLoads(t *testing.T) {
@@ -360,6 +397,8 @@ func Test0694SignedAndReports(t *testing.T) {
 		if len(z.BoundaryWarnings) > 0 {
 			t.Fatal(z.BoundaryWarnings)
 		}
+		var briefDoc string
+		var briefImgs map[string][]byte
 		for _, mode := range []wordReportMode{wordReportBrief, wordReportFull} {
 			suffix := "_full"
 			if mode == wordReportBrief {
@@ -370,6 +409,25 @@ func Test0694SignedAndReports(t *testing.T) {
 				t.Fatal(e)
 			}
 			doc, imgs := readSnowWord0655(t, p)
+			if mode == wordReportBrief {
+				briefDoc, briefImgs = doc, imgs
+			} else {
+				tables := regexp.MustCompile("(?s)<w:tbl>.*?</w:tbl>")
+				if !reflect.DeepEqual(briefImgs, imgs) || !reflect.DeepEqual(tables.FindAllString(briefDoc, -1), snow692ResultTables(tables.FindAllString(doc, -1))) {
+					t.Fatal("different brief and full results")
+				}
+			}
+			if strings.Contains(doc, "Для правый пролёта") || strings.Contains(doc, "Для левый пролёта") || strings.Contains(doc, "Для Односкатное покрытие") {
+				t.Fatal("incorrect grammar")
+			}
+			if name == "mono_pair_negative40" {
+				if !strings.Contains(doc, ">-40</w:t>") || !strings.Contains(doc, ">0,667</w:t>") {
+					t.Fatal("missing signed angle or mu")
+				}
+				if mode == wordReportFull && !strings.Contains(doc, "μ0=(60−40)/30=0,667") {
+					t.Fatal("incorrect signed-angle derivation")
+				}
+			}
 			if strings.Contains(doc, "Число вариантов снегового загружения:") || strings.Contains(doc, "Расчётные загружения и правила их совместного применения") {
 				t.Fatal("obsolete report summary")
 			}
@@ -423,4 +481,28 @@ func Test0694SignedAndReports(t *testing.T) {
 	s.Angle = 60.2
 	s.RoofHeight = 40
 	export("mono_zero", s, true, false)
+	for _, a := range []float64{-40, -30.4} {
+		s := sampleSnow("mono")
+		s.Angle = a
+		s.SlopeMode = "angle"
+		s.Span = 6
+		s.Width = 24
+		s.Exposed = false
+		s.Ground = 2
+		s.RoofHeight = 10 + 6*math.Tan(math.Abs(a)*math.Pi/180)
+		s.RightRoof = &SnowRoofPart{Shape: "mono", Span: 6, Width: 24, Angle: -20, RoofHeight: 10, SlopeMode: "angle"}
+		name := "mono_pair_negative40"
+		if a == -30.4 {
+			name = "mono_pair_boundary"
+		}
+		export(name, s, false, a == -30.4)
+	}
+	s = sampleSnow("gable")
+	s.Angle = 30
+	s.Span = 12
+	s.Width = 24
+	s.Ground = 2
+	s.RoofHeight = 10 + 6*math.Tan(math.Pi/6)
+	s.RightRoof = &SnowRoofPart{Shape: "skylight", Span: 18, Width: 24, Angle: 5, SlopeMode: "angle", RoofHeight: 10 + 9*math.Tan(5*math.Pi/180), SkylightWidth: 6, LanternHeight: 2}
+	export("b7_triangle", s, false, false)
 }

@@ -8,7 +8,7 @@ import (
 )
 
 // Cross-check all half-arches, boundaries and independent adjacent-vault variants.
-func Test038SnowPartialSegmentsAndExcel(t *testing.T) {
+func Test038SnowPartialSegments(t *testing.T) {
 	for _, sh := range []string{"vault", "multi_vault"} {
 		s := defaultSnowCalc()
 		s.Shape = sh
@@ -97,7 +97,8 @@ func minInt(a, b int) int {
 }
 
 func Test038MonoSignNormalization(t *testing.T) {
-	for _, a := range []float64{0, 20, 30, 45, 60} {
+	for _, tc := range []struct{ a, mu float64 }{{0, 1}, {20, 1}, {30, 1}, {30.4, 0.9866666666666667}, {40, 0.6666666666666667}, {45, .5}, {59.7, .01}, {60, 0}, {65, 0}} {
+		a := tc.a
 		for _, sign := range []float64{-1, 1} {
 			s := defaultSnowCalc()
 			s.Shape = "mono"
@@ -107,11 +108,14 @@ func Test038MonoSignNormalization(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			expected := snowRoofMu(a)
+			expected := tc.mu
+			if got.Angle != a*sign || math.Abs(got.Rise-s.Span*math.Tan(a*sign*math.Pi/180)) > 1e-10 {
+				t.Fatal("signed geometry was changed")
+			}
 			if len(got.Cases) == 0 {
 				t.Fatal("no variants")
 			}
-			if got.Cases[0].Intervals[0].Mu != expected {
+			if math.Abs(got.Cases[0].Intervals[0].Mu-expected) > 1e-12 {
 				t.Errorf("%g: %g != %g", sign*a, got.Cases[0].Intervals[0].Mu, expected)
 			}
 		}

@@ -45,6 +45,9 @@ func snowLanternCADLabels(v snowInputSketch) []struct {
 			alpha = decimalInput(math.Atan2(slope, run)*180/math.Pi, 3)
 		}
 	}
+	if v.report {
+		alpha, rise = v.reportAlpha, v.reportRise
+	}
 	label := func(k, s, u string) string { return snowInputLabel(k+v.suffix, s, u) }
 	return []struct {
 		x, y int

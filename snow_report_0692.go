@@ -314,7 +314,9 @@ func snow692Title(s string) string {
 			if strings.Contains(lan, "Вариант 2") {
 				name = "Скопление снега у стенок фонаря"
 			}
-			if strings.Contains(plain, "Вариант 2") {
+			if strings.Contains(plain, "рисунка Б.9") {
+				name += " и треугольное распределение снега на пролёте без фонаря"
+			} else if strings.Contains(plain, "Вариант 2") {
 				name += " и неравномерное загружение пролёта без фонаря"
 			}
 			if strings.Contains(lan, "Вариант Б") {
@@ -617,15 +619,15 @@ func snow692PolarMeridian(s SnowCalc, c SnowCase) (string, bool) {
 	rule := "На загруженной половине 0°≤β≤180° каждую ординату меридиана β=90° умножаем на sin β; вне этой половины нагрузка равна нулю."
 	if c.Sector != nil {
 		if maskOnly {
-			rule = fmt.Sprintf("В секторе %s°–%s° включительно ординаты не зависят от β; вне сектора нагрузка равна нулю.", n(c.Sector.Start), n(c.Sector.End))
+			rule = fmt.Sprintf("В секторе %s°–%s° включительно ординаты не зависят от β; вне сектора нагрузка равна нулю.", snow695Angle(c.Sector.Start), snow695Angle(c.Sector.End))
 		} else {
-			rule = fmt.Sprintf("В секторе %s°–%s° включительно ординаты меридиана β=90° умножаем на sin β без перенормирования; вне сектора нагрузка равна нулю.", n(c.Sector.Start), n(c.Sector.End))
+			rule = fmt.Sprintf("В секторе %s°–%s° включительно ординаты меридиана β=90° умножаем на sin β без перенормирования; вне сектора нагрузка равна нулю.", snow695Angle(c.Sector.Start), snow695Angle(c.Sector.End))
 		}
 	}
 	b.WriteString(snowWordParagraph("z — расстояние от центра горизонтальной проекции. " + rule + " Угол 360° соответствует 0°."))
 	var angleList []string
 	for _, a := range angles {
-		angleList = append(angleList, n(a)+"°")
+		angleList = append(angleList, snow695Angle(a)+"°")
 	}
 	b.WriteString(snowWordParagraph("Узлы по углу β: " + strings.Join(angleList, "; ") + "."))
 	heads := []string{"z, м", "μ", "Sн, кПа", "Sр, кПа"}
@@ -652,7 +654,7 @@ func snow692PolarMeridian(s SnowCalc, c SnowCase) (string, bool) {
 	for _, a := range selected {
 		if aa[a] {
 			used = append(used, a)
-			matrixHeaders = append(matrixHeaders, n(a)+"°")
+			matrixHeaders = append(matrixHeaders, snow695Angle(a)+"°")
 		}
 	}
 	if len(used) > 0 {

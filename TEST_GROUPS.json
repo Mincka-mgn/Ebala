@@ -1,12 +1,12 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.4",
+    "reviewed_for":  "0.69.5",
     "files":  [
                   {
                       "file":  "snow_0691_report_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "9A30334D07EC5617A48E80ECA7FE662EAE99C023F7352DE0C632F65869740546",
+                      "sha256":  "2F7BCC82B97950BC540C99732092B16E2F820306C07B632DEB7D8AD8E660CC35",
                       "tests":  [
                                     {"name": "Test0691DetailedSnowReports", "return_when": "Обязательная проверка развёрнутых снеговых отчётов."},
                                     {"name": "Test0692ReportAudit", "return_when": "Обязательная проверка исправлений аудита 0.69.1."},
@@ -28,7 +28,7 @@
                       "file":  "snow_pair_068_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "5224840A2BA02717F30D2C5ECFCA028410FAC4BE37BEC7F0A3C75E5CD20931FA",
+                      "sha256":  "F621873306A57508BA609E1B1287BE2183DF0ED3D45CAB872C92944840E6CB0F",
                       "tests":  [
                                     {"name": "Test068FinalPairMath", "return_when": "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."},
                                     {"name": "Test068FinalB7", "return_when": "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."},
@@ -95,7 +95,7 @@
                       "file":  "audit_034_regression_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "231A3CF28C4B7D4EDB4EAE01218DD6E19B1E5B3E6D00539F53BF84AD196EB570",
+                      "sha256":  "0F2BB28D69850E54D92BE12CF759BCDD2BD5880682FC9A8840EA701FAA0ED6FF",
                       "tests":  [
                                     {
                                         "name":  "TestAudit034A01ExcelAndGoPaired",
@@ -1486,15 +1486,6 @@
                                 ]
                   },
                   {
-                      "file":  "snow_038_artifacts_qa_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "514FC8B423A2493FC18E6EAB8720A1DF1AD4E0F1732D0904A40651A445F1E85C",
-                      "tests":  [
-
-                                ]
-                  },
-                  {
                       "file":  "snow_038_diagram_test.go",
                       "build_tag":  "",
                       "group":  "active",
@@ -1530,10 +1521,10 @@
                       "file":  "snow_038_regression_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "189F81196A31BA339DEAE7D1FE0D5A35965331C04F631A7F49997C4B56FE8B4A",
+                      "sha256":  "503B68F8137417DF270442651F6462339AB8019BA2389A3D3C482CE188FA4F2A",
                       "tests":  [
                                     {
-                                        "name":  "Test038SnowPartialSegmentsAndExcel",
+                                        "name":  "Test038SnowPartialSegments",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     },
                                     {
@@ -1582,7 +1573,7 @@
                       "file":  "snow_046_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "8A11C722C770CD82AFA8FADADC744C7543D2EC09AD5FCD7E4CE0F68997917F32",
+                      "sha256":  "B5C65F40438AD402640268D125482B5A9498652DF39154D2B895247D5FB93D10",
                       "tests":  [
                                     {
                                         "name":  "Test046ShedNormativeVariantsAndHeight",
@@ -1631,15 +1622,6 @@
                                 ]
                   },
                   {
-                      "file":  "snow_047_qa_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
-                                ]
-                  },
-                  {
                       "file":  "snow_047_test.go",
                       "build_tag":  "",
                       "group":  "active",
@@ -1669,15 +1651,6 @@
                                         "name":  "Test048QAExport",
                                         "return_when":  "По отдельному поручению на генерацию контрольных материалов; проверить путь вывода, актуальность схем и форматов. XLSX только после восстановления экспорта; скрытые схемы — после утверждения. Не входит в приёмку сборки."
                                     }
-                                ]
-                  },
-                  {
-                      "file":  "snow_048_artifacts_qa_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "1C2BA3BDB5AE7F76FC34B657DF3A6F574A4405EC4907AA38F86E2CF74D0D3FF8",
-                      "tests":  [
-
                                 ]
                   },
                   {
@@ -1742,15 +1715,6 @@
                                         "name":  "Test049QAExport",
                                         "return_when":  "По отдельному поручению на генерацию контрольных материалов; проверить путь вывода, актуальность схем и форматов. XLSX только после восстановления экспорта; скрытые схемы — после утверждения. Не входит в приёмку сборки."
                                     }
-                                ]
-                  },
-                  {
-                      "file":  "snow_049_qa_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
                                 ]
                   },
                   {
@@ -2055,15 +2019,6 @@
                                 ]
                   },
                   {
-                      "file":  "snow_artifacts_qa_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
-                                ]
-                  },
-                  {
                       "file":  "snow_assembly_06519_ebala_test_experimental_test.go",
                       "build_tag":  "ebala_test_experimental",
                       "group":  "experimental",
@@ -2081,15 +2036,6 @@
                                         "name":  "Test06519AssemblyProjectPersistence",
                                         "return_when":  "Общий конструктор кровель: после утверждения геометрии и алгоритмов Б.7 и открытия конструктора."
                                     }
-                                ]
-                  },
-                  {
-                      "file":  "snow_assembly_06519_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
                                 ]
                   },
                   {
@@ -2254,15 +2200,6 @@
                                 ]
                   },
                   {
-                      "file":  "snow_excel_055_round_no_width_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "2C79023D35420429B069B8557E529CFEF3ADBB19ADD8FC84231EB8EA2A002309",
-                      "tests":  [
-
-                                ]
-                  },
-                  {
                       "file":  "snow_export031_ebala_test_artifacts_test.go",
                       "build_tag":  "ebala_test_artifacts",
                       "group":  "artifacts",
@@ -2290,10 +2227,10 @@
                       "file":  "snow_export031_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "BAD47624A05F31DD1511E14703926328810A3682441E462AE41274C220A24513",
+                      "sha256":  "A3871A96991DE95A09764B8005E5E25DD5B22D05F87F2B9ED45FD16531BE5829",
                       "tests":  [
                                     {
-                                        "name":  "TestSnow031SVGAndExcelLinks",
+                                        "name":  "TestSnow031RoofImages",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     }
                                 ]
@@ -2327,15 +2264,6 @@
                                 ]
                   },
                   {
-                      "file":  "snow_extensions_06517_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
-                                ]
-                  },
-                  {
                       "file":  "snow_hanging_masks_06518_ebala_test_experimental_test.go",
                       "build_tag":  "ebala_test_experimental",
                       "group":  "experimental",
@@ -2345,15 +2273,6 @@
                                         "name":  "Test06518HangingMasks",
                                         "return_when":  "Висячие покрытия Б.10: после проверки и открытия схемы."
                                     }
-                                ]
-                  },
-                  {
-                      "file":  "snow_hanging_masks_06518_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
                                 ]
                   },
                   {
@@ -2485,15 +2404,6 @@
                                 ]
                   },
                   {
-                      "file":  "snow_norms_double_step_20261127_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
-                                ]
-                  },
-                  {
                       "file":  "snow_norms_round_20261127_test.go",
                       "build_tag":  "",
                       "group":  "active",
@@ -2527,15 +2437,6 @@
                                         "name":  "TestNorms20261127PairedTransport",
                                         "return_when":  "Расширенный снегоперенос: после проверки и подключения полей препятствий, торцевых зон и направлений."
                                     }
-                                ]
-                  },
-                  {
-                      "file":  "snow_norms_transport_20261127_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
                                 ]
                   },
                   {
@@ -2695,15 +2596,6 @@
                                 ]
                   },
                   {
-                      "file":  "snow_special_06518_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
-                                ]
-                  },
-                  {
                       "file":  "snow_test.go",
                       "build_tag":  "",
                       "group":  "active",
@@ -2815,21 +2707,20 @@
                       "file":  "snow_v032_artifact_qa_ebala_test_artifacts_test.go",
                       "build_tag":  "ebala_test_artifacts",
                       "group":  "artifacts",
-                      "sha256":  "A1968029D8CB278E175367D7AA601AC5B424A93CDF4CBBE31A136558F136CF82",
+                      "sha256":  "DD581B2FF7A0FE44F8132BA8BA3EF23F4E4928E4CABC8732F9F44B6662B8AE09",
                       "tests":  [
                                     {
                                         "name":  "TestSnow032ReportArtifacts",
                                         "return_when":  "По отдельному поручению на генерацию контрольных материалов; проверить путь вывода, актуальность схем и форматов. XLSX только после восстановления экспорта; скрытые схемы — после утверждения. Не входит в приёмку сборки."
+                                    },
+                                    {
+                                        "name":  "TestSnow035QAImage",
+                                        "return_when":  "По отдельному поручению; задать путь SNOW_035_FIG_OUT / SNOW_035_WORD_OUT. Не входит в штатную приёмку."
+                                    },
+                                    {
+                                        "name":  "TestSnow035QAWord",
+                                        "return_when":  "По отдельному поручению; задать путь SNOW_035_FIG_OUT / SNOW_035_WORD_OUT. Не входит в штатную приёмку."
                                     }
-                                ]
-                  },
-                  {
-                      "file":  "snow_v032_artifact_qa_test.go",
-                      "build_tag":  "",
-                      "group":  "active",
-                      "sha256":  "DF1D036CBBF3DF46E2045071E082245ECE204C7F53ECF0A4E022BFF9BB228F47",
-                      "tests":  [
-
                                 ]
                   },
                   {
@@ -2884,7 +2775,7 @@
                       "file":  "snow_v035_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "EE70AE190E21B04E5ADCFA68E00EC2FC75D767D3243605217176466F95D13F52",
+                      "sha256":  "74A9A878880F80736AC7D8BF659DF5B48D608031134A140E6F6B111C74678B4C",
                       "tests":  [
                                     {
                                         "name":  "TestSnow035BothLanternsCZone",
@@ -2892,14 +2783,6 @@
                                     },
                                     {
                                         "name":  "TestSnow035SmoothFigure",
-                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
-                                    },
-                                    {
-                                        "name":  "TestSnow035QAImage",
-                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
-                                    },
-                                    {
-                                        "name":  "TestSnow035QAWord",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
                                     }
                                 ]

@@ -90,7 +90,7 @@ func snow693B8TextAt(s SnowCalc, v snowB8Result, zone string, x0 float64) string
 			p("При определении местных снегоотложений у фонаря снегопереносом с покрытия фонаря пренебрегаем. Принимаем l′₁=0 и m₁l′₁=0.")
 			continue
 		}
-		p(fmt.Sprintf("Покрытие %s: %s, размер вдоль переноса %s м, уклон %s°.", k, snowShapeTitle(x.roof.Shape), n(x.roof.Span), word68Number(x.roof.resolvedAngle(), 1)))
+		p(fmt.Sprintf("Покрытие %s: %s, размер вдоль переноса %s м, уклон %s°.", k, snowShapeTitle(x.roof.Shape), n(x.roof.Span), snow695Angle(x.roof.resolvedAngle())))
 		if x.g.HasObstacle {
 			p(fmt.Sprintf("Расстояние до препятствия %s м, его высота %s м. Учитываем сокращение длины переноса по Б.8 и расположение продольного участка.", n(x.g.ObstacleDistance), n(x.g.ObstacleHeight)))
 		}
@@ -120,17 +120,17 @@ func snow693B8TextAt(s SnowCalc, v snowB8Result, zone string, x0 float64) string
 				p("При обратном уклоне принимаем множитель по уклону равным единице.")
 			}
 			p("По Б.8(в), рисунок Б.11б, a — ширина нижнего покрытия поперёк направления снегопереноса, β — продольный уклон по направлению от перепада, φ — уклон в поперечном сечении 1–1. Для кровли с постоянным профилем вдоль здания поперечный уклон равен нулю, даже при ненулевом уклоне ската в направлении переноса.")
-			p(fmt.Sprintf("a=%s м; β=%s°; φ=%s°.", n(d.Width), n(gd.Beta), n(gd.Phi)))
+			p(fmt.Sprintf("a=%s м; β=%s°; φ=%s°.", n(d.Width), snow695Angle(gd.Beta), snow695Angle(gd.Phi)))
 			p("k₁ учитывает ширину нижнего покрытия.")
 			eq("@s{k}{1}=@r{@f{a}{21}}", fmt.Sprintf("@s{k}{1}=@r{@f{%s}{21}}=%s", n(d.Width), n(math.Sqrt(d.Width/21))))
 			p("k₂ учитывает продольный уклон покрытия.")
 			if gd.ReverseBeta {
 				f("@s{k}{2}=1")
 			} else {
-				eq("@s{k}{2}=1−@f{β}{35}", fmt.Sprintf("@s{k}{2}=1−@f{%s}{35}=%s", n(gd.Beta), n(k2)))
+				eq("@s{k}{2}=1−@f{β}{35}", fmt.Sprintf("@s{k}{2}=1−@f{%s}{35}=%s", snow695Angle(gd.Beta), n(k2)))
 			}
 			p("k₃ учитывает поперечный уклон покрытия; не менее 0,3.")
-			eq("@s{k}{3}=1−@f{φ}{30}", fmt.Sprintf("@s{k}{3}=max@d{0,3;1−@f{%s}{30}}=%s", n(gd.Phi), n(math.Max(.3, 1-gd.Phi/30))))
+			eq("@s{k}{3}=1−@f{φ}{30}", fmt.Sprintf("@s{k}{3}=max@d{0,3;1−@f{%s}{30}}=%s", snow695Angle(gd.Phi), n(math.Max(.3, 1-gd.Phi/30))))
 			p("Определяем долю переносимого снега с нижнего покрытия; m₂ не менее 0,1.")
 			eq("@s{m}{2}=0,5@s{k}{1}@s{k}{2}@s{k}{3}", fmt.Sprintf("@s{m}{2}=max@d{0,1;0,5·%s·%s·%s}=%s", n(math.Sqrt(d.Width/21)), n(k2), n(math.Max(.3, 1-gd.Phi/30)), n(x.m)))
 		} else if len(x.g.Profiles) > 0 {
@@ -285,7 +285,7 @@ func snow691Loads(s SnowCalc, c SnowCase) string {
 		if len(c.Polar) > 0 {
 			for _, q := range c.Polar {
 				if q.Mu == mu {
-					p(fmt.Sprintf("В характерной точке полярной сетки z=%s м, β=%s° получаем коэффициент формы μ=%s. Остальные ординаты приведены в таблицах.", n(q.Radius), n(q.Beta), n(mu)))
+					p(fmt.Sprintf("В характерной точке полярной сетки z=%s м, β=%s° получаем коэффициент формы μ=%s. Остальные ординаты приведены в таблицах.", n(q.Radius), snow695Angle(q.Beta), n(mu)))
 					break
 				}
 			}

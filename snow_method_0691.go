@@ -131,7 +131,7 @@ func snow691ShapeCommon(s SnowCalc) string {
 				f(fmt.Sprintf("max@d{@f{@s{f}{1}}{@s{L}{1}};@f{@s{f}{2}}{@s{L}{2}}}=max@d{@f{%s}{%s};@f{%s}{%s}}=%s", n(l.Rise), n(l.Span), n(r.Rise), n(r.Span), n(math.Max(l.Rise/l.Span, r.Rise/r.Span))))
 			} else {
 				p("При выборе загружений по Б.5 для неодинаковых двускатных пролётов определяющим является больший уклон. Границы эпюр принимаем по фактической геометрии каждого пролёта.")
-				f(fmt.Sprintf("@s{α}{max}=max@d{%s°;%s°}=%s°", n(l.resolvedAngle()), n(r.resolvedAngle()), n(math.Max(l.resolvedAngle(), r.resolvedAngle()))))
+				f(fmt.Sprintf("@s{α}{max}=max@d{%s°;%s°}=%s°", snow695Angle(l.resolvedAngle()), snow695Angle(r.resolvedAngle()), word68Number(math.Max(l.resolvedAngle(), r.resolvedAngle()), 1)))
 			}
 		} else {
 			p("По Б.7 рассматриваем совместные загружения смежных пролётов: по Б.3 для покрытия с фонарём и по Б.5 или Б.6 для покрытия без фонаря.")
@@ -142,7 +142,7 @@ func snow691ShapeCommon(s SnowCalc) string {
 				} else if x.Shape == "vault" {
 					f(fmt.Sprintf("@f{f}{L}=@f{%s}{%s}=%s", n(x.Rise), n(x.Span), n(x.Rise/x.Span)))
 				} else {
-					f("α=" + n(x.resolvedAngle()) + "°")
+					f("α=" + snow695Angle(x.resolvedAngle()) + "°")
 				}
 			}
 		}
@@ -199,12 +199,15 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 				case !second && z == "C":
 					p(side + " с фонарём, зона C: на фонаре μ₁=" + word68Number(factors.mu1, 3) + ", по бокам μ₂=" + word68Number(factors.mu2, 3) + " (рисунок Б.5, вариант 1).")
 				case second && z == "A":
-					p("Для " + strings.ToLower(side) + "а в зоне A принимаем повышенную снеговую нагрузку на участке расположения фонаря и прилегающих участках покрытия общей шириной a+2b₁. Согласно варианту 2 схемы Б.3 (рисунок Б.5), на этом участке μ₃=" + word68Number(factors.mu3, 3) + ", на остальной части μ=1.")
+					p("Для " + []string{"левого пролёта", "правого пролёта"}[i] + " в зоне A принимаем повышенную снеговую нагрузку на участке расположения фонаря и прилегающих участках покрытия общей шириной a+2b₁. Согласно варианту 2 схемы Б.3 (рисунок Б.5), на этом участке μ₃=" + word68Number(factors.mu3, 3) + ", на остальной части μ=1.")
 				case second && z == "C":
 					p(side + " с фонарём, зона C: у боковых стенок μ₃=" + word68Number(factors.mu3, 3) + ", на фонаре μ=0, на остальной части μ=1 (рисунок Б.5, вариант 2).")
 				default:
 					p(side + ": коэффициенты по Б.3, согласно эпюре соответствующей зоны.")
 				}
+			} else if x.Shape == "gable" && strings.Contains(c.Source, "вариант 2 Б.5, рисунок Б.9") {
+				p(side + " без фонаря: при уклоне не менее 30° применяем вариант 2 рисунка Б.9 по схемам Б.5 и Б.7. Коэффициент формы изменяется линейно от 2 у края пролёта до 0 у конька и снова до 2 у второго края.")
+				f("μ=2; μ=0; μ=2")
 			} else if strings.Contains(c.Source, "вариант 2 Б.5/Б.6") {
 				if x.Shape == "vault" {
 					p(side + " без фонаря: по Б.6, рисунок Б.9, линейное распределение 2–0–2.")
@@ -337,9 +340,9 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 					z = R
 					alpha = 90
 				}
-				f(fmt.Sprintf("α=arcsin@d{@f{%s}{%s}}=%s°", n(z), n(R), word68Number(alpha, 1)))
+				f(fmt.Sprintf("α=arcsin@d{@f{%s}{%s}}=%s°", n(z), n(R), snow695Angle(alpha)))
 				if alpha > 30 && alpha < 60 {
-					f(fmt.Sprintf("@s{μ}{1}=@f{60−%s}{30}=%s", word68Number(alpha, 1), n(snowRoofMu(alpha))))
+					f(fmt.Sprintf("@s{μ}{1}=@f{60−%s}{30}=%s", snow695Angle(alpha), n(snowRoofMu(alpha))))
 				} else {
 					f("@s{μ}{1}=" + n(snowRoofMu(alpha)))
 				}
@@ -361,9 +364,9 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 				R := local.Span*local.Span/(8*local.Rise) + local.Rise/2
 				alpha := math.Asin(math.Min(1, q.Radius/R)) * 180 / math.Pi
 				p("В точке итоговой полярной таблицы с максимальным коэффициентом формы подставляем координату z от центра плана, радиус сферы Rсф и полярный угол β.")
-				f(fmt.Sprintf("α=arcsin@d{@f{%s}{%s}}=%s°; β=%s°", n(q.Radius), n(R), n(alpha), n(q.Beta)))
+				f(fmt.Sprintf("α=arcsin@d{@f{%s}{%s}}=%s°; β=%s°", n(q.Radius), n(R), snow695Angle(alpha), snow695Angle(q.Beta)))
 				if variant == 3 {
-					f(fmt.Sprintf("@s{μ}{2}=3·@r{@f{2·%s}{%s}}·sin@d{3·%s°}·sin%s°=%s", n(local.Rise), n(local.Span), n(alpha), n(q.Beta), n(q.Mu)))
+					f(fmt.Sprintf("@s{μ}{2}=3·@r{@f{2·%s}{%s}}·sin@d{3·%s°}·sin%s°=%s", n(local.Rise), n(local.Span), snow695Angle(alpha), snow695Angle(q.Beta), n(q.Mu)))
 				} else {
 					cr := 2.55 - math.Exp(.8-14*local.Rise/local.Span)
 					r1 := R * .5
@@ -371,15 +374,15 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 					case q.Radius <= r1+1e-10:
 						f(fmt.Sprintf("@s{μ}{2}=%s·@p{@d{@f{%s}{%s}}}{2}·sin%s°=%s", n(cr), n(q.Radius), n(r1), n(q.Beta), n(q.Mu)))
 					case alpha <= 45:
-						f(fmt.Sprintf("@s{μ}{2}=@d{%s+@f{1,5−%s}{15}·@d{%s−30}}·sin%s°=%s", n(cr), n(cr), n(alpha), n(q.Beta), n(q.Mu)))
+						f(fmt.Sprintf("@s{μ}{2}=@d{%s+@f{1,5−%s}{15}·@d{%s−30}}·sin%s°=%s", n(cr), n(cr), snow695Angle(alpha), snow695Angle(q.Beta), n(q.Mu)))
 					default:
-						f(fmt.Sprintf("@s{μ}{2}=1,5·@f{60−%s}{15}·sin%s°=%s", n(alpha), n(q.Beta), n(q.Mu)))
+						f(fmt.Sprintf("@s{μ}{2}=1,5·@f{60−%s}{15}·sin%s°=%s", snow695Angle(alpha), snow695Angle(q.Beta), n(q.Mu)))
 					}
 				}
 			}
 		}
 		if c.Sector != nil {
-			p(fmt.Sprintf("Сохраняем исходное распределение в секторе %s°–%s° включительно; за его пределами нагрузка равна нулю.", n(c.Sector.Start), n(c.Sector.End)))
+			p(fmt.Sprintf("Сохраняем исходное распределение в секторе %s°–%s° включительно; за его пределами нагрузка равна нулю.", snow695Angle(c.Sector.Start), snow695Angle(c.Sector.End)))
 		}
 	}
 	return b.String(), true

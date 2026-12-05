@@ -2,15 +2,21 @@
 
 package main
 
-import "fmt"
+import (
+	"fmt"
+	"strconv"
+)
 
 func snowWordSketch(s SnowCalc, suffix string) snowInputSketch {
 	v := snowInputSketch{shape: s.Shape, suffix: suffix, height: decimalInput(s.RoofHeight, 3), span: decimalInput(s.Span, 3), width: decimalInput(s.Width, 3), a: decimalInput(s.SkylightWidth, 3), hf: decimalInput(s.H, 3), ff: decimalInput(s.LanternRise, 3), count: fmt.Sprint(s.Count)}
 	v.angle = s.SlopeMode != "height" && s.Shape != "vault" && s.Shape != "multi_vault" && s.Shape != "dome"
+	v.report = true
+	v.reportAlpha = snow695Angle(s.Angle)
+	v.reportRise = decimalInput(s.Rise, 3)
 	if v.angle {
-		v.slope = decimalInput(s.Angle, 3)
+		v.slope = strconv.FormatFloat(s.Angle, 'f', -1, 64)
 	} else {
-		v.slope = decimalInput(s.Rise, 3)
+		v.slope = strconv.FormatFloat(s.Rise, 'f', -1, 64)
 	}
 	return v
 }

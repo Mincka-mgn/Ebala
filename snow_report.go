@@ -28,7 +28,7 @@ func snowGeometryNarrative(s SnowCalc) string {
 	case "shed":
 		return fmt.Sprintf("Шедовое покрытие: n=%d пролётов с шагом L=%s м; длина кровли B=%s м; отметка конька H=%s м над землёй.", s.Count, decimalInput(s.Span, 2), decimalInput(s.Width, 2), decimalInput(s.RoofHeight, 2))
 	case "sphere_cone":
-		return fmt.Sprintf("Сфера с конусом: H=%s м, f=%s м, D=%s м, α=%s°, r=%s м. Модель: касательное сопряжение сферической и конической частей; α₁=%s°, отметка стенки H−f=%s м; шаг β=%s°.", decimalInput(s.RoofHeight, 3), decimalInput(s.H, 3), decimalInput(s.Span, 3), word68Number(s.Angle, 1), decimalInput(s.SkylightWidth, 3), decimalInput(sphereConeTangentAngle(s), 3), decimalInput(s.RoofHeight-s.H, 3), word68Number(s.BetaStep, 1))
+		return fmt.Sprintf("Сфера с конусом: H=%s м, f=%s м, D=%s м, α=%s°, r=%s м. Модель: касательное сопряжение сферической и конической частей; α₁=%s°, отметка стенки H−f=%s м; шаг β=%s°.", decimalInput(s.RoofHeight, 3), decimalInput(s.H, 3), decimalInput(s.Span, 3), snow695Angle(s.Angle), decimalInput(s.SkylightWidth, 3), decimalInput(sphereConeTangentAngle(s), 1), decimalInput(s.RoofHeight-s.H, 3), snow695Angle(s.BetaStep))
 	case "parapet":
 		return fmt.Sprintf("Плоское покрытие с парапетом: высота парапета h=%s м; длина участка L=%s м; ширина B=%s м.", decimalInput(s.H, 2), decimalInput(s.Span, 2), decimalInput(s.Width, 2))
 	case "multi_gable":
@@ -124,7 +124,7 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 	if err != nil {
 		return "", err
 	}
-	return snow68NumberBody(snow693FigureLayout(snow692Text(body))), nil
+	return snow68NumberBody(snow693FigureLayout(snow695AngleText(snow692Text(body)))), nil
 }
 func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entries map[string]string, modes ...wordReportMode) (string, error) {
 	mode := wordReportDetail(modes)
@@ -266,25 +266,25 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 		}
 	}
 	if s.Shape == "cone" {
-		geo = append(geo, []string{"Уклон конуса α, °", word68Number(s.Angle, 1)}, []string{"Подъём кровли f, м", decimalInput(s.Rise, 3)})
+		geo = append(geo, []string{"Уклон конуса α, °", snow695Angle(s.Angle)}, []string{"Подъём кровли f, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "sphere_cone" {
-		geo = append(geo, []string{"Подъём кровли f от стенки до конька, м", decimalInput(s.H, 3)}, []string{"Радиус конуса r, м", decimalInput(s.SkylightWidth, 3)}, []string{"Уклон конуса α, °", word68Number(s.Angle, 1)}, []string{"Подъём конуса r·tan α, м", decimalInput(s.SkylightWidth*math.Tan(s.Angle*math.Pi/180), 3)}, []string{"Угол касательной α₁, °", decimalInput(sphereConeTangentAngle(s), 3)}, []string{"Условный подъём полной сферы fсферы = (D/2)·tg(α₁/2), м", decimalInput((s.Span/2)*math.Tan(sphereConeTangentAngle(s)*math.Pi/360), 3)}, []string{"Шаг β, °", word68Number(s.BetaStep, 1)}, []string{"Отметка сопряжения со стенкой H−f, м", decimalInput(s.RoofHeight-s.H, 3)})
+		geo = append(geo, []string{"Подъём кровли f от стенки до конька, м", decimalInput(s.H, 3)}, []string{"Радиус конуса r, м", decimalInput(s.SkylightWidth, 3)}, []string{"Уклон конуса α, °", snow695Angle(s.Angle)}, []string{"Подъём конуса r·tan α, м", decimalInput(s.SkylightWidth*math.Tan(s.Angle*math.Pi/180), 3)}, []string{"Угол касательной α₁, °", decimalInput(sphereConeTangentAngle(s), 1)}, []string{"Условный подъём полной сферы fсферы = (D/2)·tg(α₁/2), м", decimalInput((s.Span/2)*math.Tan(sphereConeTangentAngle(s)*math.Pi/360), 3)}, []string{"Шаг β, °", snow695Angle(s.BetaStep)}, []string{"Отметка сопряжения со стенкой H−f, м", decimalInput(s.RoofHeight-s.H, 3)})
 	}
 	if s.Shape == "dome" {
-		geo = append(geo, []string{"Подъём сферического купола f, м", decimalInput(s.Rise, 3)}, []string{"f/D", decimalInput(s.Rise/s.Span, 4)})
+		geo = append(geo, []string{"Подъём сферического купола f, м", decimalInput(s.Rise, 3)}, []string{"f/D", decimalInput(s.Rise/s.Span, 3)})
 	}
 	if s.Shape == "skylight" {
-		geo = append(geo, []string{"Ширина фонаря lф, м", decimalInput(s.SkylightWidth, 3)}, []string{"Высота стенки фонаря hф, м", decimalInput(s.H, 3)}, []string{"Подъём покрытия фонаря fф, м", decimalInput(s.LanternRise, 3)}, []string{"Уклон основного покрытия α, °", word68Number(s.Angle, 1)}, []string{"Подъём основного ската f, м", decimalInput(s.Rise, 3)})
+		geo = append(geo, []string{"Ширина фонаря lф, м", decimalInput(s.SkylightWidth, 3)}, []string{"Высота стенки фонаря hф, м", decimalInput(s.H, 3)}, []string{"Подъём покрытия фонаря fф, м", decimalInput(s.LanternRise, 3)}, []string{"Уклон основного покрытия α, °", snow695Angle(s.Angle)}, []string{"Подъём основного ската f, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "flat" || s.Shape == "mono" || s.Shape == "gable" {
-		geo = append(geo, []string{"Уклон покрытия α, °", word68Number(s.Angle, 1)}, []string{"Подъём f, м", decimalInput(s.Rise, 3)})
+		geo = append(geo, []string{"Уклон покрытия α, °", snow695Angle(s.Angle)}, []string{"Подъём f, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "vault" || s.Shape == "multi_vault" {
 		geo = append(geo, []string{"Стрела подъёма f, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "multi_gable" {
-		geo = append(geo, []string{"Уклон α, °", word68Number(s.Angle, 1)}, []string{"Высота ската h, м", decimalInput(s.Rise, 3)})
+		geo = append(geo, []string{"Уклон α, °", snow695Angle(s.Angle)}, []string{"Высота ската h, м", decimalInput(s.Rise, 3)})
 	}
 	if s.Shape == "multi_gable" || s.Shape == "multi_vault" {
 		geo = append(geo, []string{"Число пролётов n", fmt.Sprint(s.Count)}, []string{"Полная ширина n·L, м", decimalInput(float64(s.Count)*s.Span, 3)})
@@ -328,7 +328,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			{"Высота до конька H2, м", decimalInput(p.RoofHeight, 3)},
 			{"Пролёт L2, м", decimalInput(p.Span, 3)},
 			{"Длина покрытия B2, м", decimalInput(p.Width, 3)},
-			{"Уклон покрытия α2, °", word68Number(p.resolvedAngle(), 1)},
+			{"Уклон покрытия α2, °", snow695Angle(p.resolvedAngle())},
 			{"Подъём покрытия, м", decimalInput(p.Rise, 3)},
 			{"Отметка кромки, м", decimalInput(p.EdgeLevel, 3)},
 		}

@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-func TestSnow031SVGAndExcelLinks(t *testing.T) {
+func TestSnow031RoofImages(t *testing.T) {
 	for _, shape := range []string{"mono", "gable", "vault", "skylight", "cone", "dome"} {
 		s := defaultSnowCalc()
 		s.Shape = shape

@@ -59,7 +59,8 @@ func snowAPICombined(s SnowCalc) []any {
 	}
 	// Pair forms not covered by a common normative geometry: supply the
 	// full independent cross product in addition to the legacy cases.
-	if s.RightRoof != nil && len(left) == 0 && len(right) == 0 && !snowStandardPairApplied(s) && !snowGeneralPairApplied(s) && !snowB7Applied(s) && !(s.Shape == "skylight" && s.RightRoof.Shape == "skylight" && s.StepGap == 0 && s.Width == s.RightRoof.Width) {
+	independent := s.RightRoof != nil && len(left) == 0 && len(right) == 0 && !snowStandardPairApplied(s) && !snowGeneralPairApplied(s) && !snowB7Applied(s) && !(s.Shape == "skylight" && s.RightRoof.Shape == "skylight" && s.StepGap == 0 && s.Width == s.RightRoof.Width)
+	if independent {
 		l, r := snowPairParts(s)
 		for i, p := range []SnowRoofPart{l, r} {
 			x := snowPartCalc(s, p)
@@ -83,7 +84,16 @@ func snowAPICombined(s SnowCalc) []any {
 				right = g
 			}
 		}
-		common = nil
+		// The factual local cross product replaces the ordinary combined
+		// profiles, but the boundary cases are already authoritative
+		// complete combinations. Never discard or recalculate them.
+		kept := common[:0]
+		for _, g := range common {
+			if len(g.cases) > 0 && len(g.cases[0].Boundary) > 0 {
+				kept = append(kept, g)
+			}
+		}
+		common = kept
 	}
 	xRight := s.Span + s.StepGap
 	if s.Shape == "step" && s.RightRoof == nil {
@@ -93,8 +103,47 @@ func snowAPICombined(s SnowCalc) []any {
 			xRight = l.Span + s.StepGap
 		}
 	}
-	parts := func(g snowAPIGroup) []any {
+	var parts func(g snowAPIGroup) []any
+	parts = func(g snowAPIGroup) []any {
 		out := []any{}
+		// Preserve the two actual roof coordinate systems even for the
+		// additional complete combinations of an independent pair.
+		if independent && g.side == 0 && len(g.cases) > 0 && len(g.cases[0].Boundary) > 0 {
+			l, r := snowPairParts(s)
+			for i, p := range []SnowRoofPart{l, r} {
+				dx := 0.
+				if i == 1 {
+					dx = xRight
+				}
+				localGroup := snowAPIGroup{title: g.title, side: i + 1}
+				for _, c := range g.cases {
+					q := c
+					q.LocalRoof = &p
+					q.Intervals = nil
+					q.PlanRegions = nil
+					for _, v := range c.Intervals {
+						a, b := math.Max(v.X1, dx), math.Min(v.X2, dx+p.Span)
+						if b > a {
+							q.Intervals = append(q.Intervals, snowLinearInterval(a-dx, b-dx, v.muAt(a), v.muAt(b)))
+						}
+					}
+					for _, v := range c.PlanRegions {
+						if v.RoofSide != "" && v.RoofSide != []string{"left", "right"}[i] {
+							continue
+						}
+						a, b := math.Max(v.X1, dx), math.Min(v.X2, dx+p.Span)
+						if b > a {
+							m1, m2 := v.Mu+(v.MuEnd-v.Mu)*(a-v.X1)/(v.X2-v.X1), v.Mu+(v.MuEnd-v.Mu)*(b-v.X1)/(v.X2-v.X1)
+							v.X1, v.X2, v.Mu, v.MuEnd = a-dx, b-dx, m1, m2
+							q.PlanRegions = append(q.PlanRegions, v)
+						}
+					}
+					localGroup.cases = append(localGroup.cases, q)
+				}
+				out = append(out, parts(localGroup)...)
+			}
+			return out
+		}
 		for _, c := range g.cases {
 			local := snowCaseCalc(s, c)
 			dx := 0.
@@ -126,11 +175,18 @@ func snowAPICombined(s SnowCalc) []any {
 		out = append(out, entry)
 	}
 	for _, g := range common {
-		add(g.title, parts(g))
+		if !independent {
+			add(g.title, parts(g))
+		}
 	}
 	for _, l := range left {
 		for _, r := range right {
 			add(l.title+" / "+r.title, append(parts(l), parts(r)...))
+		}
+	}
+	if independent {
+		for _, g := range common {
+			add(g.title, parts(g))
 		}
 	}
 	return out
@@ -286,7 +342,7 @@ func snowPairSameLevelNote(s SnowCalc) string {
 	l, r := snowPairParts(s)
 	h := math.Abs(l.EdgeLevel - r.EdgeLevel)
 	if s.StepGap == 0 && h > 1e-6 && h < s.Ground/2 && (snowGeneralPairApplied(s) || snowB7Applied(s)) {
-		return fmt.Sprintf("Перепад h=%s м < Sg/2=%s м: местная нагрузка у перепада не учитывается (примечание 3 к Б.8). Для выбора общей схемы покрытия принимаем малый перепад как незначительный; фактическая геометрия сохранена.", decimalInput(h, 4), decimalInput(s.Ground/2, 4))
+		return fmt.Sprintf("Перепад h=%s м < Sg/2=%s м: местная нагрузка у перепада не учитывается (примечание 3 к Б.8). Для выбора общей схемы покрытия принимаем малый перепад как незначительный; фактическая геометрия сохранена.", decimalInput(h, 3), decimalInput(s.Ground/2, 3))
 	}
 	return ""
 }

@@ -16,6 +16,8 @@ type snowInputSketch struct {
 	shape, suffix                                string
 	height, span, width, slope, a, hf, ff, count string
 	angle                                        bool
+	report                                       bool
+	reportAlpha, reportRise                      string
 }
 
 func snowInputLabel(name, value, unit string) string {
@@ -202,9 +204,17 @@ func snowInputGeometryImage(v snowInputSketch) ([]byte, error) {
 				b := float64(j+1) / 20 * .45
 				f.line(x0+int(80*math.Cos(a)), eave-int(80*math.Sin(a)), x0+int(80*math.Cos(b)), eave-int(80*math.Sin(b)), snowDim)
 			}
-			f.text(x0+105, eave-15, 4, label("α", v.slope, "°"), snowInk)
+			value := v.slope
+			if v.report {
+				value = v.reportAlpha
+			}
+			f.text(x0+105, eave-15, 4, label("α", value, "°"), snowInk)
 		} else {
-			vDim(1120, crest, eave, mid, label("f", v.slope, " м"), false)
+			value := v.slope
+			if v.report {
+				value = v.reportRise
+			}
+			vDim(1120, crest, eave, mid, label("f", value, " м"), false)
 		}
 	}
 	if v.shape == "skylight" {

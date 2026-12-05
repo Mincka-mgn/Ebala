@@ -97,6 +97,93 @@ func Test068FinalB7(t *testing.T) {
 			}
 		}
 	}
+	// Independent B.5/B.7 ordinates, both positions of the lantern and
+	// actual/boundary angles. Full triangle and both partial halves.
+	for _, alpha := range []float64{29.4, 29.7, 30, 30.5} {
+		for _, swap := range []bool{false, true} {
+			s := sampleSnow("gable")
+			s.Span = 12
+			s.Width = 24
+			s.Ground = 2
+			s.Angle = alpha
+			s.SlopeMode = "angle"
+			s.RoofHeight = 10 + 6*math.Tan(alpha*math.Pi/180)
+			r := SnowRoofPart{Shape: "skylight", Span: 18, Width: 24, Angle: 5, SlopeMode: "angle", RoofHeight: 10 + 9*math.Tan(5*math.Pi/180), SkylightWidth: 6, LanternHeight: 2}
+			if swap {
+				s.Shape = "skylight"
+				s.Span, s.Angle, s.RoofHeight, s.SkylightWidth, s.H = r.Span, r.Angle, r.RoofHeight, r.SkylightWidth, r.LanternHeight
+				r = SnowRoofPart{Shape: "gable", Span: 12, Width: 24, Angle: alpha, SlopeMode: "angle", RoofHeight: 10 + 6*math.Tan(alpha*math.Pi/180)}
+			}
+			s.RightRoof = &r
+			z, e := SnowCompute(s)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if !snowB7Applied(z) || len(z.BoundaryWarnings) > 0 {
+				t.Fatal("B7 unavailable", alpha, swap, z.BoundaryWarnings)
+			}
+			dx := 0.
+			if swap {
+				dx = 18
+			}
+			seen := map[string]map[string]bool{}
+			modes := map[int]bool{}
+			for _, c := range z.Cases {
+				if !strings.Contains(c.Source, "вариант 2 Б.5, рисунок Б.9") {
+					continue
+				}
+				if (alpha < 30) != (len(c.Boundary) > 0) {
+					t.Fatal("actual/boundary triangle", alpha, c.Title)
+				}
+				plain, _, _ := strings.Cut(c.LanternGroup, " / ")
+				mode := 0
+				if strings.Contains(plain, "частичное загружение 1") {
+					mode = 1
+				}
+				if strings.Contains(plain, "частичное загружение 2") {
+					mode = 2
+				}
+				want1, want2 := 1., 1.
+				if mode == 1 {
+					want2 = 0
+				}
+				if mode == 2 {
+					want1 = 0
+				}
+				if math.Abs(snowMuAt(c, dx+3)-want1) > 1e-9 || math.Abs(snowMuAt(c, dx+6)) > 1e-9 || math.Abs(snowMuAt(c, dx+9)-want2) > 1e-9 {
+					t.Fatal("triangle ordinates", alpha, swap, mode, c.Intervals)
+				}
+				for _, v := range c.Intervals {
+					if math.Abs(v.X1-dx) < 1e-9 && math.Abs(v.Mu-2*want1) > 1e-9 {
+						t.Fatal("left end", v)
+					}
+					if math.Abs(v.X2-(dx+12)) < 1e-9 && math.Abs(v.endMu()-2*want2) > 1e-9 {
+						t.Fatal("right end", v)
+					}
+				}
+				modes[mode] = true
+				if seen[c.LanternGroup] == nil {
+					seen[c.LanternGroup] = map[string]bool{}
+				}
+				seen[c.LanternGroup][c.LanternZone] = true
+			}
+			if alpha < 29.5 {
+				if len(seen) != 0 {
+					t.Fatal("triangle outside angle range")
+				}
+				continue
+			}
+			if len(modes) != 3 {
+				t.Fatal("missing full/partial triangle", alpha, swap, modes)
+			}
+			for k, zones := range seen {
+				if !zones["A"] || !zones["B"] || !zones["C"] {
+					t.Fatal("incomplete joint zones", k, zones)
+				}
+			}
+		}
+	}
+
 }
 func Test068FinalOptionAndAPI(t *testing.T) {
 	off := false
@@ -168,5 +255,54 @@ func Test068FinalOptionAndAPI(t *testing.T) {
 	z, e = SnowCompute(s)
 	if e != nil || len(z.Cases) != 3 {
 		t.Fatal("mandatory plan loads lost", len(z.Cases), e)
+	}
+
+	// API regression: full combinations from a mixed pair retain the
+	// additional stored boundary epure, with exact factual coordinates.
+	s = sampleSnow("mono")
+	s.Ground = 2
+	s.Gamma = 1.4
+	s.Span = 6
+	s.Width = 24
+	s.Angle = -30.4
+	s.SlopeMode = "angle"
+	s.RoofHeight = 10 + 6*math.Tan(30.4*math.Pi/180)
+	s.Exposed = false
+	s.RightRoof = &SnowRoofPart{Shape: "mono", Span: 6, Width: 24, Angle: -20, SlopeMode: "angle", RoofHeight: 10}
+	z, e = SnowCompute(s)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if z.Angle != -30.4 || z.RightRoof.Angle != -20 || math.Abs(z.Rise+6*math.Tan(30.4*math.Pi/180)) > 1e-10 {
+		t.Fatal("geometry changed")
+	}
+	res := apiSnowResult(z).(map[string]any)
+	combinations := res["combined_loads"].([]any)
+	found := map[float64]bool{}
+	for _, x := range combinations {
+		c := x.(map[string]any)
+		ps := c["parts"].([]any)
+		if len(ps) != 2 {
+			t.Fatal("missing complete pair", c)
+		}
+		l, r := ps[0].(map[string]any), ps[1].(map[string]any)
+		if l["roof_side"] != "left" || r["roof_side"] != "right" || r["x_offset_m"] != 6.0 {
+			t.Fatal("wrong coordinates", ps)
+		}
+		li, ri := l["intervals"].([]apiSnowInterval), r["intervals"].([]apiSnowInterval)
+		if len(li) != 1 || len(ri) != 1 || li[0].X1 != 0 || li[0].X2 != 6 || ri[0].X1 != 6 || ri[0].X2 != 12 || ri[0].Mu1 != 1 || ri[0].Mu2 != 1 {
+			t.Fatal("incorrect pair ordinates", li, ri)
+		}
+		for _, want := range []float64{.9866666666666667, 1} {
+			if math.Abs(li[0].Mu1-want) < 1e-12 {
+				if math.Abs(li[0].Mu2-want) > 1e-12 || math.Abs(li[0].Norm1-2*want) > 1e-12 || math.Abs(li[0].Design1-2.8*want) > 1e-12 || math.Abs(ri[0].Design1-2.8) > 1e-12 {
+					t.Fatal("wrong load values", li, ri)
+				}
+				found[want] = true
+			}
+		}
+	}
+	if len(found) != 2 {
+		t.Fatal("boundary combination lost", combinations)
 	}
 }
