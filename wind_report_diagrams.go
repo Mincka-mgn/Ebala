@@ -323,9 +323,9 @@ func wind696Epure(c WindCalculation) ([]byte, error) {
 		ink   color.RGBA
 		value func(WindResult) float64
 	}
-	curves := []curve{{"Средняя", color.RGBA{31, 92, 190, 255}, func(r WindResult) float64 { return r.MeanPa }}}
+	curves := []curve{{"Средняя нормативная нагрузка", color.RGBA{31, 92, 190, 255}, func(r WindResult) float64 { return r.MeanPa }}}
 	if c.Input.PulseMode != "mean" {
-		curves = append(curves, curve{"Пульсационная", color.RGBA{205, 111, 12, 255}, func(r WindResult) float64 { return r.PulsePa }}, curve{"Нормативная суммарная", color.RGBA{18, 126, 60, 255}, func(r WindResult) float64 { return r.NormPa }})
+		curves = append(curves, curve{"Пульсационная нормативная нагрузка", color.RGBA{205, 111, 12, 255}, func(r WindResult) float64 { return r.PulsePa }}, curve{"Суммарная нормативная нагрузка", color.RGBA{18, 126, 60, 255}, func(r WindResult) float64 { return r.NormPa }})
 	}
 	lo, hi := 0., 0.
 	for _, q := range p {
@@ -420,9 +420,16 @@ func wind696Epure(c WindCalculation) ([]byte, error) {
 	}
 	// In mean-only mode the single curve is also the normative result.
 	for j, v := range curves {
-		xx := []int{100, 490, 865}[j]
-		wind697Thick(f, xx, 420, xx+55, 420, v.ink)
-		f.text(xx+70, 406, 3, v.name, v.ink)
+		// Two legend lines preserve readable type for the full labels.
+		xx, yy := 40, 399
+		if j == 1 {
+			xx = 715
+		}
+		if j == 2 {
+			yy = 441
+		}
+		wind697Thick(f, xx, yy, xx+42, yy, v.ink)
+		f.text(xx+52, yy-13, 3, v.name, v.ink)
 	}
 	return f.png()
 }

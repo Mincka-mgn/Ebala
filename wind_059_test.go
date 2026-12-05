@@ -228,7 +228,7 @@ func TestWind059AllZonesExportIndependentExcelAndWord(t *testing.T) {
 		r, _ := f.Open()
 		b, _ := io.ReadAll(r)
 		r.Close()
-		// One combined five-column table per saved normative zone, including
+		// One table per wall zone and one per complete roof alternative, including
 		// both sign alternatives. Individual engineering fields must NOT be
 		// duplicated into many separately titled quasi-calculations.
 		found = bytes.Count(b, []byte("Отметка, м"))
@@ -238,8 +238,20 @@ func TestWind059AllZonesExportIndependentExcelAndWord(t *testing.T) {
 			}
 		}
 	}
-	if found != expected {
-		t.Fatalf("Word dropped zone tables %d/%d", found, expected)
+	wantTables := 0
+	for _, v := range c.Variants {
+		roof := map[string]bool{}
+		for _, z := range v.Zones {
+			if z.Surface == "roof" {
+				roof[z.Alternative] = true
+			} else {
+				wantTables++
+			}
+		}
+		wantTables += len(roof)
+	}
+	if found != wantTables {
+		t.Fatalf("Word result tables %d/%d", found, wantTables)
 	}
 	if st, e := os.Stat(docx); e != nil || st.Size() < 500 {
 		t.Fatal("Word empty")

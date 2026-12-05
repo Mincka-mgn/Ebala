@@ -13,6 +13,9 @@ import (
 func esc(s string) string   { var b bytes.Buffer; xml.EscapeText(&b, []byte(s)); return b.String() }
 func xnum(x float64) string { return strconv.FormatFloat(x, 'f', -1, 64) }
 func packageZip(path string, entries map[string]string) error {
+	if doc, ok := entries["word/document.xml"]; ok {
+		entries["word/document.xml"] = word698Spacing(doc)
+	}
 	f, err := os.Create(path)
 	if err != nil {
 		return err

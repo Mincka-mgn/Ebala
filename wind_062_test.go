@@ -38,7 +38,7 @@ func TestWind062ZeroRoofHasNoRoofCasesInAnyOutput(t *testing.T) {
 			stream, _ := f.Open()
 			raw, _ := io.ReadAll(stream)
 			stream.Close()
-			if !strings.Contains(string(raw), "Результаты для кровли") || !strings.Contains(string(raw), "Зона F") {
+			if !strings.Contains(string(raw), "Результаты для кровли") || !strings.Contains(string(raw), ">F</w:t>") {
 				t.Fatal("flat roof missing from DOCX")
 			}
 		}
@@ -79,14 +79,27 @@ func TestWind062CustomerWordIsCleanAndGrouped(t *testing.T) {
 			t.Fatalf("customer DOCX contains developer text: %q", bad)
 		}
 	}
-	for _, want := range []string{"Ветер вдоль конька", "Ветер поперёк конька", "Итого нормативная", "Итого расчётная", "<m:oMath>", "Знаковый вариант 2", "Размеры участков кровли", `<w:jc w:val="center"/>`} {
+	for _, want := range []string{"Ветер вдоль конька", "Ветер поперёк конька", "<m:oMath>", "Знаковый вариант 2", "Размеры участков кровли", `<w:jc w:val="center"/>`} {
 		if !strings.Contains(xml, want) {
 			t.Errorf("missing customer-facing item %q", want)
 		}
 	}
+	wantHeaders := []string{"Средняя нормативная", "Средняя расчётная"}
+	if c.Input.PulseMode != "mean" {
+		wantHeaders = []string{"Средняя нормативная", "Пульсационная нормативная", "Суммарная нормативная", "Суммарная расчётная"}
+	}
+	for _, h := range wantHeaders {
+		if !strings.Contains(xml, h) {
+			t.Errorf("missing pressure header %q", h)
+		}
+	}
 	wantFigures := 4
 	for _, v := range c.Variants {
-		wantFigures += len(v.Zones)
+		for _, z := range v.Zones {
+			if z.Surface != "roof" {
+				wantFigures++
+			}
+		}
 	}
 	if figures != wantFigures {
 		t.Errorf("missing plans or pressure epures: %d/%d", figures, wantFigures)

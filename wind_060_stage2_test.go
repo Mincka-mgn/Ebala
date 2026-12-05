@@ -201,7 +201,7 @@ func TestWind060RoofWordRetainsSourcesAndBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, term := range []string{"В.3а", "Знаковый вариант 2", "Зона F", "Зона G", "Отметка, м"} {
+	for _, term := range []string{"В.3а", "Знаковый вариант 2", ">F</w:t>", ">G</w:t>", "Ветровая нагрузка на кровлю", "Отметка, м"} {
 		if !strings.Contains(section, term) {
 			t.Errorf("DOCX lacks %q", term)
 		}

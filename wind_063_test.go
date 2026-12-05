@@ -166,7 +166,11 @@ func TestWind063DocxDiagramsNoBreakBothAxes(t *testing.T) {
 	}
 	want := 4
 	for _, v := range c.Variants {
-		want += len(v.Zones)
+		for _, z := range v.Zones {
+			if z.Surface != "roof" {
+				want++
+			}
+		}
 	}
 	if count != want {
 		t.Fatalf("expected %d plans and epures, got %d", want, count)

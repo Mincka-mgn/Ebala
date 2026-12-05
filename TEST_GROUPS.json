@@ -1,7 +1,16 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.7",
+    "reviewed_for":  "0.69.8",
     "files":  [
+                  {
+                      "file":  "word_spacing_0698_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "AA999EE1A5A53CFF49BC939E687DB9B3F5D7F6DE8A2835DA2BEB208171B216F5",
+                      "tests":  [
+                                    {"name": "Test0698WordSpacing", "return_when": "Обязательная проверка интервалов Word и пояснения эквивалентной высоты."}
+                                ]
+                  },
                   {
                       "file":  "snow_0691_report_test.go",
                       "build_tag":  "",
@@ -3575,7 +3584,7 @@
                       "file":  "wind_059_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "3F9525580B1997CFD07EF2AD16F38D5D8B0B461219522F257A890EA24541F912",
+                      "sha256":  "7403C67B036A68105D861F7178E90481FE41052880F9F903F8A8BBCBAABD6B25",
                       "tests":  [
                                     {
                                         "name":  "TestWind059DefaultGrid",
@@ -3651,7 +3660,7 @@
                       "file":  "wind_060_stage2_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "3AB76479640BE749837C362150A31454A27CFC8D2E0C8088AAF887E39BD254A1",
+                      "sha256":  "4514CCF088D6BF611F5F1DB6367BBD78F236E653A618CA38AD5DF5FC7642D49B",
                       "tests":  [
                                     {
                                         "name":  "TestWind060RoofNormativeCoefficientBranches",
@@ -3711,7 +3720,7 @@
                       "file":  "wind_062_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "5E42008848B9A1180EB95AA1C2548AE48FF1CAC093746829FAFDA5DAAF24062E",
+                      "sha256":  "A846D4CDD8D861BAD7B537F85A5F9B6E520D3DE9E76045091DF12CE8DB934943",
                       "tests":  [
                                     {
                                         "name":  "TestWind062ZeroRoofHasNoRoofCasesInAnyOutput",
@@ -3735,7 +3744,7 @@
                       "file":  "wind_063_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "CA522097E7B24AE9495F3627A28665565143772C2015AA8760E8EE7AC370A978",
+                      "sha256":  "C4266924B75C1ED52AD3A3BA5635C6318C533EFC7A1C6D7709F8556AAB710549",
                       "tests":  [
                                     {
                                         "name":  "TestWind063WindwardRoofZonesBelowRidgeAcrossWind",
@@ -3775,7 +3784,7 @@
                       "file":  "wind_064_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "95A027FD1B14A24B9431CBE324516BC7FF6D1489B1BAF63D636B448DFCB5749F",
+                      "sha256":  "1FC3EF0A672D0139119172A7C6E6758A4E74BB3FCECDB8032010C73E080133F3",
                       "tests":  [
                                     {
                                         "name":  "TestWind064StructuralDampingReference",

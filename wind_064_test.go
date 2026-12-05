@@ -167,7 +167,7 @@ func wind696Acceptance(t *testing.T) {
 	resultTables := func(doc string) []string {
 		var out []string
 		for _, s := range tables.FindAllString(doc, -1) {
-			if strings.Contains(s, "Отметка, м") && strings.Contains(s, "Итого расчётная") {
+			if strings.Contains(s, "Отметка, м") && (strings.Contains(s, "Суммарная расчётная") || strings.Contains(s, "Средняя расчётная")) {
 				out = append(out, s)
 			}
 		}
@@ -225,6 +225,51 @@ func wind696Acceptance(t *testing.T) {
 				}
 			}
 			sd, fd := short["word/document.xml"], full["word/document.xml"]
+			if strings.Count(fd, "Пример численной подстановки для одной строки таблицы результатов") != 1 {
+				t.Fatal("missing or duplicate sample calculation")
+			}
+			for _, expr := range regexp.MustCompile("(?s)<m:oMath>.*?</m:oMath>").FindAllString(fd, -1) {
+				if regexp.MustCompile("[(]11[.][0-9]+[)]").MatchString(expr) {
+					t.Fatal("duplicate formula reference")
+				}
+			}
+			for _, doc := range []string{sd, fd} {
+				wantEpures := 0
+				wantDiagrams := 0
+				if len(c.Variants) == 0 {
+					wantEpures = 1
+				} else {
+					for _, v := range c.Variants {
+						wantDiagrams++
+						hasRoof := false
+						for _, z := range v.Zones {
+							if z.Surface == "roof" {
+								hasRoof = true
+							} else {
+								wantEpures++
+							}
+						}
+						if hasRoof {
+							wantDiagrams++
+						}
+					}
+				}
+				if got := strings.Count(doc, "Эпюра ветровой нагрузки."); got != wantEpures {
+					t.Fatalf("epures %d/%d", got, wantEpures)
+				}
+				if got := strings.Count(doc, "<w:drawing>"); got != wantEpures+wantDiagrams {
+					t.Fatalf("figures %d/%d", got, wantEpures+wantDiagrams)
+				}
+				for _, caption := range regexp.MustCompile("Эпюра ветровой нагрузки[.][^<]+").FindAllStringIndex(doc, -1) {
+					prefix := doc[:caption[0]]
+					if strings.LastIndex(prefix, "</w:tbl>") < strings.LastIndex(prefix, "Эпюра ветровой нагрузки.") {
+						t.Fatal("epure before table")
+					}
+				}
+				if tc.input.PulseMode == "mean" && (strings.Contains(doc, "Пульсационная нормативная,") || strings.Contains(doc, "Суммарная расчётная,")) {
+					t.Fatal("duplicate mean-only pressure columns")
+				}
+			}
 			if !reflect.DeepEqual(resultTables(sd), resultTables(fd)) {
 				t.Fatal("different numerical result tables")
 			}
@@ -243,20 +288,42 @@ func wind696Acceptance(t *testing.T) {
 							zs = append(zs, z.Calculation)
 						}
 					}
-					for _, z := range v.Zones {
-						if z.Surface == "roof" {
-							zs = append(zs, z.Calculation)
-						}
-					}
+					// Roof result tables are grouped by alternative, checked below.
 				}
 			}
 			rt := resultTables(fd)
-			if len(rt) != len(zs) {
-				t.Fatalf("zone tables %d/%d", len(rt), len(zs))
+			var wallTables, roofTables []string
+			for _, table := range rt {
+				if strings.Contains(table, ">Зона</w:t>") {
+					roofTables = append(roofTables, table)
+				} else {
+					wallTables = append(wallTables, table)
+				}
+			}
+			if len(wallTables) != len(zs) {
+				t.Fatalf("wall tables %d/%d", len(wallTables), len(zs))
+			}
+			roofIndex := 0
+			for _, v := range c.Variants {
+				seen := map[string]bool{}
+				for _, z := range v.Zones {
+					if z.Surface != "roof" || seen[z.Alternative] {
+						continue
+					}
+					seen[z.Alternative] = true
+					if roofIndex >= len(roofTables) {
+						t.Fatal("missing roof table")
+					}
+					wind698CheckRoofTable(t, roofTables[roofIndex], v, z.Alternative)
+					roofIndex++
+				}
+			}
+			if roofIndex != len(roofTables) {
+				t.Fatal("extra roof table")
 			}
 			for k, z := range zs {
 				points := wind696Points(z)
-				wind697CheckTable(t, rt[k], z)
+				wind697CheckTable(t, wallTables[k], z)
 				for _, p := range points {
 					r := p.Result
 					if math.Abs(r.MeanPa+r.PulsePa-r.NormPa) > 1e-7 || math.Abs(r.DesignPa-r.NormPa*z.Input.Gamma) > 1e-7 {
@@ -295,11 +362,41 @@ func wind696Acceptance(t *testing.T) {
 		}
 	}
 }
+func wind698CheckRoofTable(t *testing.T, table string, v WindVariant, alt string) {
+	t.Helper()
+	rows := regexp.MustCompile("(?s)<w:tr>.*?</w:tr>").FindAllString(table, -1)
+	cell := regexp.MustCompile("(?s)<w:tc>.*?</w:tc>")
+	tx := regexp.MustCompile("(?s)<w:t(?: [^>]*)?>(.*?)</w:t>")
+	byZone := map[string][]string{}
+	for _, r := range rows[1:] {
+		c := cell.FindString(r)
+		m := tx.FindStringSubmatch(c)
+		if len(m) < 2 {
+			t.Fatal("missing roof zone")
+		}
+		byZone[m[1]] = append(byZone[m[1]], strings.Replace(r, c, "", 1))
+	}
+	for _, z := range v.Zones {
+		if z.Surface != "roof" || z.Alternative != alt {
+			continue
+		}
+		wind697CheckTable(t, "<w:tr></w:tr>"+strings.Join(byZone[z.Code], ""), z.Calculation)
+		delete(byZone, z.Code)
+	}
+	if len(byZone) != 0 {
+		t.Fatal("unexpected roof zones")
+	}
+}
 func wind697CheckTable(t *testing.T, xml string, c WindCalculation) {
 	t.Helper()
 	pts := wind696Points(c)
 	_, fac, prec := wind696Unit(c.Input)
-	vals := func(r WindResult) []float64 { return []float64{r.MeanPa, r.PulsePa, r.NormPa, r.DesignPa} }
+	vals := func(r WindResult) []float64 {
+		if c.Input.PulseMode == "mean" {
+			return []float64{r.MeanPa, r.DesignPa}
+		}
+		return []float64{r.MeanPa, r.PulsePa, r.NormPa, r.DesignPa}
+	}
 	rows := regexp.MustCompile("(?s)<w:tr>.*?</w:tr>").FindAllString(xml, -1)
 	cells := regexp.MustCompile("(?s)<w:tc>.*?</w:tc>")
 	tx := regexp.MustCompile("(?s)<w:t(?: [^>]*)?>(.*?)</w:t>")
@@ -313,7 +410,7 @@ func wind697CheckTable(t *testing.T, xml string, c WindCalculation) {
 			}
 			v = append(v, m[1])
 		}
-		if len(v) != 5 {
+		if len(v) != 1+len(vals(pts[0].Result)) {
 			t.Fatal("incorrect columns", v)
 		}
 		interval := strings.Split(v[0], "–")
