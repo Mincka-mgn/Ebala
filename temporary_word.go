@@ -81,9 +81,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 	if r.Project != "" {
 		b.WriteString(pText("Объект: " + r.Project))
 	}
-	if r.Snow != nil || len(r.Snows) > 0 {
-		b.WriteString(pText("Приведённые в отчёте эпюры снеговых нагрузок предназначены для расчёта несущих конструкций здания. При локальных проверках прогонов покрытия на равномерно распределённую снеговую нагрузку, значения эпюр следует дополнительно умножать на коэффициент 1,1, учитывающий местную неравномерность снегоотложений (требование примечания 4 к п. 10.4 СП 20.13330.2016)."))
-	}
+
 	if len(r.SiteLines) > 0 {
 		b.WriteString(pBold("Характеристики местности"))
 		for _, line := range r.SiteLines {

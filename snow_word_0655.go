@@ -189,15 +189,16 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		rows = append(rows, []string{"Пониженная нормативная нагрузка", "Не определяется"})
 	}
 	rows = append(rows, snow692GroundRows(s)...)
-	table([]string{"Параметр", "Значение"}, rows, []int{5750, 3750})
 	heading("2.1. Геометрия покрытия")
+	para("Геометрические параметры покрытия представлены на рисунке.")
 	roof, err := snowWordInputGeometrySingle(s)
 	if err != nil {
 		return "", err
 	}
 	b.WriteString(snow68FigureCaption("Геометрия покрытия"))
 	picture(roof, true, false)
-	views := snowDisplayViews(s)
+	b.WriteString(snow693GeometryTable("", s.Shape, rows, false))
+	views := snow693NumberViews(s, snowDisplayViews(s))
 	if !brief {
 		heading("3. Методика расчёта")
 		b.WriteString(snowParapetFullMethod068(s))
@@ -221,6 +222,9 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		view := section.View
 		c := view.Cases[0]
 		heading(section.Number + ". " + view.Title)
+		if snow693Purlin(view) {
+			para(snow693PurlinNote)
+		}
 
 		if !brief {
 			para("Нормативное основание: " + snowNormReference(c.Source) + ".")
@@ -232,7 +236,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		if e != nil {
 			return "", e
 		}
-		b.WriteString(snow68FigureCaption("Эпюра снеговой нагрузки. " + view.Title))
+		b.WriteString(snow68FigureCaption("Эпюра снеговой нагрузки для " + strings.ReplaceAll(snow693LoadNumber(view.Title), "Загружение", "загружения")))
 		picture(img, false, false)
 		values, headers, widths := snowWordParapetRows(s, c)
 		table(headers, values, widths)

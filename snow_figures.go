@@ -68,8 +68,11 @@ func (f *snowFigure) whiteRect(x1, y1, x2, y2 int) {
 }
 func (f *snowFigure) dim(x1, x2, y int, s string) {
 	f.line(x1, y, x2, y, snowDim)
-	f.line(x1, y-9, x1, y+9, snowDim)
-	f.line(x2, y-9, x2, y+9, snowDim)
+	for _, x := range []int{x1, x2} {
+		for d := -1; d <= 1; d++ {
+			f.line(x-16+d, y+16, x+16+d, y-16, snowInk)
+		}
+	}
 	if x2-x1 > 165 {
 		f.text((x1+x2)/2-snowCaptionWidth(s, 5)/2, y-58, 5, s, snowInk)
 	}

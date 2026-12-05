@@ -19,9 +19,16 @@ func snow691Common(s SnowCalc) string {
 	if m, ok := snowStandardPair(s); ok {
 		p("Два одинаковых соприкасающихся пролёта рассматриваем совместно. Для определения коэффициента сноса используем габариты всего покрытия.")
 		m.CE, m.CT = s.CE, s.CT
+		p(fmt.Sprintf("Для левого и правого пролётов применяются одинаковые коэффициенты: ce=%s, ct=%s.", word68Number(s.CE, 3), word68Number(s.CT, 3)))
 		b.WriteString(snow68B1Common(m))
 	} else {
 		b.WriteString(snow68B1Common(s))
+	}
+	for _, c := range s.Cases {
+		if strings.Contains(c.Source, "Б.8") || strings.Contains(c.Source, "Б.3") {
+			p(fmt.Sprintf("В формулах приложения Б по примечанию 2 к п. 10.4 принимаем S₀=Sg=%s кПа.", word68Number(s.Ground, 3)))
+			break
+		}
 	}
 	return b.String()
 }
@@ -69,9 +76,9 @@ func snow691RoundCE(s SnowCalc, c SnowCase) string {
 	case s.Span >= 100:
 		p("По п. 10.8 при диаметре не менее 100 м снижение от сноса не применяем.")
 	default:
-		p("Для полного симметричного загружения определяем коэффициент сноса по п. 10.8 линейной интерполяцией между 0,85 при D=60 м и 1 при D=100 м.")
-		b.WriteString(snow68MainMath("@s{c}{e}=0,85+@f{1−0,85}{100−60}·@d{D−60}"))
-		f(fmt.Sprintf("@s{c}{e}=0,85+@f{0,15}{40}·@d{%s−60}=%s", n(s.Span), n(*c.CaseCE)))
+		p("Для полного симметричного загружения определяем коэффициент сноса по п. 10.8 линейной интерполяцией между 0,85 при d=60 м и 1 при d=100 м.")
+		b.WriteString(snow68MainMath("@s{c}{e}=0,85+0,00375·@d{d−60}"))
+		f(fmt.Sprintf("@s{c}{e}=0,85+0,00375·@d{%s−60}=%s", n(s.Span), n(*c.CaseCE)))
 		return b.String()
 	}
 	f("@s{c}{e}=" + n(*c.CaseCE))
@@ -164,11 +171,11 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 				case !second && z == "A":
 					p(side + " с фонарём, зона A: μ=1 по рисунку Б.5, вариант 1.")
 				case !second && z == "C":
-					p(side + " с фонарём, зона C: на фонаре μ₁=" + n(factors.mu1) + ", по бокам μ₂=" + n(factors.mu2) + " (рисунок Б.5, вариант 1).")
+					p(side + " с фонарём, зона C: на фонаре μ₁=" + word68Number(factors.mu1, 3) + ", по бокам μ₂=" + word68Number(factors.mu2, 3) + " (рисунок Б.5, вариант 1).")
 				case second && z == "A":
-					p(side + " с фонарём, зона A: на центральной полосе a+2b₁ коэффициент μ₃=" + n(factors.mu3) + ", на остальной части μ=1 (рисунок Б.5, вариант 2).")
+					p(side + " с фонарём, зона A: на центральной полосе a+2b₁ коэффициент μ₃=" + word68Number(factors.mu3, 3) + ", на остальной части μ=1 (рисунок Б.5, вариант 2).")
 				case second && z == "C":
-					p(side + " с фонарём, зона C: у боковых стенок μ₃=" + n(factors.mu3) + ", на фонаре μ=0, на остальной части μ=1 (рисунок Б.5, вариант 2).")
+					p(side + " с фонарём, зона C: у боковых стенок μ₃=" + word68Number(factors.mu3, 3) + ", на фонаре μ=0, на остальной части μ=1 (рисунок Б.5, вариант 2).")
 				default:
 					p(side + ": коэффициенты по Б.3, согласно эпюре соответствующей зоны.")
 				}
@@ -397,7 +404,7 @@ func snow691LanternDrift(s SnowCalc, c SnowCase) (string, bool) {
 				ep = append(ep, snowMuInterval(start+length, total, 1))
 			}
 			if snowNormSameProfile(ep, c.Intervals) {
-				return snowWordParagraph("По Б.7б длина снегопереноса со стороны смежного пролёта превышает 48 м. Верхний фонарь рассматриваем как стенку: перенос с фонаря в этом варианте не учитываем.") + word68Math("l′="+word68Number(length, 3)+" м") + snow691B8Text(w, v, "") + snowWordParagraph("Вне рассматриваемого участка переноса на общей кровле принимаем μ=1."), true
+				return snowWordParagraph("По Б.7б длина снегопереноса со стороны смежного пролёта превышает 48 м. Верхний фонарь рассматриваем как стенку: перенос с фонаря в этом варианте не учитываем.") + word68Math("l′="+word68Number(length, 3)+" м") + snow693B8TextAt(w, v, "", start) + snowWordParagraph("Вне участка местного переноса μ=1."), true
 			}
 		}
 	} else {
@@ -452,7 +459,11 @@ func snow691LanternDrift(s SnowCalc, c SnowCase) (string, bool) {
 				}
 				if snowNormSameProfile(ep, c.Intervals) {
 					w.StepWallAtRight = i == 0
-					return snowWordParagraph("По примечанию 3 к Б.3 при ширине ската более 24 м и уклоне менее 15° рассматриваем дополнительный местный занос у стенки фонаря. Снег с фонаря в этом варианте не переносим.") + word68Math("b="+word68Number(p.b, 3)+" м") + snow691B8Text(w, v, "") + snowWordParagraph("Вне участка местного переноса на эпюре принимаем μ=1."), true
+					offset := x.dx
+					if i == 1 {
+						offset += p.b + p.a
+					}
+					return snowWordParagraph("По примечанию 3 к Б.3 при ширине ската более 24 м и уклоне менее 15° рассматриваем дополнительный местный занос у стенки фонаря. Снег с фонаря в этом варианте не переносим.") + word68Math("b="+word68Number(p.b, 3)+" м") + snow693B8TextAt(w, v, "", offset) + snowWordParagraph("Вне участка местного переноса μ=1."), true
 				}
 			}
 		}

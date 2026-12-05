@@ -327,7 +327,7 @@ func snowPlanRegionImage(s SnowCalc, c SnowCase, factor float64, unit string) ([
 	if mx <= 0 || my <= 0 {
 		return nil, fmt.Errorf("Некорректный план")
 	}
-	x0, xn, y0, yn := 100, 1300, 85, 385
+	x0, xn, y0, yn := 145, 1300, 85, 385
 	px := func(x float64) int { return x0 + int(x/mx*float64(xn-x0)) }
 	py := func(y float64) int { return yn - int(y/my*float64(yn-y0)) }
 	f.text(85, 12, 4, "План снеговой нагрузки; x — поперёк, y — вдоль, "+unit, snowInk)
@@ -354,12 +354,13 @@ func snowPlanRegionImage(s SnowCalc, c SnowCase, factor float64, unit string) ([
 			}
 		}
 		if r.RoofSide != "right" && e-d >= 30 {
-			f.text(5, (d+e)/2-10, 3, decimalInput(r.Y2-r.Y1, 3)+" м", snowDim)
+			f.text(38, (d+e)/2-10, 3, decimalInput(r.Y2-r.Y1, 3)+" м", snowDim)
 		}
 	}
+	f.text(5, (y0+yn)/2-12, 3, "y", snowInk)
 	f.text(85, 406, 3, "x, м: 0 … "+decimalInput(mx, 3)+"; y, м: 0 … "+decimalInput(my, 3), snowInk)
 	if regions[0].RoofSide != "" {
-		f.text(85, 437, 3, "Для каждого покрытия y отсчитывается от собственного торца; смещение торцов не задано.", snowInk)
+		f.text(85, 437, 3, "Для каждого покрытия y отсчитывается от собственного торца.", snowInk)
 	}
 	return f.png()
 }

@@ -50,7 +50,7 @@ func Test0656AllSnowWordModes(t *testing.T) {
 			a, ai := readSnowWord0655(t, short)
 			b, bi := readSnowWord0655(t, long)
 			views := snowReportViews(out)
-			reportViews, maskTable := snowCompactReport(out, views)
+			reportViews, maskTable := snowCompactReport(out, snow693NumberViews(out, views))
 			count := fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))
 			if out.RightRoof != nil && out.RightRoof.Shape != "none" {
 				count = "Расчётные загружения"
@@ -92,7 +92,8 @@ func Test0656AllSnowWordModes(t *testing.T) {
 						}
 					}
 				}
-				for _, section := range snowWordViews0673(out, reportViews, root) {
+				sections, _ := snow693Sections(out, reportViews, root)
+				for _, section := range sections {
 					if section.GroupHeading != "" {
 						if !strings.Contains(doc[start:], ">"+tempXML(section.GroupHeading)+"</w:t>") {
 							t.Fatalf("missing group heading %q", section.GroupHeading)
@@ -234,7 +235,7 @@ func Test068B1LiteralCoefficientsAndReport(t *testing.T) {
 					t.Fatal("irrelevant partial load note")
 				}
 				if mode == wordReportFull {
-					if !strings.Contains(doc, "непосредственно по примечанию 1 к Б.1") || !strings.Contains(doc, "0,9·") || !strings.Contains(doc, "1,1·") {
+					if !strings.Contains(doc, "непосредственно по примечанию 1 к Б.1") || !strings.Contains(doc, ">0,9</w:t>") || !strings.Contains(doc, ">1,1</w:t>") || strings.Count(doc, "Пример определения нагрузок:") != 1 {
 						t.Fatal("missing coefficient origin or load substitution")
 					}
 				}

@@ -1,12 +1,12 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.2",
+    "reviewed_for":  "0.69.3",
     "files":  [
                   {
                       "file":  "snow_0691_report_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "705EEA75DCFC5E3B068E8AEA31F56A307737D030570A9510966899DA9796596F",
+                      "sha256":  "B22D56841BB1660F3299A55D2B8DB970970D97926D21D3BF89BD23F126358BF4",
                       "tests":  [
                                     {"name": "Test0691DetailedSnowReports", "return_when": "Обязательная проверка развёрнутых снеговых отчётов."},
                                     {"name": "Test0692ReportAudit", "return_when": "Обязательная проверка исправлений аудита 0.69.1."}
@@ -1548,7 +1548,7 @@
                       "file":  "snow_045_report_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "870F0F8414356AA281497288B06CF7394A48C7DE91256978D3E11FDBB16F80D4",
+                      "sha256":  "F0BD8C11B53AAC9D2CDABF11CA374B6F6B1B534AB7AC4869C0BC9908BB16B204",
                       "tests":  [
                                     {
                                         "name":  "TestSnow045B3WordGroups",
@@ -1940,7 +1940,7 @@
                       "file":  "snow_0656_word_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "1616C8911FFB385B38BE3EB92E4F36EDD76E59C11204DF8CB8A4FED64E15762E",
+                      "sha256":  "DD2B38143C0FE5FE72682AFD9D11DAE8CF102857F4FBDA68458F3B3FE8325313",
                       "tests":  [
                                     {
                                         "name":  "Test0656AllSnowWordModes",
@@ -2024,7 +2024,7 @@
                       "file":  "snow_acceptance_0673_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "7F0727FF1424A4B95C952B78E43AF10E6DE08D3461161054BD902048D023590A",
+                      "sha256":  "B7D4A1BB495FB4C0FCAB0402DA3E740DED72C0BDC954D2205157B23A09DA5CE2",
                       "tests":  [
                                     {
                                         "name":  "Test0673JointCasesAndWord",
@@ -2358,7 +2358,7 @@
                       "file":  "snow_lantern_labels_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "74F51D98DE60BF84F39F812A635AAD9EE9DA086DCAFB560E295224003FA47185",
+                      "sha256":  "6E94555D0B7A6D99FDA01FF4FDFE1FB97CAAF59B26CB05AFE0B8DA8DF40E15D6",
                       "tests":  [
                                     {
                                         "name":  "TestSnowLanternZoneLabelsInBothWordModes",
@@ -2370,7 +2370,7 @@
                       "file":  "snow_letter_067_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "340C811F2C1CC6919F5C3968393E69D3C24F91BE0EE5108465A0ADCA61E3636F",
+                      "sha256":  "B3D98B91A5252DEB398CF691A06D513DEF4203342EB9CF1728B12E45856429B7",
                       "tests":  [
                                     {
                                         "name":  "Test067LetterNotes",
@@ -2462,7 +2462,7 @@
                       "file":  "snow_norms_b9_groups_20261127_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "F2CFAD93886F905AE44BA03B8F188934D74EE6A84665730E65EC2179DAB79C04",
+                      "sha256":  "845E760EAF390D8483A2C9E8038AD323A80E0729A5C96BA5F29CF64831CAF4EB",
                       "tests":  [
                                     {
                                         "name":  "TestNorms20261127StepGroupsAndWord",
@@ -2636,7 +2636,7 @@
                       "file":  "snow_roofs_06514_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "CE7CA3AA76CBC5D885637E412B49DA2DE96422E0335CA4445B46AC33962A2D05",
+                      "sha256":  "B13ACD4D97936F2A58B3B2DBB83F5B3095FB0EC81B2947C56FE6CD4081A9D88D",
                       "tests":  [
                                     {
                                         "name":  "Test06514Lantern",

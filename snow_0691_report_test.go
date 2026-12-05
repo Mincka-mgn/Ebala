@@ -256,6 +256,23 @@ func Test0692ReportAudit(t *testing.T) {
 		}
 	}
 	b := snow692LoadMethod(z, v)
+	if strings.Count(b, "Пример определения нагрузок:") != 1 || !strings.Contains(b, ">0</w:t>") {
+		t.Fatal("one nonzero substitution and zero load row required")
+	}
+	if snow693EquationResult("μ=0,123456") != "μ=0,123" || snow693EquationResult("μ≤0,123456") != "μ≤0,123456" {
+		t.Fatal("display rounding")
+	}
+	numbered := snow693NumberViews(z, v)
+	kept, masks := snowCompactReport(z, numbered)
+	if masks == "" {
+		t.Fatal("missing numbered partial references")
+	}
+	sections, _ := snow693Sections(z, kept, "4")
+	for i, sec := range sections {
+		if !strings.HasPrefix(sec.View.Title, fmt.Sprintf("Загружение %d. ", i+1)) {
+			t.Fatal("nonconsecutive report numbering", sec.View.Title)
+		}
+	}
 	if strings.Contains(b, "=0·") || strings.Contains(b, "≈") {
 		t.Fatal("zero substitution or approximate sign")
 	}

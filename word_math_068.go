@@ -38,6 +38,7 @@ func word68Boundary(a, b float64, places int) (string, string) {
 // Formula templates are internal: @f{numerator}{denominator}, @s{base}{sub},
 // @p{base}{power}, @r{radicand}, @d{parenthesised expression}.
 func word68Math(s string) string {
+	s = snow693EquationResult(s)
 	r := []rune(s)
 	i := 0
 	var parse func(bool) string

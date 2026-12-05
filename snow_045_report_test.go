@@ -49,7 +49,7 @@ func TestSnow045B3WordGroups(t *testing.T) {
 		t.Fatal(e)
 	}
 	xml := readDocXML(t, path)
-	if !strings.Contains(xml, "Зоны A, B, C одной схемы по длине фонаря действуют совместно") {
+	if !strings.Contains(xml, "Зоны A, B, C одного загружения действуют одновременно") {
 		t.Fatal("missing joint case")
 	}
 	if !strings.Contains(xml, "Зона B") {

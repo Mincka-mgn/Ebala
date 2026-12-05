@@ -57,6 +57,9 @@ func snow691StepDerivation(s SnowCalc, c SnowCase) (string, bool) {
 	return snowWordParagraph("Нормативное основание: "+snowNormReference(c.Source)+".") + snowWordParagraph("Сохранённые ординаты не совпадают с проверяемой схемой Б.8; для воспроизводимого обоснования требуется повторный расчёт."), true
 }
 func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
+	return snow693B8TextAt(s, v, zone, 0)
+}
+func snow693B8TextAt(s SnowCalc, v snowB8Result, zone string, x0 float64) string {
 	var b strings.Builder
 	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
 	f := func(t string) { b.WriteString(word68Math(t)) }
@@ -64,13 +67,13 @@ func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 	n := func(x float64) string { return word68Number(x, 6) }
 	u, d := s.stepRoofs()
 	gu, gd := snowTransportDefault(u), snowTransportDefault(d)
-	p("Нормативное основание: Б.8 СП 20.13330.2016, рисунок Б.11, формулы (Б.5), (Б.6). Снеговой мешок является самостоятельным загружением нижнего покрытия.")
+	p("Нормативное основание: Б.8 СП 20.13330.2016, рисунок Б.11, формулы (Б.5), (Б.6). Снеговой мешок является самостоятельным загружением нижнего покрытия (его не требуется прибавлять к другим эпюрам нижнего покрытия).")
 	if zone != "" {
 		p(zone)
 	}
-	p("В формулах приложения Б обозначение S0 соответствует весу снега на земле Sg (примечание 2 к п. 10.4). Проверяем перепад h и разрыв δ между покрытиями.")
-	f(fmt.Sprintf("h=%s м≥@f{@s{S}{g}}{2}=@f{%s}{2}=%s м; δ=%s м≤1,5 м", n(v.h), n(s.Ground), n(s.Ground/2), n(s.StepGap)))
-	p("Определяем длины снегопереноса l′₁ и l′₂ от стены по верхнему и нижнему покрытиям, с учётом препятствий и ограничения 3B для нижней кровли без парапета.")
+	p("Проверяем перепад h и разрыв δ между покрытиями.")
+	f(fmt.Sprintf("h=%s м≥@f{@s{S}{0}}{2}=@f{%s}{2}=%s м; δ=%s м≤1,5 м", n(v.h), n(s.Ground), n(s.Ground/2), n(s.StepGap)))
+	p("Определяем расчётные длины снегопереноса l′₁ и l′₂ и доли снега m₁ и m₂, переносимого ветром к перепаду высот с верхнего и нижнего покрытий соответственно (Б.8, б), в)).")
 	for i, x := range []struct {
 		roof      SnowRoofPart
 		g         SnowTransportGeometry
@@ -107,10 +110,18 @@ func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 			}
 			p("По Б.8(в), рисунок Б.11б, a — ширина нижнего покрытия поперёк направления снегопереноса, β — продольный уклон по направлению от перепада, φ — уклон в поперечном сечении 1–1. Для кровли с постоянным профилем вдоль здания поперечный уклон равен нулю, даже при ненулевом уклоне ската в направлении переноса.")
 			p(fmt.Sprintf("a=%s м; β=%s°; φ=%s°.", n(d.Width), n(gd.Beta), n(gd.Phi)))
-			f(fmt.Sprintf("@s{k}{1}=@r{@f{%s}{21}}=%s", n(d.Width), n(math.Sqrt(d.Width/21))))
-			f(fmt.Sprintf("@s{k}{2}= %s", n(k2)))
-			f(fmt.Sprintf("@s{k}{3}=max@d{0,3;1−@f{%s}{30}}=%s", n(gd.Phi), n(math.Max(.3, 1-gd.Phi/30))))
-			eq("@s{m}{2}=max@d{0,1;0,5·@r{@f{B}{21}}·@s{k}{2}·max@d{0,3;1−@f{φ}{30}}}", fmt.Sprintf("@s{m}{2}=max@d{0,1;0,5·@r{@f{%s}{21}}·%s·max@d{0,3;1−@f{%s}{30}}}=%s", n(d.Width), n(k2), n(gd.Phi), n(x.m)))
+			p("k₁ учитывает ширину нижнего покрытия.")
+			eq("@s{k}{1}=@r{@f{a}{21}}", fmt.Sprintf("@s{k}{1}=@r{@f{%s}{21}}=%s", n(d.Width), n(math.Sqrt(d.Width/21))))
+			p("k₂ учитывает продольный уклон покрытия.")
+			if gd.ReverseBeta {
+				f("@s{k}{2}=1")
+			} else {
+				eq("@s{k}{2}=1−@f{β}{35}", fmt.Sprintf("@s{k}{2}=1−@f{%s}{35}=%s", n(gd.Beta), n(k2)))
+			}
+			p("k₃ учитывает поперечный уклон покрытия; не менее 0,3.")
+			eq("@s{k}{3}=1−@f{φ}{30}", fmt.Sprintf("@s{k}{3}=max@d{0,3;1−@f{%s}{30}}=%s", n(gd.Phi), n(math.Max(.3, 1-gd.Phi/30))))
+			p("Определяем долю переносимого снега с нижнего покрытия; m₂ не менее 0,1.")
+			eq("@s{m}{2}=0,5@s{k}{1}@s{k}{2}@s{k}{3}", fmt.Sprintf("@s{m}{2}=max@d{0,1;0,5·%s·%s·%s}=%s", n(math.Sqrt(d.Width/21)), n(k2), n(math.Max(.3, 1-gd.Phi/30)), n(x.m)))
 		} else if len(x.g.Profiles) > 0 {
 			p("При неоднородном профиле складываем вклады отдельных участков с их коэффициентами переноса.")
 			f("@s{m}{" + k + "}·@s{l′}{" + k + "}=" + strings.ReplaceAll(snowTransportTrace(x.g, x.l), ".", ",") + "=" + n(x.sum) + " м")
@@ -126,9 +137,17 @@ func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 				if span > 0 {
 					f(fmt.Sprintf("@f{f}{l}=@f{%s}{%s}=%s", n(x.roof.Rise), n(span), n(x.roof.Rise/span)))
 				}
-				p("Для сводчатого покрытия при f/l>1/8 принимаем 0,3, иначе 0,4.")
+				if span > 0 && x.roof.Rise/span > 0.125 {
+					p("Отношение f/l превышает 1/8. По Б.8, б) принимаем долю переносимого снега 0,3.")
+				} else {
+					p("Отношение f/l не превышает 1/8. По Б.8, б) принимаем долю переносимого снега 0,4.")
+				}
 			default:
-				p("Для скатного или плоского покрытия при |α|>20° принимаем 0,3, иначе 0,4.")
+				if math.Abs(x.roof.resolvedAngle()) > 20 {
+					p("Уклон превышает 20°. По Б.8, б) принимаем долю переносимого снега 0,3.")
+				} else {
+					p("Уклон не превышает 20°. По Б.8, б) принимаем долю переносимого снега 0,4.")
+				}
 			}
 			f("@s{m}{" + k + "}=" + n(x.m))
 		}
@@ -136,25 +155,35 @@ func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 			f("@s{m}{" + k + "}·@s{l′}{" + k + "}=" + n(x.m) + "·" + n(x.l) + "=" + n(x.sum) + " м")
 		}
 	}
-	p("Высоту для предварительного коэффициента ограничиваем 8 м. По (Б.5) получаем коэффициент формы до ограничения максимума.")
+	p("Для определения предварительного коэффициента формы μ₀ по (Б.5) ограничиваем высоту перепада 8 м.")
 	eq("@s{h}{5}=min@d{h;8}", fmt.Sprintf("@s{h}{5}=min@d{%s;8}=%s м", n(v.h), n(v.h5)))
-	eq("@s{μ}{0}=1+@f{@s{m}{1}·@s{l′}{1}+@s{m}{2}·@s{l′}{2}}{@s{h}{5}}", fmt.Sprintf("@s{μ}{0}=1+@f{%s+%s}{%s}=%s", n(v.contrib1), n(v.contrib2), n(v.h5), n(v.raw)))
+	b.WriteString(snow68MainMath("μ=1+@f{1}{h}·@d{@s{m}{1}·@s{l′}{1}+@s{m}{2}·@s{l′}{2}}"))
+	p("Формула (Б.5); в неё подставляем ограниченную высоту h₅.")
+	f(fmt.Sprintf("@s{μ}{0}=1+@f{%s+%s}{%s}=%s", n(v.contrib1), n(v.contrib2), n(v.h5), n(v.raw)))
 	ref := 2 * v.h / s.Ground
-	f(fmt.Sprintf("@f{2h}{@s{S}{g}}=@f{2·%s}{%s}=%s", n(v.h), n(s.Ground), n(ref)))
+	f(fmt.Sprintf("@f{2h}{@s{S}{0}}=@f{2·%s}{%s}=%s", n(v.h), n(s.Ground), n(ref)))
 	p("Ширину мешка определяем по Б.8, г), по предварительному коэффициенту, до ограничения максимальной ординаты.")
 	if v.raw <= ref {
-		eq("b=min@d{2h;16}", fmt.Sprintf("b=min@d{2·%s;16}=%s м", n(v.h), n(v.b)))
+		p("При μ₀≤2h/S₀ ширина мешка равна 2h, но не более 16 м.")
+		eq("b=2h", fmt.Sprintf("b=min@d{2·%s;16}=%s м", n(v.h), n(v.b)))
 	} else {
-		eq("b=min@d{@f{2h·@d{@s{μ}{0}−1+2@s{m}{2}}}{@f{2h}{@s{S}{g}}−1+2@s{m}{2}};5h;16}", fmt.Sprintf("b=min@d{@f{2·%s·@d{%s−1+2·%s}}{%s−1+2·%s};5·%s;16}=%s м", n(v.h), n(v.raw), n(v.m2), n(ref), n(v.m2), n(v.h), n(v.b)))
+		p("По формуле (Б.6), но не более 5h и 16 м:")
+		eq("b=@f{μ−1+2@s{m}{2}}{@f{2h}{@s{S}{0}}−1+2@s{m}{2}}·2h", fmt.Sprintf("b=min@d{@f{2·%s·@d{%s−1+2·%s}}{%s−1+2·%s};5·%s;16}=%s м", n(v.h), n(v.raw), n(v.m2), n(ref), n(v.m2), n(v.h), n(v.b)))
 	}
-	p("По Б.8, д), ограничиваем максимум по высоте перепада и предельному коэффициенту M по длинам переноса (4–6).")
+	p("По Б.8, д), определяем предельный коэффициент M по длинам снегопереноса: 4 при длине до 48 м, 6 при длине от 72 м, между ними линейная интерполяция.")
 	if s.LowerCanopy {
 		p("Для навеса принимаем M=6.")
 		f("M=6")
 	} else {
-		eq("M=4+2·min@d{1;max@d{0;@f{max@d{@s{l′}{1};@s{l′}{2}}−48}{24}}}", fmt.Sprintf("M=4+2·min@d{1;max@d{0;@f{%s−48}{24}}}=%s", n(math.Max(v.l1, v.l2)), n(v.capMu)))
+		length := math.Max(v.l1, v.l2)
+		if length <= 48 || length >= 72 {
+			f("M=" + n(v.capMu))
+		} else {
+			eq("M=4+@f{6−4}{72−48}·@d{max@d{@s{l′}{1};@s{l′}{2}}−48}", fmt.Sprintf("M=4+@f{6−4}{72−48}·@d{%s−48}=%s", n(length), n(v.capMu)))
+		}
 	}
-	eq("@s{μ}{max}=min@d{@s{μ}{0};@f{2h}{@s{S}{g}};M}", fmt.Sprintf("@s{μ}{max}=min@d{%s;%s;%s}=%s", n(v.raw), n(ref), n(v.capMu), n(v.peak)))
+	p("Максимальный коэффициент формы ограничиваем по высоте перепада и длинам переноса.")
+	eq("@s{μ}{max}=min@d{@s{μ}{0};@f{2h}{@s{S}{0}};M}", fmt.Sprintf("@s{μ}{max}=min@d{%s;%s;%s}=%s", n(v.raw), n(ref), n(v.capMu), n(v.peak)))
 	p("Определяем фоновый коэффициент μ₁ по Б.8, е), с учётом длины нижнего покрытия и ширины мешка.")
 	parapet := gd.Parapet || gd.SolidParapetHeight > 0
 	switch {
@@ -165,11 +194,28 @@ func snow691B8Text(s SnowCalc, v snowB8Result, zone string) string {
 	default:
 		eq("@s{μ}{1}=max@d{0,2;@f{@s{l′}{2}−0,5@s{μ}{max}b}{@s{l′}{2}−0,5b}}", fmt.Sprintf("@s{μ}{1}=max@d{0,2;@f{%s−0,5·%s·%s}{%s−0,5·%s}}=%s", n(v.l2), n(v.peak), n(v.b), n(v.l2), n(v.b), n(v.bg)))
 	}
-	p("Координата t отсчитывается от ближнего края нижнего покрытия от стены. На участке мешка закон линейный; далее принимаем фоновую нагрузку. Разрыв не входит в площадь нижнего покрытия.")
-	eq("μ@d{t}=@s{μ}{max}+@d{@s{μ}{1}−@s{μ}{max}}·@f{δ+t}{b}", fmt.Sprintf("μ@d{t}=%s+@d{%s−%s}·@f{%s+t}{%s}", n(v.peak), n(v.bg), n(v.peak), n(s.StepGap), n(v.b)))
-	f(fmt.Sprintf("@s{t}{кон}=min@d{%s;%s−%s}=%s м", n(d.Span), n(v.b), n(s.StepGap), n(math.Min(d.Span, v.b-s.StepGap))))
+	p("Определяем коэффициент формы μ в пределах снегового мешка. Координата x соответствует координате на эпюре. Разрыв не входит в площадь нижнего покрытия.")
+	end := math.Min(d.Span, v.b-s.StepGap)
+	beginMu := v.peak + (v.bg-v.peak)*s.StepGap/v.b
+	endMu := v.peak + (v.bg-v.peak)*(s.StepGap+end)/v.b
 	if s.StepWallAtRight {
-		p("На эпюре стена справа; координата t направлена влево, в отличие от координаты x на рисунке.")
+		p("Стена расположена справа; координата x возрастает слева направо.")
+		wall := x0 + d.Span
+		if x0 == 0 {
+			eq("μ@d{x}=@s{μ}{max}+@d{@s{μ}{1}−@s{μ}{max}}·@f{δ+@s{l}{2}−x}{b}", fmt.Sprintf("μ@d{x}=%s+@d{%s−%s}·@f{%s+%s−x}{%s}", n(v.peak), n(v.bg), n(v.peak), n(s.StepGap), n(wall), n(v.b)))
+		} else {
+			p("Координата стенки x₀=" + word68Number(wall, 3) + " м.")
+			eq("μ@d{x}=@s{μ}{max}+@d{@s{μ}{1}−@s{μ}{max}}·@f{δ+@s{x}{0}−x}{b}", fmt.Sprintf("μ@d{x}=%s+@d{%s−%s}·@f{%s+%s−x}{%s}", n(v.peak), n(v.bg), n(v.peak), n(s.StepGap), n(wall), n(v.b)))
+		}
+		p(fmt.Sprintf("На участке от %s до %s м коэффициент μ линейно изменяется от %s до %s.", word68Number(wall-end, 3), word68Number(wall, 3), word68Number(endMu, 3), word68Number(beginMu, 3)))
+	} else {
+		if x0 == 0 {
+			eq("μ@d{x}=@s{μ}{max}+@d{@s{μ}{1}−@s{μ}{max}}·@f{δ+x}{b}", fmt.Sprintf("μ@d{x}=%s+@d{%s−%s}·@f{%s+x}{%s}", n(v.peak), n(v.bg), n(v.peak), n(s.StepGap), n(v.b)))
+		} else {
+			p("Начало рассматриваемого участка x₀=" + word68Number(x0, 3) + " м.")
+			eq("μ@d{x}=@s{μ}{max}+@d{@s{μ}{1}−@s{μ}{max}}·@f{δ+x−@s{x}{0}}{b}", fmt.Sprintf("μ@d{x}=%s+@d{%s−%s}·@f{%s+x−%s}{%s}", n(v.peak), n(v.bg), n(v.peak), n(s.StepGap), n(x0), n(v.b)))
+		}
+		p(fmt.Sprintf("На участке от %s до %s м коэффициент μ линейно изменяется от %s до %s.", word68Number(x0, 3), word68Number(x0+end, 3), word68Number(beginMu, 3), word68Number(endMu, 3)))
 	}
 	return b.String()
 }

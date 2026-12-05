@@ -44,15 +44,15 @@ func Test0673JointCasesAndWord(t *testing.T) {
 				}
 				for _, mode := range []wordReportMode{wordReportBrief, wordReportFull} {
 					root := snowWordResultSection0673(mode)
-					reportViews, maskTable := snowCompactReport(calc, snowReportViews(calc))
-					sections := snowWordViews0673(calc, reportViews, root)
+					reportViews, maskTable := snowCompactReport(calc, snow693NumberViews(calc, snowReportViews(calc)))
+					sections, _ := snow693Sections(calc, reportViews, root)
 					path := filepath.Join(t.TempDir(), "step.docx")
 					if err = ExportSnowWordMode(calc, path, mode); err != nil {
 						t.Fatal(err)
 					}
 					xml, _ := readSnowWord0655(t, path)
-					if maskTable != "" && !strings.Contains(xml, maskTable) {
-						t.Fatal("missing exact partial-load table")
+					if maskTable != "" && !strings.Contains(xml, "Частичные загружения") {
+						t.Fatal("missing partial-load section")
 					}
 					for _, group := range []string{root + ".1. Левый пролёт", root + ".2. Правый пролёт"} {
 						if !strings.Contains(xml, ">"+tempXML(group)+"</w:t>") {

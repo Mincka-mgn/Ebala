@@ -124,7 +124,7 @@ func snowWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, entries m
 	if err != nil {
 		return "", err
 	}
-	return snow68NumberBody(snow692Text(body)), nil
+	return snow68NumberBody(snow693FigureLayout(snow692Text(body))), nil
 }
 func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entries map[string]string, modes ...wordReportMode) (string, error) {
 	mode := wordReportDetail(modes)
@@ -150,7 +150,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if (s.Shape == "cone" || s.Shape == "dome") && snowAbove(s.Rise, s.RoofHeight) {
 		return "", fmt.Errorf("Геометрия сохранённого расчёта несогласованна: H < f. Уточните высоту вершины и повторите расчёт.")
 	}
-	if warning := snowLongitudinalNotice(s); warning != "" {
+	if warning := snowLongitudinalNotice(s); strings.Contains(warning, "не заданы") || strings.Contains(warning, "не формируем") {
+		b.WriteString(snowWordParagraph("Неравномерное загружение 0,9/1,1 в продольном направлении не рассматривается."))
+	} else if warning != "" {
 		b.WriteString(snowWordParagraph(snow692Text(warning)))
 	}
 	if warning := snowPairWarning(s); warning != "" {
@@ -343,10 +345,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if s.RoofAssembly != nil {
 		geo = snowAssemblyReportRows(*s.RoofAssembly)
 		if len(s.Cases) > 0 && s.Cases[0].LanternGroup != "" {
-			geo = append(geo, []string{"Продольная геометрия", "Одинаковая длина и совпадающие торцы фонарей. Зона A: 1,5 м по рисунку Б.4; положение зон проверяют по плану кровли."})
+			geo = append(geo, []string{"Продольная геометрия", "Одинаковая длина и совпадающие торцы фонарей."})
 		}
 	}
-	inputHeaders, inputWidths := []string{"Параметр", "Значение"}, []int{5750, 3750}
 	climate := [][]string{{"Снеговой район", s.SiteLabel(), "СП 20.13330.2016, таблица 10.1"}, {"Вес снегового покрова Sg, кПа", snowWordLoad(s.Ground), "СП 20.13330.2016, таблица 10.1"}, {"Тип местности", s.Terrain, "СП 20.13330.2016, пункт 11.1.6"}, {"Средняя температура января, °C", snowTemperatureLabelCommon(s), snowClimateOrigin(s)}, {"Скорость ветра холодного периода, м/с", snowWindLabelCommon(s), snowClimateOrigin(s)}, {"Коэффициент сноса снега ce", decimalInput(s.CE, 3), "СП 20.13330.2016, пп. 10.6–10.9"}, {"Термический коэффициент ct", decimalInput(s.CT, 3), "СП 20.13330.2016, пункт 10.10"}, {"Коэффициент надёжности γf", decimalInput(s.Gamma, 3), "СП 20.13330.2016, пункт 10.12"}}
 	if s.Shape == "cone" || s.Shape == "dome" {
 		for i := range climate {
@@ -378,20 +379,27 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	compact = append(compact, snow692GroundRows(s)...)
 	b.WriteString(snow68Table("2.1. Климатические данные и коэффициенты", []string{"Параметр", "Значение"}, compact, []int{5750, 3750}))
 	b.WriteString(snowWordHeading("2.2. Геометрия покрытия"))
+	b.WriteString(snowWordParagraph("Геометрические параметры покрытия представлены на рисунках."))
+	b.WriteString(figures.String())
 	if paired {
 		geo = append(geo, []string{"Навес", yesSnow(s.LeftCanopy)})
 		rightGeo = append(rightGeo, []string{"Навес", yesSnow(s.RightCanopy)})
-		b.WriteString(snow68Table("2.2.1. Левое покрытие", inputHeaders, geo, inputWidths))
-		b.WriteString(snow68Table("2.2.2. Правое покрытие", inputHeaders, rightGeo, inputWidths))
-		b.WriteString(snow68Table("2.2.3. Общие параметры", inputHeaders, commonGeo, inputWidths))
+		l, r := snowPairParts(s)
+		drift := false
+		for _, c := range s.Cases {
+			drift = drift || c.StepDrift
+		}
+		b.WriteString(snow693GeometryTable("2.2.1. Левое покрытие", s.Shape, geo, drift, l.EdgeLevel > r.EdgeLevel))
+		b.WriteString(snow693GeometryTable("2.2.2. Правое покрытие", s.RightRoof.Shape, rightGeo, drift, r.EdgeLevel > l.EdgeLevel))
+		b.WriteString(snow693GeometryTable("2.2.3. Общие параметры", s.Shape, commonGeo, snowHasStepGroups(s)))
 	} else {
-		b.WriteString(snow68Table("", inputHeaders, geo, inputWidths))
+		b.WriteString(snow693GeometryTable("", s.Shape, geo, snowHasStepGroups(s)))
 	}
-	b.WriteString(figures.String())
-	if s.Shape == "skylight" || (s.RightRoof != nil && s.RightRoof.Shape == "skylight") {
-		b.WriteString(snowWordParagraph("lф — ширина фонаря (обозначение a в СП); hф — высота стенки; fф — подъём покрытия фонаря."))
+
+	b.WriteString(snowWordParagraph("Нагрузки отнесены к горизонтальной проекции."))
+	if (s.RightRoof == nil || s.RightRoof.Shape == "none") && !snowHasStepGroups(s) {
+		b.WriteString(snowWordParagraph("Загружения являются самостоятельными альтернативами и не суммируются."))
 	}
-	b.WriteString(snowWordParagraph("Нагрузки отнесены к горизонтальной проекции. Варианты одного покрытия независимы; между собой не суммируются."))
 	if !brief {
 		b.WriteString(snowWordHeading("3. Методика расчёта"))
 		b.WriteString(snowWordHeading("3.1. Расчётные формулы и коэффициенты"))
@@ -434,12 +442,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if brief {
 		b.WriteString(snowWordHeading(resultSection + ". Результаты расчёта"))
 	}
-	views := snowReportViews(s)
+	views := snow693NumberViews(s, snowReportViews(s))
 	b.WriteString(snowLoadSummary0664(s, views))
 	views, compactMasks := snowCompactReport(s, views)
-	if compactMasks != "" {
-		b.WriteString(snowWordParagraph(fmt.Sprintf("Самостоятельные эпюры приведены в %d подразделах результатов; остальные варианты восстановим по таблице частичных загружений.", len(views))))
-	}
 	if note := snowPairSameLevelNote(s); note != "" {
 		b.WriteString(snowWordParagraph(note))
 	}
@@ -448,13 +453,15 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	}
 	intro := ""
 	if s.Shape == "skylight" || (s.RightRoof != nil && s.RightRoof.Shape == "skylight") || s.RoofAssembly != nil && len(views) > 0 && len(views[0].Zones) > 0 {
-		intro += " Зоны A, B, C одной схемы по длине фонаря действуют совместно и не являются самостоятельными вариантами."
+		if !snowB7Applied(s) {
+			intro += " Зоны A, B, C одного загружения действуют одновременно."
+		}
 	}
 	if s.Shape == "vault" {
 		intro += " Зеркальная схема учтена в расчётном наборе и должна быть проверена с противоположной стороны; повторная эпюра в отчёте опущена."
 	}
 	if snowHasStepGroups(s) && (s.RightRoof == nil || s.RightRoof.Shape == "none" || s.RoofAssembly != nil) {
-		intro += " " + snowStepRule(s)
+		intro += " " + strings.ReplaceAll(snowStepRule(s), " Местная эпюра снегового мешка является самостоятельным вариантом нижнего покрытия и не прибавляется к его обычным эпюрам.", "")
 	}
 	if strings.TrimSpace(intro) != "" {
 		b.WriteString(snowWordParagraph(strings.TrimSpace(intro)))
@@ -466,14 +473,26 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	seenTrace := map[string]bool{}
 	methods := map[string]string{}
 	ceMethods := map[string]string{}
-	variableMethods := map[string]string{}
 
-	for _, section := range snowWordViews0673(s, views, resultSection) {
+	sections, partialRoot := snow693Sections(s, views, resultSection)
+	partialShown := false
+	for _, section := range sections {
+		if !partialShown && strings.HasPrefix(section.Number, partialRoot+".") {
+			b.WriteString(snowWordHeading(partialRoot + ". Частичные загружения"))
+			b.WriteString(snowWordParagraph("Частичные загружения учитываются при неблагоприятной работе конструкций согласно п. 10.4 СП 20.13330.2016."))
+			partialShown = true
+		}
 		v := snow692ZoneViews(s, section.View)
 		if section.GroupHeading != "" {
 			b.WriteString(snowWordHeading(section.GroupHeading))
 		}
 		b.WriteString(snowWordHeading(section.Number + ". " + snow692Title(v.Title)))
+		if snow693Purlin(v) {
+			b.WriteString(snowWordParagraph(snow693PurlinNote))
+		}
+		if brief && len(v.Cases) > 0 && v.Cases[0].StepDrift {
+			b.WriteString(snowWordParagraph(snow693DriftNote))
+		}
 		if brief {
 			if note := snow68BriefApplication(s, v); note != "" {
 				b.WriteString(snowWordParagraph(note))
@@ -546,13 +565,8 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 						b.WriteString(snowWordParagraph(snow692Text(line)))
 					}
 				}
-				if trace := snow692VariablePoint(s, c); trace != "" {
-					if prior, ok := variableMethods[trace]; ok {
-						b.WriteString(snowWordParagraph("Закон интерполяции приведён в подразделе " + prior + "."))
-					} else {
-						variableMethods[trace] = section.Number
-						b.WriteString(trace)
-					}
+				if !c.StepDrift && !(strings.Contains(c.Source, "Б.8") && (strings.Contains(c.Source, "Б.3") || strings.Contains(c.Source, "Б.7"))) {
+					b.WriteString(snow692VariablePoint(s, c))
 				}
 			} else if snow68B1(local, c) {
 				b.WriteString(snow68B1Method(local, c, true))
@@ -595,16 +609,20 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			n := *imageCount
 			entries[fmt.Sprintf("word/media/snow_%d.png", n)] = string(img)
 			fmt.Fprintf(rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/snow_%d.png"/>`, n, n)
-			caption := "Эпюра снеговой нагрузки. " + zone + snow692Title(v.Title)
+			caption := "Эпюра снеговой нагрузки для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)
 			if len(c.PlanRegions) > 0 {
-				caption = "План снеговой нагрузки. " + zone + snow692Title(v.Title)
+				caption = "План снеговой нагрузки для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)
 				b.WriteString(snowWordParagraph(snow692Text(c.Note)))
 			}
 			if len(c.Cross) > 0 {
-				caption = "Продольная эпюра. " + zone + snow692Title(v.Title)
+				caption = "Продольная эпюра для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)
 				if s.Shape == "sphere_cone" {
-					caption = "Сечение по зонам 6–1. " + zone + snow692Title(v.Title)
+					caption = "Сечение по зонам 6–1 для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)
 				}
+			}
+			caption = strings.ReplaceAll(caption, "для загружение", "для загружения")
+			if zone != "" {
+				caption += " (" + strings.TrimSuffix(zone, ". ") + ")"
 			}
 			b.WriteString(snow68FigureCaption(caption))
 			b.WriteString(tempWordImageInline(n, 1400, imageHeight))
@@ -628,11 +646,11 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 				n2 := *imageCount
 				entries[fmt.Sprintf("word/media/snow_%d.png", n2)] = string(img2)
 				fmt.Fprintf(rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/snow_%d.png"/>`, n2, n2)
-				crossCaption := "Поперечная эпюра. " + zone + snow692Title(v.Title)
+				crossCaption := "Поперечная эпюра для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)
 				if s.Shape == "sphere_cone" {
-					crossCaption = "Сечение по зонам 2–4–4–2. " + zone + snow692Title(v.Title)
+					crossCaption = "Сечение по зонам 2–4–4–2 для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)
 				}
-				b.WriteString(snow68FigureCaption(crossCaption))
+				b.WriteString(snow68FigureCaption(strings.ReplaceAll(crossCaption, "для загружение", "для загружения")))
 				b.WriteString(tempWordImageInline(n2, 1400, 470))
 				if s.Shape != "sphere_cone" {
 					rows, headers, widths := snowWordParapetRows(s, cross)
@@ -641,7 +659,13 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			}
 		}
 	}
-	b.WriteString(compactMasks)
+	if compactMasks != "" {
+		if !partialShown {
+			b.WriteString(snowWordHeading(partialRoot + ". Частичные загружения"))
+			b.WriteString(snowWordParagraph("Частичные загружения учитываются при неблагоприятной работе конструкций согласно п. 10.4 СП 20.13330.2016."))
+		}
+		b.WriteString(compactMasks)
+	}
 	return b.String(), nil
 }
 

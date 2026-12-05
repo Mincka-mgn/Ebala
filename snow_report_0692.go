@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const snow692Rounding = "Расчёт ведём без промежуточного округления, с точностью не менее шести знаков после запятой. Подстановки приведены до шести знаков, итоговые нагрузки и коэффициенты в таблицах и эпюрах округлены до трёх знаков после запятой."
+const snow692Rounding = "Расчёт ведём без промежуточного округления, с точностью не менее шести знаков после запятой. Подстановки приведены до шести знаков, результаты вычислений, таблицы и эпюры округлены до трёх знаков после запятой."
 
 func snow692GroundRows(s SnowCalc) [][]string {
 	values := map[string]float64{"I": .5, "II": 1, "III": 1.5, "IV": 2, "V": 2.5, "VI": 3, "VII": 3.5, "VIII": 4}
@@ -50,9 +50,10 @@ type snow692Factors struct {
 	reduced               bool
 }
 type snow692Group struct {
-	key  snow692Factors
-	calc SnowCalc
-	mus  []float64
+	key   snow692Factors
+	calc  SnowCalc
+	mus   []float64
+	sides int
 }
 
 func snow692LoadValues(c SnowCase) []float64 {
@@ -67,10 +68,15 @@ func snow692LoadValues(c SnowCase) []float64 {
 	}
 	if len(c.Polar) > 0 {
 		max := 0.
+		min := math.Inf(1)
 		for _, q := range c.Polar {
 			max = math.Max(max, q.Mu)
+			min = math.Min(min, q.Mu)
 		}
 		add(max)
+		if !math.IsInf(min, 1) {
+			add(min)
+		}
 		for _, q := range c.Polar {
 			if q.Mu == 0 {
 				add(0)
@@ -80,17 +86,24 @@ func snow692LoadValues(c SnowCase) []float64 {
 	} else if len(c.PlanRegions) > 0 {
 		max := 0.
 		for _, q := range c.PlanRegions {
-			if q.Mu == q.MuEnd {
-				add(q.Mu)
-			}
+			add(q.Mu)
+			add(q.MuEnd)
 			max = math.Max(max, math.Max(q.Mu, q.MuEnd))
 		}
 		add(max)
 	} else {
 		max := 0.
-		for _, q := range c.Intervals {
+		for i, q := range c.Intervals {
 			if q.Mu == q.endMu() {
 				add(q.Mu)
+			} else {
+				// Characteristic ends, discontinuities and local extrema, not every interpolation node.
+				if i == 0 || c.Intervals[i-1].endMu() != q.Mu || c.Intervals[i-1].Mu == c.Intervals[i-1].endMu() || (c.Intervals[i-1].endMu()-c.Intervals[i-1].Mu)*(q.endMu()-q.Mu) <= 0 {
+					add(q.Mu)
+				}
+				if i+1 == len(c.Intervals) || c.Intervals[i+1].Mu != q.endMu() || c.Intervals[i+1].Mu == c.Intervals[i+1].endMu() || (c.Intervals[i+1].endMu()-c.Intervals[i+1].Mu)*(q.endMu()-q.Mu) <= 0 {
+					add(q.endMu())
+				}
 			}
 			max = math.Max(max, q.maxMu())
 		}
@@ -115,6 +128,16 @@ func snow692LoadMethod(s SnowCalc, views []SnowLoadView) string {
 				i = len(groups)
 				groups = append(groups, snow692Group{key: k, calc: local})
 			}
+			if s.RightRoof != nil && s.RightRoof.Shape != "none" {
+				side := snowContextActive(s, c)
+				if side == 1 {
+					groups[i].sides |= 1
+				} else if side == 2 {
+					groups[i].sides |= 2
+				} else {
+					groups[i].sides |= 3
+				}
+			}
 			for _, mu := range snow692LoadValues(c) {
 				has := false
 				for _, p := range groups[i].mus {
@@ -138,10 +161,17 @@ func snow692LoadMethod(s SnowCalc, views []SnowLoadView) string {
 	n := func(v float64) string { return word68Number(v, 6) }
 	t := func(v float64) string { return word68Number(v, 3) }
 	b.WriteString(snowWordHeading("Переход от коэффициентов формы к нагрузкам"))
-	p("Для всех загружений с одинаковыми исходными коэффициентами вычисляем нагрузку один раз для каждого отличающегося постоянного коэффициента формы и характерного максимума переменной эпюры. При μ=0 участок не загружен, все соответствующие нагрузки равны нулю. Прочие ординаты определяем по общим формулам и приводим в таблицах соответствующих загружений.")
+
 	for _, g := range groups {
 		z := g.calc
-		p(fmt.Sprintf("Для Sg=%s кПа, ce=%s, ct=%s, γf=%s:", n(z.Ground), n(z.CE), n(z.CT), n(z.Gamma)))
+		if len(groups) > 1 && (s.RightRoof == nil || s.RightRoof.Shape == "none") {
+			p(fmt.Sprintf("Sg=%s кПа, ce=%s, ct=%s, γf=%s.", n(z.Ground), n(z.CE), n(z.CT), n(z.Gamma)))
+		}
+	}
+	p("По приведённым выше формулам определяем значения снеговых нагрузок.")
+	exampleShown := false
+	for _, g := range groups {
+		z := g.calc
 		sort.Float64s(g.mus)
 		heads := []string{"μ (расчёт нагрузок)", "Sн, кПа", "Sр, кПа"}
 		widths := []int{3300, 3100, 3100}
@@ -151,7 +181,9 @@ func snow692LoadMethod(s SnowCalc, views []SnowLoadView) string {
 		}
 		rows := [][]string{}
 		for _, mu := range g.mus {
-			if mu != 0 {
+			if mu != 0 && !exampleShown {
+				exampleShown = true
+				p("Пример определения нагрузок:")
 				f(fmt.Sprintf("@s{S}{н}=%s·%s·%s·%s=%s кПа", n(mu), n(z.CE), n(z.CT), n(z.Ground), t(z.Q(mu))))
 				f(fmt.Sprintf("@s{S}{р}=%s·%s=%s кПа", n(z.Gamma), n(z.Q(mu)), t(z.QDesign(mu))))
 				if z.ReducedApplicable() {
@@ -165,24 +197,65 @@ func snow692LoadMethod(s SnowCalc, views []SnowLoadView) string {
 			rows = append(rows, row)
 		}
 		if len(rows) > 0 {
-			b.WriteString(snow68Table("Значения нагрузок для данного набора коэффициентов", heads, rows, widths))
+			title := "Значения снеговых нагрузок"
+			if len(groups) > 1 {
+				switch g.sides {
+				case 1:
+					title += " для левого пролёта"
+				case 2:
+					title += " для правого пролёта"
+				default:
+					title += fmt.Sprintf(" (ce=%s; ct=%s)", t(z.CE), t(z.CT))
+				}
+			}
+			b.WriteString(snow68Table(title, heads, rows, widths))
 		}
 	}
 	return b.String()
 }
 
 func snow692VariablePoint(s SnowCalc, c SnowCase) string {
-	local := snowCaseCalc(s, c)
-	if s.Shape == "dome" || s.Shape == "cone" || len(c.Polar) > 0 || len(c.PlanRegions) > 0 {
+	if len(c.Polar) > 0 || len(c.PlanRegions) > 0 || len(c.Intervals) == 0 {
 		return ""
 	}
-	for _, q := range c.Intervals {
-		if q.Mu != q.endMu() && q.X2 > q.X1 {
-			n := func(x float64) string { return word68Number(x, 6) }
-			return snowWordParagraph("Для первого переменного участка таблицы подставляем границы и коэффициенты в формулу линейной интерполяции:") + word68Math(fmt.Sprintf("μ@d{x}=%s+@f{%s−%s}{%s−%s}·@d{x−%s}", n(q.Mu), n(q.endMu()), n(q.Mu), n(q.X2), n(q.X1), n(q.X1))) + word68Math(fmt.Sprintf("@s{S}{н}@d{x}=%s·%s·%s·μ@d{x}", n(local.CE), n(local.CT), n(local.Ground)))
+	var b strings.Builder
+	// Describe the stored profile, not a second derivation of the same law.
+	for i := 0; i < len(c.Intervals); {
+		q := c.Intervals[i]
+		if q.Mu == q.endMu() {
+			i++
+			continue
 		}
+		start, end, first, last := q.X1, q.X2, q.Mu, q.endMu()
+		slope := (last - first) / (end - start)
+		j := i + 1
+		for j < len(c.Intervals) {
+			r := c.Intervals[j]
+			if r.X2 <= r.X1 || math.Abs(r.X1-end) > 1e-8 || math.Abs(r.Mu-last) > 1e-8 || math.Abs((r.endMu()-r.Mu)/(r.X2-r.X1)-slope) > 1e-8 {
+				break
+			}
+			end, last = r.X2, r.endMu()
+			j++
+		}
+		// A smooth profile may contain many approximation segments; describe the whole monotone part.
+		if len(c.Intervals) > 24 && s.Shape == "vault" {
+			for j < len(c.Intervals) {
+				r := c.Intervals[j]
+				if math.Abs(r.X1-end) > 1e-8 || math.Abs(r.Mu-last) > 1e-8 || (r.endMu()-r.Mu)*slope <= 0 {
+					break
+				}
+				end, last = r.X2, r.endMu()
+				j++
+			}
+		}
+		kind := "линейно"
+		if len(c.Intervals) > 24 && s.Shape == "vault" && math.Abs((last-first)/(end-start)-slope) > 1e-8 {
+			kind = "по криволинейной зависимости"
+		}
+		b.WriteString(snowWordParagraph(fmt.Sprintf("На участке от %s до %s м коэффициент μ изменяется %s от %s до %s.", word68Number(start, 3), word68Number(end, 3), kind, word68Number(first, 3), word68Number(last, 3))))
+		i = j
 	}
-	return ""
+	return b.String()
 }
 
 // Only combine A/B when every numerical and application condition agrees.
@@ -364,7 +437,7 @@ func snow692CompactSingle(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, str
 	if len(rows) == 0 {
 		return out, ""
 	}
-	note := snowWordParagraph("Для частичных загружений из таблицы сохраняем значения исходной эпюры на нагруженных интервалах x, на остальных интервалах μ=0. Координата x отсчитывается от начала исходной эпюры. Если исходная схема включает несколько продольных зон, маска действует одновременно во всех этих зонах. Каждая строка — самостоятельное загружение.")
+	note := snowWordParagraph("На нагруженных участках сохраняются ординаты исходной эпюры, на остальных μ=0.")
 	return out, note + snow68Table("Частичные загружения по исходным эпюрам", []string{"Загружение", "Исходная эпюра", "Нагружено, м", "Не нагружено, м"}, rows, []int{3000, 3000, 1750, 1750})
 }
 
@@ -411,7 +484,7 @@ func snow692B7Plan(s SnowCalc) ([]byte, string, error) {
 	f.dim(split, x1, 380, "L2="+word68Number(r.Span, 3))
 	f.text(x0, 420, 4, "x: слева направо; y: вдоль здания. Не в масштабе.", snowInk)
 	data, e := f.png()
-	return data, fmt.Sprintf("План совместных зон по Б.7 и рисунку Б.4. Поперечные координаты x: левый пролёт 0–%s м, правый %s–%s м. Продольная граница C/A проходит по торцу фонаря, зона A занимает полосу 1,5 м от торца, зона B — участок между торцевыми полосами вне фонаря. Длины кровель B1=%s м, B2=%s м. Положение торцов фонаря по y не задано в расчёте; границы C/A и A/B привязать к фактическому положению торца, полосу A отложить на 1,5 м. На участках вдоль других торцов применять зоны по рисунку Б.4. Для каждой зоны использовать её общую поперечную эпюру обоих пролётов; все зоны одного загружения действуют одновременно.", word68Number(l.Span, 3), word68Number(l.Span, 3), word68Number(total, 3), word68Number(l.Width, 3), word68Number(r.Width, 3)), e
+	return data, "Расположение зон A, B и C принимается по Б.7 и рисунку Б.4 СП 20.13330.2016. Ширина зоны A составляет 1,5 м. Все зоны одного загружения действуют одновременно.", e
 }
 
 func snow692RoundRows(s SnowCalc, c SnowCase) [][]string {

@@ -276,7 +276,7 @@ func snowCompactReport(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, string
 	for _, r := range rows {
 		data = append(data, []string{snow692Title(r.base), r.zones, strings.Join(r.masks, "; ")})
 	}
-	note := snowWordParagraph("Частичные загружения: координаты участков x, м, отсчитываются от начала соответствующей эпюры. Каждому номеру загружения соответствует набор номеров нагруженных участков; остальные участки не загружены. На указанных участках сохраняются ординаты исходной эпюры, на остальных нагрузка равна нулю. Зоны A, B, C действуют совместно.")
+	note := snowWordParagraph("На нагруженных участках сохраняются ординаты исходной эпюры, на остальных нагрузка равна нулю.")
 	return out, note + snow68Table("Частичные загружения", []string{"Исходная эпюра", "Участки x, м", "Нагруженные участки"}, data, []int{3300, 3400, 2800})
 }
 func snowPairSameLevelNote(s SnowCalc) string {

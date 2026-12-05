@@ -165,8 +165,8 @@ func snow68B1Common(s SnowCalc) string {
 			}
 			small, large := math.Min(length, s.Width), math.Max(length, s.Width)
 			lc := math.Min(100, 2*small-small*small/large)
-			p(fmt.Sprintf("Покрытие открыто для ветра, тип местности %s; температура января %s °C, средняя скорость ветра %s м/с. Определяем характерный размер покрытия по п. 10.7, где b и Lmax — меньший и больший габариты в плане.", s.Terrain, word68Number(s.JanuaryTemp, 1), n(s.WinterWind)))
-			eq("@s{l}{c}=min@d{100;2b−@f{@p{b}{2}}{@s{L}{max}}}", fmt.Sprintf("@s{l}{c}=min@d{100;2·%s−@f{@p{%s}{2}}{%s}}=%s м", n(small), n(small), n(large), n(lc)))
+			p(fmt.Sprintf("Покрытие открыто для ветра, тип местности %s; температура января %s °C, средняя скорость ветра %s м/с. Определяем характерный размер покрытия по п. 10.7, где b и lmax — меньший и больший габариты в плане.", s.Terrain, word68Number(s.JanuaryTemp, 1), n(s.WinterWind)))
+			eq("@s{l}{c}=2b−@f{@p{b}{2}}{@s{l}{max}}", fmt.Sprintf("@s{l}{c}=min@d{100;2·%s−@f{@p{%s}{2}}{%s}}=%s м", n(small), n(small), n(large), n(lc)))
 			heights := []float64{5, 10, 20, 40, 60, 80, 100, 150, 200, 250, 300}
 			vals := []float64{.5, .65, .85, 1.1, 1.3, 1.45, 1.6, 1.9, 2.1, 2.3, 2.5}
 			if s.Terrain == "А" {
@@ -209,9 +209,9 @@ func snow68B1Common(s SnowCalc) string {
 			kv := kvs[row][col]
 			p(fmt.Sprintf("По таблице 10.2 для температурного интервала %s, скорости ветра %s м/с и местности %s принимаем коэффициент kv.", []string{"от −15 до −5 °C", "от −25 до −15 °C", "ниже −25 °C"}[row], []string{"свыше 3 до 4", "свыше 4 до 6", "свыше 6"}[col], s.Terrain))
 			f("@s{k}{v}=" + n(kv))
-			p("По формуле (10.2) определяем коэффициент сноса с ограничениями от 0,5 до 1.")
+			p("По формуле (10.2) определяем коэффициент сноса; не менее 0,5 и не более 1. Характерный размер покрытия не более 100 м.")
 			raw := (kv - .4*math.Sqrt(k)) * (.8 + .002*lc)
-			eq("@s{c}{e}=max@d{0,5;min@d{1;@d{@s{k}{v}−0,4@r{k}}·@d{0,8+0,002@s{l}{c}}}}", fmt.Sprintf("@s{c}{e}=max@d{0,5;min@d{1;@d{%s−0,4@r{%s}}·@d{0,8+0,002·%s}}}=max@d{0,5;min@d{1;%s}}=%s", n(kv), n(k), n(lc), n(raw), n(s.CE)))
+			eq("@s{c}{e}=@d{@s{k}{v}−0,4@r{k}}@d{0,8+0,002@s{l}{c}}", fmt.Sprintf("@s{c}{e}=max@d{0,5;min@d{1;@d{%s−0,4@r{%s}}·@d{0,8+0,002·%s}}}=max@d{0,5;min@d{1;%s}}=%s", n(kv), n(k), n(lc), n(raw), n(s.CE)))
 		}
 		p("Определяем термический коэффициент ct по п. 10.10.")
 		if s.CT < 1 {
@@ -225,8 +225,11 @@ func snow68B1Common(s SnowCalc) string {
 		}
 		f("@s{c}{t}=" + n(s.CT))
 	}
-	p("Определяем нормативное значение снеговой нагрузки Sн по формуле (10.1), где μ — коэффициент формы покрытия, Sg — нормативный вес снега на земле.")
-	b.WriteString(snow68MainMath("@s{S}{н}=μ·@s{c}{e}·@s{c}{t}·@s{S}{g}"))
+	if paired {
+		b.WriteString(snow693PairCoefficientText(s, snowReportViews(s)))
+	}
+	p("Нормативную нагрузку на покрытие (в таблицах Sн) определяем по формуле (10.1), где μ — коэффициент формы, Sg — нормативный вес снега на земле.")
+	b.WriteString(snow68MainMath("@s{S}{0}=@s{c}{e}@s{c}{t}μ@s{S}{g}"))
 	p("По п. 10.12 принимаем коэффициент надёжности по нагрузке γf=" + n(s.Gamma) + ". Определяем расчётное значение Sр.")
 	b.WriteString(snow68MainMath("@s{S}{р}=@s{γ}{f}·@s{S}{н}"))
 	if s.ReducedApplicable() {

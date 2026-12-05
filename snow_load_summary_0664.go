@@ -85,7 +85,7 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 	var b strings.Builder
 	var count [3]int
 	paired := s.RightRoof != nil && s.RightRoof.Shape != "none" && s.RoofAssembly == nil
-	partial := false
+
 	for _, v := range views {
 		g := 0
 		if paired && len(v.Cases) > 0 {
@@ -95,9 +95,9 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 			}
 		}
 		count[g]++
-		partial = partial || snowLoadKind0664(v) == 1
+
 	}
-	actual := snowAPIGroups(s, s.Cases)
+
 	if paired && count[1]+count[2] > 0 {
 		b.WriteString(snow68Table("", []string{"Расчётные загружения", "Левое покрытие", "Правое покрытие"}, [][]string{{"Самостоятельные варианты", strconv.Itoa(count[1]), strconv.Itoa(count[2])}}, []int{4500, 2500, 2500}))
 		if count[0] > 0 {
@@ -105,12 +105,7 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 		}
 		if count[1] > 0 && count[2] > 0 {
 			b.WriteString(snowWordParagraph(snowPairReportNote0664))
-			for _, c := range s.Cases {
-				if c.StepDrift && c.LocalRoof != nil {
-					b.WriteString(snowWordParagraph("Местная эпюра снегового мешка является самостоятельным вариантом нижнего покрытия и не прибавляется к его обычным эпюрам."))
-					break
-				}
-			}
+
 			if snowHasStepGroups(s) && s.StepGap > 1.5 {
 				b.WriteString(snowWordParagraph("При разрыве более 1,5 м нагрузки определяются независимо; совместные сочетания рассматриваются для общих несущих конструкций."))
 			}
@@ -118,11 +113,6 @@ func snowLoadSummary0664(s SnowCalc, views []SnowLoadView) string {
 	} else {
 		b.WriteString(snowWordParagraph(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views))))
 	}
-	if len(actual) != len(views) {
-		b.WriteString(snowWordParagraph(fmt.Sprintf("Число представленных вариантов (до замены частичных эпюр таблицей масок): %d; в расчётном наборе %d самостоятельных схем с учётом эквивалентных положений. Продольные зоны одной схемы не считаются отдельными загружениями.", len(views), len(actual))))
-	}
-	if partial {
-		b.WriteString(snowWordParagraph(snowPartialReportNote0664))
-	}
+
 	return b.String()
 }

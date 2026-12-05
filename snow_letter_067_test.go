@@ -62,7 +62,7 @@ func Test067LetterNotes(t *testing.T) {
 		if !strings.Contains(xml, "Б.1, примечание 1 СП 20.13330.2016") || !strings.Contains(xml, notice) {
 			t.Fatal("missing letter reference")
 		}
-		if strings.Count(xml, "требование примечания 4 к п. 10.4 СП 20.13330.2016") != 1 {
+		if strings.Count(xml, tempXML(snow693PurlinNote)) != 1 {
 			t.Fatal("missing or repeated purlin note")
 		}
 	}

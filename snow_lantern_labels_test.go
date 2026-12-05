@@ -27,7 +27,7 @@ func TestSnowLanternZoneLabelsInBothWordModes(t *testing.T) {
 				t.Errorf("%v: no heading %q", mode, heading)
 			}
 		}
-		if strings.Count(doc, "Зоны A, B, C одной схемы по длине фонаря действуют совместно") != 1 {
+		if strings.Count(doc, "Зоны A, B, C одного загружения действуют одновременно") != 1 {
 			t.Error("shared concurrence rule missing or repeated")
 		}
 		if strings.Contains(doc, "1.2. Зона B</w:t>") {
