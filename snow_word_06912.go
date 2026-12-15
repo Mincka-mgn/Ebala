@@ -97,13 +97,67 @@ func snow06912SingleOrdinate(views []SnowLoadView) bool {
 	}
 	return len(seen) == 1
 }
-func snow06912LoadSubstitution(s SnowCalc, mu float64, single bool) string {
+func snow06916ExamplePlace(s SnowCalc, c SnowCase, mu float64) string {
+	n := func(v float64) string { return word68Number(v, 3) }
+	for _, q := range c.PlanRegions {
+		if q.Mu == mu {
+			return "при x=" + n(q.X1) + " м, y=" + n(q.Y1) + " м"
+		}
+		if q.MuEnd == mu {
+			return "при x=" + n(q.X2) + " м, y=" + n(q.Y1) + " м"
+		}
+	}
+	if len(c.Polar) > 0 {
+		if _, ok := snow692PolarMeridian(s, c); ok {
+			for _, q := range c.Polar {
+				if q.Beta == 90 && q.Mu == mu {
+					return "при z=" + n(q.Radius) + " м, β=90°"
+				}
+			}
+		}
+		for _, q := range c.Polar {
+			if q.Mu == mu {
+				return "при радиусе " + n(q.Radius) + " м и β=" + snow695Angle(q.Beta) + "°"
+			}
+		}
+	}
+	if s.Shape == "dome" || s.Shape == "cone" {
+		_, d, _ := snowCaseBounds(c)
+		for _, q := range c.Intervals {
+			if q.X2 <= d/2 {
+				continue
+			}
+			x := math.Max(q.X1, d/2)
+			if q.muAt(x) == mu {
+				return "при z=" + n(x-d/2) + " м от центра"
+			}
+			if q.endMu() == mu {
+				return "при z=" + n(q.X2-d/2) + " м от центра"
+			}
+		}
+	}
+	for _, q := range c.Intervals {
+		if q.Mu == mu {
+			return "на участке x=" + n(q.X1) + "–" + n(q.X2) + " м, в его начале"
+		}
+		if q.endMu() == mu {
+			return "на участке x=" + n(q.X1) + "–" + n(q.X2) + " м, в его конце"
+		}
+	}
+	return "для показанного загружения"
+}
+
+func snow06912LoadSubstitution(s SnowCalc, mu float64, single bool, place ...string) string {
 	var b strings.Builder
 	n := func(v float64) string { return word68Number(v, 3) }
 	if single {
 		b.WriteString(snowWordParagraph("Определяем снеговые нагрузки по полученному коэффициенту формы."))
 	} else {
-		b.WriteString(snowWordParagraph("Пример определения нагрузок: первая ненулевая ордината приведённой ниже таблицы."))
+		where := "для показанного загружения"
+		if len(place) > 0 {
+			where = place[0]
+		}
+		b.WriteString(snowWordParagraph("Пример определения нагрузок: " + where + ". Остальные значения определяем аналогично и приводим в таблице."))
 	}
 	b.WriteString(word68Math(fmt.Sprintf("@s{S}{н}=%s·%s·%s·%s=%s кПа", n(mu), n(s.CE), n(s.CT), n(s.Ground), n(s.Q(mu)))))
 	b.WriteString(word68Math(fmt.Sprintf("@s{S}{р}=%s·%s=%s кПа", n(s.Gamma), n(s.Q(mu)), n(s.QDesign(mu)))))

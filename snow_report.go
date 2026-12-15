@@ -466,9 +466,6 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	} else if note := snowStandardPairNote(s); note != "" {
 		b.WriteString(snowWordParagraph(note))
 	}
-	if snow06911HasBoundary(s) {
-		b.WriteString(snowWordParagraph("В пределах ±0,5° от нормативной границы дополнительно проверены не перекрытые исходными эпюрами загружения на точном граничном угле. Это принятое инженерное правило. Загружения самостоятельны; фактическая геометрия и исходные загружения сохранены. Для оценки работы конструкций рекомендуется проверить каждое из этих загружений."))
-	}
 	intro := ""
 	if note := snow06912GapNote(s); note != "" {
 		intro += " " + note
@@ -509,7 +506,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	for _, section := range sections {
 		if !partialShown && strings.HasPrefix(section.Number, partialRoot+".") {
 			b.WriteString(snowWordHeading(partialRoot + ". Частичные загружения"))
-			b.WriteString(snowWordParagraph("Частичные загружения учитываются при неблагоприятной работе конструкций согласно п. 10.4 СП 20.13330.2016."))
+			b.WriteString(snowWordParagraph("Частичное загружение покрытия может вызывать более неблагоприятные усилия в неразрезных балках, арках и других конструкциях, чувствительных к неравномерному распределению нагрузки. По п. 10.4 СП 20.13330.2016 такие загружения учитываем, если они ухудшают условия работы конструкций."))
 			partialShown = true
 		}
 		v := snow692ZoneViews(s, section.View)
@@ -602,7 +599,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 
 			if !brief && !exampleShown {
 				if mu, ok := snow06912FirstMu(s, c); ok {
-					b.WriteString(snow06912LoadSubstitution(local, mu, singleOrdinate))
+					b.WriteString(snow06912LoadSubstitution(local, mu, singleOrdinate, snow06916ExamplePlace(s, c, mu)))
 					exampleShown = true
 				}
 			}
@@ -695,7 +692,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if compactMasks != "" {
 		if !partialShown {
 			b.WriteString(snowWordHeading(partialRoot + ". Частичные загружения"))
-			b.WriteString(snowWordParagraph("Частичные загружения учитываются при неблагоприятной работе конструкций согласно п. 10.4 СП 20.13330.2016."))
+			b.WriteString(snowWordParagraph("Частичное загружение покрытия может вызывать более неблагоприятные усилия в неразрезных балках, арках и других конструкциях, чувствительных к неравномерному распределению нагрузки. По п. 10.4 СП 20.13330.2016 такие загружения учитываем, если они ухудшают условия работы конструкций."))
 		}
 		b.WriteString(compactMasks)
 	}

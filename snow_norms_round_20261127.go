@@ -19,13 +19,31 @@ func snowRoundFullCE(s SnowCalc) float64 {
 	}
 	return .85 + .00375*math.Min(40, math.Max(0, s.Span-60))
 }
+
+// Only a full, actually uniform distribution qualifies under clause 10.8.
+func snowRoundUniform(c SnowCase) bool {
+	if len(c.Intervals) == 0 || len(c.Polar) != 0 || c.Sector != nil {
+		return false
+	}
+	if _, _, partial := snowPartialSectorBounds(c); partial {
+		return false
+	}
+	mu := c.Intervals[0].Mu
+	for _, q := range c.Intervals {
+		if q.Mu != mu || q.endMu() != mu {
+			return false
+		}
+	}
+	return true
+}
+
 func snowRoundCasesCE(s SnowCalc, cases []SnowCase) {
 	if s.Shape != "dome" && s.Shape != "cone" {
 		return
 	}
 	for i := range cases {
 		ce := 1.
-		if i == 0 {
+		if snowRoundUniform(cases[i]) {
 			ce = snowRoundFullCE(s)
 		}
 		cases[i].CaseCE = &ce

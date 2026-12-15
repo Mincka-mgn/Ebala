@@ -431,6 +431,9 @@ func wind696Coefficients(v WindVariant, roof bool, alt string, pulse bool, full 
 			src = "таблица В.3а, рисунок В.4"
 		}
 	}
+	if !full {
+		src = strings.Split(src, ", ")[0]
+	}
 	h := []string{"Зона", "Ширина одного участка, м", "Протяжённость одного участка, м", "Число участков", "Аэродинамический коэффициент c"}
 	w := []int{900, 2350, 2500, 1600, 2000}
 	if !roof {
@@ -541,7 +544,7 @@ func wind696Warnings(c WindCalculation, full bool) string {
 	seen := map[string]bool{}
 	check := func(r WindResult) {
 		for _, s := range r.Warnings {
-			if strings.Contains(s, "за пределами") || strings.Contains(s, "превышает предельную") || strings.Contains(s, "вне проверенной") || strings.Contains(s, "не меньше высоты") || strings.Contains(s, "f₁≤f_lim") || strings.Contains(s, "f₁≥f_lim") || strings.Contains(s, "Нетипичное соотношение") {
+			if strings.Contains(s, "за пределами") || strings.Contains(s, "превышает предельную") || strings.Contains(s, "вне проверенной") || strings.Contains(s, "не меньше высоты") || strings.Contains(s, "Нетипичное соотношение") {
 				if !seen[s] {
 					b.WriteString(snowWordParagraph(s))
 					seen[s] = true
@@ -722,16 +725,19 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 			}
 			if len(alts) > 1 {
 				b.WriteString(snowWordParagraph("Знаковые варианты кровельной нагрузки самостоятельны. Каждый прикладывается совместно со стеновыми зонами данного направления; значения разных вариантов не суммируются."))
-				if wind06911HasBoundary(v) {
-					b.WriteString(snowWordParagraph("В пределах ±0,5° от границ 15° и 30° дополнительно проверены полные загружения с коэффициентами на граничном угле. Это принятое инженерное правило, а не требование СП для угла вне нормативного интервала; фактическая геометрия сохранена."))
-				}
+
 			}
 			for k, alt := range alts {
 				if len(alts) > 1 {
 					b.WriteString(snowWordHeading(fmt.Sprintf("%s.2.%d. Знаковый вариант %s по таблице В.3а", section, k+1, alt)))
 				}
 				if len(alts) > 1 || wind06911HasBoundary(v) {
-					b.WriteString(snowWordParagraph(wind06911VariantText(v, alt, alts[:k])))
+					note := wind06911VariantText(v, alt, alts[:k])
+					if strings.HasPrefix(note, "Дополнительное загружение, рекомендуемое") {
+						b.WriteString(pBold(note))
+					} else {
+						b.WriteString(snowWordParagraph(note))
+					}
 				}
 
 				b.WriteString(wind696Coefficients(v, true, alt, c.Input.PulseMode != "mean", full))

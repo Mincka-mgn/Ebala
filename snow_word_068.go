@@ -97,7 +97,7 @@ func snow68ConeTables(s SnowCalc, c SnowCase) (string, bool) {
 		b.WriteString(snowWordParagraph("z — радиальная координата, β — полярный угол. При 90° < β ≤ 180° принимаем значения при угле 180° − β; на остальной половине нагрузка равна нулю."))
 	}
 	if partial {
-		b.WriteString(snowWordParagraph(fmt.Sprintf("Загруженный сектор %s°–%s° включительно; за его пределами μ=0. Исходное распределение не перенормируем.", snow695Angle(lo), snow695Angle(hi))))
+		b.WriteString(snowWordParagraph(fmt.Sprintf("Загруженный сектор %s°–%s° включительно; за его пределами μ=0. В пределах сектора сохраняем исходные значения коэффициента формы.", snow695Angle(lo), snow695Angle(hi))))
 	}
 	fs := []struct {
 		name string
@@ -147,7 +147,7 @@ func snow68Common(s SnowCalc) string {
 	p("Расчёт выполняем по разделу 10 и приложению Б СП 20.13330.2016 на горизонтальную проекцию покрытия. Промежуточные значения приведены округлённо; вычисления выполняем без промежуточного округления.")
 	p(fmt.Sprintf("Принимаем нормативный вес снегового покрова на земле Sg=%s кПа (%s).", n(s.Ground), s.SiteLabel()))
 	p("Определяем нормативное значение снеговой нагрузки Sн по формуле (10.1), где μ — коэффициент формы, ce — коэффициент сноса снега, ct — термический коэффициент.")
-	b.WriteString(snow68MainMath("@s{S}{0}=@s{c}{e}@s{c}{t}μ@s{S}{g}"))
+	b.WriteString(snow68MainMath("@s{S}{н}=@s{c}{e}@s{c}{t}μ@s{S}{g}"))
 	p("Определяем расчётную нагрузку Sр по п. 10.12 с учётом коэффициента надёжности γf.")
 	b.WriteString(snow68MainMath("@s{S}{р}=@s{γ}{f}·@s{S}{н}"))
 	if s.Shape != "cone" && s.Shape != "dome" {
@@ -192,9 +192,6 @@ func snow68CaseExample(s SnowCalc, c SnowCase) string {
 // normative and combination instructions remain in the existing summary.
 func snow68BriefApplication(s SnowCalc, v SnowLoadView) string {
 	var a []string
-	if snowLoadKind0664(v) == 1 {
-		a = append(a, "Учитывать при более неблагоприятной работе конструкций при частичном загружении (п. 10.4).")
-	}
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" && s.RoofAssembly == nil {
 		if len(v.Cases) > 0 && snowContextActive(s, v.Cases[0]) != 0 {
 			a = append(a, "Рассматривать совместно с каждым загружением другого пролёта с учётом правил сопряжения.")

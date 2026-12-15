@@ -38,15 +38,16 @@ func snow06911BoundaryText(changes []SnowBoundaryAngle) string {
 		if a.Side < 0 || a.Side >= len(names) {
 			continue
 		}
-		x, y := word68Boundary(a.Actual, a.Limit, 1)
+		x, y := snow695Angle(a.Actual), snow695Angle(a.Limit)
 		p = append(p, fmt.Sprintf("фактический уклон %s %s°, граничный угол для определения коэффициентов %s°", names[a.Side], x, y))
 	}
 	if len(p) == 0 {
 		return ""
 	}
-	return "Дополнительное загружение: " + strings.Join(p, "; ") + ". Условия выбора схемы и коэффициенты ниже относятся к граничному углу, а размеры и эпюры — к фактической геометрии."
+	return "Дополнительное загружение: рекомендуется проверить граничный уклон. " + strings.Join(p, "; ") + ". Фактический уклон находится в пределах ±0,5° от нормативной границы. Коэффициенты соответствуют граничному углу, размеры и эпюры — фактической геометрии сооружения. Проверка этого загружения не является обязательной по СП."
 }
 func snow06911Note(s SnowCalc, note string) string {
+	note = strings.ReplaceAll(note, "без перенормирования", "с сохранением исходных коэффициентов")
 	if s.Shape == "skylight" || (s.RightRoof != nil && s.RightRoof.Shape == "skylight") || snowB7Applied(s) {
 		for _, p := range []string{"Продольные зоны A, B, C действуют одновременно.", "Зоны A, B и C действуют одновременно; зона A имеет ширину 1,5 м по длине здания.", "Зоны A, B, C действуют одновременно.", "Зона A имеет ширину 1,5 м по длине здания."} {
 			note = strings.ReplaceAll(note, p, "")
@@ -55,14 +56,14 @@ func snow06911Note(s SnowCalc, note string) string {
 	return strings.TrimSpace(note)
 }
 func snow06911CaseNote(s SnowCalc, c SnowCase) string {
-	note := c.Note
+	note := strings.ReplaceAll(c.Note, "без перенормирования", "с сохранением исходных коэффициентов")
 	if len(c.Boundary) > 0 {
 		note = strings.ReplaceAll(note, snow694AngleText(c.Boundary), "")
 	}
 	if s.Shape == "dome" && c.Sector != nil && c.Sector.Variant == 1 {
 		note = strings.ReplaceAll(note, "Исходное распределение сохранено; sin β не перенормирован. Направление максимума β=90°. Сечение по диаметру через β=90°.", "Внутри сектора сохраняется радиальное распределение, ординаты не зависят от β. Сечение по диаметру через β=90°.")
 	}
-	return strings.TrimSpace(note)
+	return strings.TrimSpace(strings.ReplaceAll(note, "Исходное распределение сохранено; sin β не перенормирован.", "В пределах сектора коэффициенты формы сохраняем по исходной зависимости с sin β."))
 }
 func snow06911VaultMirror(s SnowCalc, views []SnowLoadView) string {
 	if s.Shape != "vault" || (s.RightRoof != nil && s.RightRoof.Shape != "none") {
@@ -92,5 +93,5 @@ func snow06911RoundCEText(s SnowCalc) string {
 		return "Для всех загружений ce=" + word68Number(first, 3) + "."
 	}
 	// The full axisymmetric load and the asymmetric/partial loads use distinct coefficients.
-	return "Для полного симметричного загружения ce=" + word68Number(snowRoundFullCE(s), 3) + "; для остальных загружений ce=1."
+	return "Для первого загружения ce=" + word68Number(first, 3) + "; для остальных загружений ce=1."
 }

@@ -1,6 +1,6 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.15",
+    "reviewed_for":  "0.69.16",
     "files":  [
                   {
                       "file":  "audit_06914_test.go",
@@ -2534,7 +2534,7 @@
                       "file":  "snow_norms_round_20261127_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "F17A9C929DDAB2A5B6115BFA286B69C0EFF66C862BBA65D2C3B99E94D240C8AD",
+                      "sha256":  "C3F171D1B07EA653236B5B2ED52E30DED721F396CD6F05D4BDCAFA6BD557A705",
                       "tests":  [
                                     {
                                         "name":  "TestNorms20261127DomeSectors",
@@ -2547,6 +2547,10 @@
                                     {
                                         "name":  "TestNorms20261127RoundWord",
                                         "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "Test06916RoundCEUniformity",
+                                        "return_when":  "М2: п. 10.8, равномерность распределения; диаметры, температура, защита от ветра."
                                     }
                                 ]
                   },

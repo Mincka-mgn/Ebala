@@ -523,15 +523,12 @@ func snow692PolarMeridian(s SnowCalc, c SnowCase) (string, bool) {
 		if maskOnly {
 			rule = fmt.Sprintf("В секторе %s°–%s° включительно ординаты не зависят от β; вне сектора нагрузка равна нулю.", snow695Angle(c.Sector.Start), snow695Angle(c.Sector.End))
 		} else {
-			rule = fmt.Sprintf("В секторе %s°–%s° включительно ординаты меридиана β=90° умножаем на sin β без перенормирования; вне сектора нагрузка равна нулю.", snow695Angle(c.Sector.Start), snow695Angle(c.Sector.End))
+			rule = fmt.Sprintf("В секторе %s°–%s° включительно ординаты меридиана β=90° умножаем на sin β; вне сектора нагрузка равна нулю.", snow695Angle(c.Sector.Start), snow695Angle(c.Sector.End))
 		}
 	}
 	b.WriteString(snowWordParagraph("z — расстояние от центра горизонтальной проекции. " + rule + " Угол 360° соответствует 0°."))
-	var angleList []string
-	for _, a := range angles {
-		angleList = append(angleList, snow695Angle(a)+"°")
-	}
-	b.WriteString(snowWordParagraph("Узлы по углу β: " + strings.Join(angleList, "; ") + "."))
+	b.WriteString(snowWordParagraph("Распределение по окружности определяем с шагом 15°. Дополнительно учитываем характерные углы на границах загруженного сектора."))
+	b.WriteString(snowWordParagraph("Для других направлений снегопереноса рассматриваем поворот схемы относительно центра покрытия."))
 	heads := []string{"z, м", "μ", "Sн, кПа", "Sр, кПа"}
 	widths := []int{2000, 1900, 2800, 2800}
 	if s.ReducedApplicable() {

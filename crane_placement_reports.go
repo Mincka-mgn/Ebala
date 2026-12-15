@@ -100,6 +100,8 @@ func exportCranePlacementWord(r CranePlacementResult, path string) error {
 	return exportCranePlacementWordMode(r, path, wordReportFull)
 }
 
+const crane06916Method = "Неблагоприятные положения определяем перемещением системы колёсных нагрузок вдоль балки, с проверкой предусмотренных направлений и порядков кранов. Для каждого положения решаем задачу изгиба неразрезной балки методом жёсткости; экстремумы моментов и поперечных сил определяем численным поиском, включая положения колёс у опор."
+
 func exportCranePlacementWordMode(r CranePlacementResult, path string, mode wordReportMode) error {
 	if len(r.Cases) == 0 {
 		return fmt.Errorf("нет рассчитанных положений кранов")
@@ -114,6 +116,9 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 	b.WriteString(pText("Подкрановая балка: " + strconv.Itoa(len(r.SpansMM)) + " пролёт(ов); длины: " + strings.Join(spans, "; ") + " м."))
 	b.WriteString(pText("Расчётная схема: неразрезная балка, вертикальные перемещения опор запрещены, повороты свободны; EI одинаковое по пролётам."))
 	b.WriteString(pText("Вертикальные силы колёс — нормативные, кН. Координаты — от левой опоры балки, мм."))
+	if mode == wordReportFull {
+		b.WriteString(pText(crane06916Method))
+	}
 	for i, c := range r.Cases {
 		if i > 0 {
 			b.WriteString(`<w:p><w:r><w:br w:type="page"/></w:r></w:p>`)

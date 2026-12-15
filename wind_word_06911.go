@@ -37,12 +37,12 @@ func wind06911Correlation(c WindCalculation, full bool) string {
 func wind06911Applicability(c WindCalculation, full bool) string {
 	i := c.Input
 	if i.PulseMode == "mean" {
-		return "Рассчитана только средняя составляющая. По п. 11.1.2 СП 20.13330.2016 основная внешняя ветровая нагрузка включает среднюю и пульсационную составляющие; пульсационная составляющая не определена. Результат не является полной основной ветровой нагрузкой."
+		return "Рассчитана только средняя составляющая ветровой нагрузки. Для определения пульсационной составляющей и полной ветровой нагрузки рекомендуется использовать расчётные комплексы, позволяющие определять собственные частоты колебаний сооружения."
 	}
 	if i.PulseMode != "nonresonant" {
 		return "Пульсационная составляющая определена в сохранённом динамическом расчёте."
 	}
-	prefix := "Пульсационная составляющая определена по формуле (11.5) СП 20.13330.2016. "
+	prefix := "Пульсационная и полная ветровые нагрузки получены по упрощённой методике (формула (11.5) СП 20.13330.2016). "
 	freq := true
 	check := func(q WindCalculation) {
 		if !(q.Input.Frequency > 0 && q.Result.FLim > 0 && q.Input.Frequency > q.Result.FLim) {
@@ -63,7 +63,7 @@ func wind06911Applicability(c WindCalculation, full bool) string {
 			}
 		}
 	}
-	condition := "Условие f₁ > f_lim по п. 11.1.8а не подтверждено имеющимися исходными данными."
+	condition := "Значения пульсационной и полной нагрузок применимы при f₁ > f_lim по п. 11.1.8а; условие не подтверждено имеющимися исходными данными."
 	if freq {
 		condition = "Для сохранённых расчётных поверхностей условие f₁ > f_lim по п. 11.1.8а выполнено по заданной частоте и вычисленным предельным значениям."
 	}
@@ -73,7 +73,7 @@ func wind06911Applicability(c WindCalculation, full bool) string {
 		}
 		return prefix + condition
 	}
-	prefix += "Формула применима, если первая собственная частота f₁ превышает предельную f_lim (п. 11.1.8а, предельная частота по п. 11.1.10). " + condition + " "
+	prefix += condition + " Предельная частота определяется по п. 11.1.10. "
 	if i.Geometry != "building" {
 		return prefix + "Примечание 1 к п. 11.1.8 к данному сооружению не относится."
 	}
@@ -161,10 +161,10 @@ func wind06911VariantText(v WindVariant, alt string, previous []string) string {
 	actual := windWordFmt(i.RoofPitchDeg, 1)
 	var note string
 	if i.RoofBoundaryDeg != nil {
-		a, b := word68Boundary(i.RoofPitchDeg, *i.RoofBoundaryDeg, 1)
-		note = "Дополнительное загружение: фактический угол " + a + "°, коэффициенты cₑ определены для граничного угла " + b + "°, знаковая ветвь " + branch + " таблицы " + i.AeroTable + ". Фактическая геометрия сохранена."
+		a, b := windWordFmt(i.RoofPitchDeg, 1), windWordFmt(*i.RoofBoundaryDeg, 1)
+		note = "Дополнительное загружение, рекомендуемое к проверке. Фактический угол " + a + "° отличается не более чем на ±0,5° от нормативного граничного угла " + b + "°. Коэффициенты cₑ определяем для граничного угла по варианту " + branch + " таблицы " + i.AeroTable + ", сохраняя фактические размеры сооружения. Проверка этого загружения не является обязательной по СП."
 	} else {
-		note = "Основное загружение: коэффициенты cₑ определены для фактического угла " + actual + "°, знаковая ветвь " + branch + " таблицы " + i.AeroTable + "."
+		note = "Основное загружение: коэффициенты cₑ определены для фактического угла " + actual + "°, вариант " + branch + " таблицы " + i.AeroTable + "."
 	}
 	// Explain near-equal printed values only if all coefficients round alike.
 	for _, p := range previous {
@@ -194,7 +194,7 @@ func wind06911VariantText(v WindVariant, alt string, previous []string) string {
 		}
 		if samePrinted {
 			if exact {
-				note += " Коэффициенты совпадают с вариантом " + p + " точно; сохранённое самостоятельное загружение не удалено."
+				note += " Коэффициенты совпадают с вариантом " + p + " точно; это самостоятельное загружение."
 			}
 			if !exact {
 				note += " После округления коэффициенты совпадают с вариантом " + p + ", но исходные значения различаются (" + strings.Join(diff, "; ") + ")."

@@ -234,7 +234,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 			b.WriteString(snowParapetCase068(s, c))
 			if !exampleShown {
 				if mu, ok := snow06912FirstMu(s, c); ok {
-					b.WriteString(snow06912LoadSubstitution(snowCaseCalc(s, c), mu, singleOrdinate))
+					b.WriteString(snow06912LoadSubstitution(snowCaseCalc(s, c), mu, singleOrdinate, snow06916ExamplePlace(s, c, mu)))
 					exampleShown = true
 				}
 			}

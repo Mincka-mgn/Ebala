@@ -40,7 +40,7 @@ var (
 	pGetOpen     = c32.NewProc("GetOpenFileNameW")
 )
 
-const ebalaVersion = "0.69.15"
+const ebalaVersion = "0.69.16"
 const ebalaTitle = "Ebala " + ebalaVersion + " (бета)"
 
 const (

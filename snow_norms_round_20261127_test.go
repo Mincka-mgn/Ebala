@@ -42,7 +42,11 @@ func TestNorms20261127DomeSectors(t *testing.T) {
 			if len(v.Cases) != basic+partial {
 				t.Fatalf("f/D=%g obstacles=%t cases=%d want=%d", f, obstacles, len(v.Cases), basic+partial)
 			}
-			normsNear(t, *v.Cases[0].CaseCE, .925)
+			wantCE := .925
+			if 2*math.Atan(2*f) > math.Pi/6 {
+				wantCE = 1
+			}
+			normsNear(t, *v.Cases[0].CaseCE, wantCE)
 			for i, c := range v.Cases {
 				if i > 0 {
 					normsNear(t, *c.CaseCE, 1)
@@ -103,7 +107,7 @@ func TestNorms20261127DomeSectors(t *testing.T) {
 			if e = json.Unmarshal(data, &restored); e != nil {
 				t.Fatal(e)
 			}
-			normsNear(t, *restored.Cases[0].CaseCE, .925)
+			normsNear(t, *restored.Cases[0].CaseCE, wantCE)
 		}
 	}
 }
@@ -128,7 +132,7 @@ func TestNorms20261127RoundCE(t *testing.T) {
 					t.Fatal(e)
 				}
 				want := []float64{.85, .85, .925, 1, 1}[i]
-				if temp > -5 {
+				if temp > -5 || shape == "dome" {
 					want = 1
 				}
 				for j, c := range v.Cases {
@@ -154,7 +158,7 @@ func TestNorms20261127RoundWord(t *testing.T) {
 	s.Shape = "dome"
 	s.Span = 80
 	s.Width = 80
-	s.Rise = 16
+	s.Rise = 8
 	s.RoofHeight = 24
 	s.DomeObstacles = true
 	s.JanuarySet = true
@@ -207,6 +211,50 @@ func TestNorms20261127RoundWord(t *testing.T) {
 					}
 					if r[3] != snowWordLoad(want) {
 						t.Fatal("incorrect table factor", i, r, want)
+					}
+				}
+			}
+		}
+	}
+}
+
+func Test06916RoundCEUniformity(t *testing.T) {
+	for _, d := range []float64{40, 60, 80, 100, 120} {
+		for _, f := range []float64{.05, .10, .20} {
+			for _, temp := range []float64{-10, -4} {
+				for _, exposed := range []bool{true, false} {
+					s := defaultSnowCalc()
+					s.Shape = "dome"
+					s.Span = d
+					s.Width = d
+					s.Rise = f * d
+					s.RoofHeight = d
+					s.JanuarySet = true
+					s.JanuaryTemp = temp
+					s.Exposed = exposed
+					s.RightRoof = nil
+					s.Terrain = "А"
+					z, e := SnowCompute(s)
+					if e != nil {
+						t.Fatal(e)
+					}
+					want := 1.
+					// Independent geometry: alpha at edge = 2 atan(2f/D).
+					// B.2 has mu=1 only up to 30 degrees.
+					if 2*math.Atan(2*f) <= math.Pi/6 && temp <= -5 && exposed {
+						want = .85 + .00375*math.Max(0, math.Min(40, d-60))
+					}
+					for j, c := range z.Cases {
+						ce := 1.
+						if j == 0 {
+							ce = want
+						}
+						if c.CaseCE == nil {
+							t.Fatal("missing case coefficient")
+						}
+						normsNear(t, *c.CaseCE, ce)
+						local := snowCaseCalc(z, c)
+						normsNear(t, local.Q(1), z.Ground*z.CT*ce)
 					}
 				}
 			}

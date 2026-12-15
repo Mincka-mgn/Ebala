@@ -193,10 +193,17 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 			})
 		}
 		b.WriteString(snow68Table("Горизонтальная ветровая нагрузка по высоте", []string{
-			"Высота h, м", "Нормативная ветровая нагрузка, " + s.NormUnit(),
+			"Высота h, м", "Нормативный ветер при гололёде, " + s.NormUnit(),
 			"Расчётный ветер при гололёде, " + s.NormUnit(), "Расчётный ветер без гололёда, " + s.NormUnit(),
 		}, windRows, []int{1700, 2650, 2700, 2450}))
-		b.WriteString(snowWordParagraph("Ветровые нагрузки действуют горизонтально, гололёдные — вертикально; их интенсивности не суммируются как однонаправленные силы. Случаи А и Б определены по пункту 12.3 СП 20.13330.2016."))
+		b.WriteString(snowWordParagraph("Ветровые нагрузки действуют горизонтально, гололёдные — вертикально; их интенсивности не суммируются как однонаправленные силы."))
+		if wordReportDetail(modes) == wordReportBrief {
+			psi := 0.6
+			if s.IsFlexible() {
+				psi = 0.25
+			}
+			b.WriteString(snowWordParagraph("По п. 12.3 СП 20.13330.2016: сочетание А — ведущий ветер без гололёда; сочетание Б — ведущий гололёд с сопутствующим ветром на обледеневший элемент, ψ=" + word68Number(psi, 2) + "."))
+		}
 	}
 	pic, e := iceFigure(s)
 	if e != nil {

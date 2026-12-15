@@ -67,7 +67,10 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 	}
 
 	if len(r.SiteLines) > 0 {
-		b.WriteString(pBold("Характеристики местности"))
+		b.WriteString(pBold("Текущие характеристики местности проекта"))
+		if len(r.Snows)+len(r.Ices)+len(r.Winds) > 0 || r.Snow != nil || r.Ice != nil {
+			b.WriteString(pText("В отдельных сохранённых расчётах могут быть приняты другие климатические исходные данные. Для каждого расчёта действуют параметры, приведённые в его разделе."))
+		}
 		for _, line := range r.SiteLines {
 			b.WriteString(pText(line))
 		}
@@ -75,7 +78,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 	if len(r.WeightRows) > 0 || len(r.WeightBlocks) > 0 {
 		b.WriteString(pBold("Постоянные нагрузки. Собственный вес"))
 		widths := []int{430, 4400, 2200, 1000, 2200}
-		for _, group := range weightReportBlocks(r) {
+		for gi, group := range weightReportBlocks(r) {
 			b.WriteString(pBold(group.Title))
 			b.WriteString(word06913TableTitle(1, "Собственный вес конструкции"))
 			b.WriteString(tempTableStart(widths))
@@ -84,7 +87,14 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 			for i, x := range group.Rows {
 				norm += x.Norm
 				design += x.Design
-				b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), x.Name, word06914UnitPair(x.Norm, "кПа"), word68Number(x.Gamma, 3), word06914UnitPair(x.Design, "кПа")}, widths))
+				name := x.Name
+				if mode == wordReportFull && gi < len(r.WeightInputs) && r.WeightInputs[gi].Title == group.Title && i < len(r.WeightInputs[gi].Rows) {
+					src := r.WeightInputs[gi].Rows[i]
+					if src.Name == x.Name && src.Kind == "layer" {
+						name += "; t=" + word68Number(src.Thickness, 3) + " мм; ρ=" + word68Number(src.Density, 3) + " кг/м³"
+					}
+				}
+				b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), name, word06914UnitPair(x.Norm, "кПа"), word68Number(x.Gamma, 3), word06914UnitPair(x.Design, "кПа")}, widths))
 			}
 			b.WriteString(tempTableRow([]string{"", "ИТОГО", word06914UnitPair(norm, "кПа"), "", word06914UnitPair(design, "кПа")}, widths))
 			b.WriteString(`</w:tbl>`)
@@ -169,7 +179,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		}
 		b.WriteString(`</w:tbl>`)
 		for _, s := range transport {
-			b.WriteString(tempWordTransportAppend(s, &imageCount, &rel, entries, &transportTable, &transportFigure))
+			b.WriteString(tempWordTransportAppend(s, &imageCount, &rel, entries, &transportTable, &transportFigure, mode))
 		}
 	}
 	if len(cranes) > 0 {
@@ -212,6 +222,13 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		for _, place := range group.Placements {
 			b.WriteString(pBold("Расстановка: " + place.Title))
 			b.WriteString(pText("Пролёты балок: " + place.SpansText + " м"))
+			b.WriteString(pText("Расчётная схема: неразрезная балка, вертикальные перемещения опор запрещены, повороты свободны; EI одинаковое по пролётам. Вертикальные силы колёс — нормативные, кН. Координаты — от левой опоры балки, мм."))
+			if mode == wordReportFull {
+				b.WriteString(pText(crane06916Method))
+			}
+			for _, warning := range place.Result.Warnings {
+				b.WriteString(pText(warning))
+			}
 			b.WriteString(word06913TableTitle(1, "Опасные положения колёсных нагрузок"))
 			widths2 := []int{540, 5100, 2100, 1800}
 			b.WriteString(tempTableStart(widths2))
