@@ -414,7 +414,7 @@ func snow694BoundaryCases(s SnowCalc) ([]SnowCase, []string) {
 // continues to draw the actual building. No geometry is changed in storage.
 func snow694BoundaryMethod(s SnowCalc, c SnowCase, zone string, brief bool) string {
 	var b strings.Builder
-	b.WriteString(snowWordParagraph(snow694AngleText(c.Boundary)))
+	b.WriteString(snowWordParagraph(snow06911BoundaryText(c.Boundary)))
 	if brief {
 		return b.String()
 	}

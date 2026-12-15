@@ -1,7 +1,23 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.10",
+    "reviewed_for":  "0.69.11",
     "files":  [
+                  {
+                      "file":  "audit_06911_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "917D3644D4E115161E98418A1B797533425FAC573E34A577D39A6D0AA84253B2",
+                      "tests":  [
+                                    {
+                                        "name":  "Test06911WindReportScope",
+                                        "return_when":  "В-04–06, В-08–11, Н-В-02: применимость, текст, границы и общий Word."
+                                    },
+                                    {
+                                        "name":  "Test06911SnowReportScope",
+                                        "return_when":  "С-02, С-04: фактический/граничный угол, текст масок."
+                                    }
+                                ]
+                  },
                   {
                       "file":  "audit_06910_test.go",
                       "build_tag":  "",
@@ -1612,7 +1628,7 @@
                       "file":  "snow_045_report_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "F0BD8C11B53AAC9D2CDABF11CA374B6F6B1B534AB7AC4869C0BC9908BB16B204",
+                      "sha256":  "6924987816070DE58771DFC79A875344FB4645F67F16309150F0FFC432F43523",
                       "tests":  [
                                     {
                                         "name":  "TestSnow045B3WordGroups",
@@ -3646,7 +3662,7 @@
                       "file":  "wind_059_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "7403C67B036A68105D861F7178E90481FE41052880F9F903F8A8BBCBAABD6B25",
+                      "sha256":  "EF97B99EFD78E38B78993D41261BCCCA1547E4DAC40A44A466F2C0AD220D8513",
                       "tests":  [
                                     {
                                         "name":  "TestWind059DefaultGrid",

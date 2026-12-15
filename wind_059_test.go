@@ -233,7 +233,19 @@ func TestWind059AllZonesExportIndependentExcelAndWord(t *testing.T) {
 		// duplicated into many separately titled quasi-calculations.
 		found = bytes.Count(b, []byte("Отметка, м"))
 		for _, v := range c.Variants {
-			if !bytes.Contains(b, []byte(v.Name)) {
+			name := v.Name
+			if in.RoofRise == 0 {
+				if v.ID == "RIDGE" {
+					name = "Ветер вдоль стороны B"
+				}
+				if v.ID == "CROSS" {
+					name = "Ветер вдоль стороны L"
+				}
+				if bytes.Contains(bytes.ToLower(b), []byte("коньк")) {
+					t.Fatal("flat roof ridge terminology")
+				}
+			}
+			if !bytes.Contains(b, []byte(name)) {
 				t.Fatalf("missing wind direction %q", v.Name)
 			}
 		}

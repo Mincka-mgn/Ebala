@@ -44,11 +44,30 @@ func snow691Common(s SnowCalc) string {
 		p(fmt.Sprintf("Для дополнительного загружения%s принимаем ce=%s и ct=%s по пп. 10.6–10.10 СП.", snow694Suffix(c.Boundary), word68Number(z.CE, 3), word68Number(z.CT, 3)))
 	}
 	seenCE := map[string]bool{}
+	commonOne := false
+	if (s.Shape == "cone" || s.Shape == "dome") && len(s.Cases) > 0 {
+		commonOne = true
+		for _, c := range s.Cases {
+			if c.CaseCE == nil || *c.CaseCE != 1 {
+				commonOne = false
+				break
+			}
+		}
+	}
+	oneCE := word68Math("@s{c}{e}=1")
 	for _, c := range s.Cases {
-		if t := snow691RoundCE(s, c); t != "" && !seenCE[t] {
+		t := snow691RoundCE(s, c)
+		if commonOne {
+			t = strings.ReplaceAll(t, oneCE, "")
+		}
+		if t != "" && !seenCE[t] {
 			b.WriteString(t)
 			seenCE[t] = true
 		}
+	}
+	if commonOne {
+		p("Для всех приведённых загружений принимаем единый коэффициент сноса.")
+		b.WriteString(oneCE)
 	}
 	for _, c := range s.Cases {
 		if strings.Contains(c.Source, "Б.8") || strings.Contains(c.Source, "Б.3") {

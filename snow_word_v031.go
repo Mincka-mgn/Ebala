@@ -175,7 +175,7 @@ func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 	case "skylight":
 		p := snowLanternFactors(s)
 		lines = append(lines, fmt.Sprintf("Б.3, рисунки Б.4–Б.5: l=%s м, a=%s м, h1=%s м, f=%s м (подъём покрытия фонаря). b=(l−a)/2=%s м. При h1<f: b1=min(b; h1+f/2), иначе b1=min(b; h1); b1=%s м.", decimalInput(s.Span, 3), decimalInput(p.a, 3), decimalInput(s.H, 3), decimalInput(s.LanternRise, 3), decimalInput(p.b, 3), decimalInput(p.b1, 3)))
-		lines = append(lines, fmt.Sprintf("Формула (Б.2): μ1=0,8; μ2=1+0,1a/b=%s; μ3=min(4; 3h1/Sg; 1+0,5a/b1)=min(4; %s; %s)=%s. В зоне B μ=1 в обоих основных вариантах; зона A имеет ширину 1,5 м по длине здания. Зоны действуют одновременно.", decimalInput(p.mu2, 3), decimalInput(3*s.H/s.Ground, 3), decimalInput(1+.5*p.a/p.b1, 3), decimalInput(p.mu3, 3)))
+		lines = append(lines, fmt.Sprintf("Формула (Б.2): μ1=0,8; μ2=1+0,1a/b=%s; μ3=min(4; 3h1/Sg; 1+0,5a/b1)=min(4; %s; %s)=%s. В зоне B μ=1 в обоих основных вариантах.", decimalInput(p.mu2, 3), decimalInput(3*s.H/s.Ground, 3), decimalInput(1+.5*p.a/p.b1, 3), decimalInput(p.mu3, 3)))
 	case "dome":
 		d, f := s.Span, s.Rise
 		R := d*d/(8*f) + f/2

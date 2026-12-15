@@ -59,6 +59,14 @@ func wind696Level(points []WindProfilePoint, k int) string {
 }
 func windWordZoneTitle(z WindZoneCalculation) string {
 	name := strings.TrimPrefix(z.Name, "Крыша: ")
+	if z.Calculation.Input.Geometry == "building" && z.Surface != "roof" {
+		if z.Code == "D" {
+			name = "Наветренная стена"
+		}
+		if z.Code == "E" {
+			name = "Подветренная стена"
+		}
+	}
 	if z.Code == "F" && z.Surface == "roof" {
 		name = "Наветренные углы"
 	}
@@ -238,8 +246,12 @@ func wind696Method(c WindCalculation) string {
 		if len(c.Variants) == 0 {
 			b.WriteString(wind697HeightCondition(i, i.Depth))
 		}
-		if len(c.Variants) > 0 {
-			p("Для кровельных зон давление определяем на эквивалентной высоте h; по высоте от карниза до конька оно принимается постоянным.")
+		if len(c.Variants) > 0 && i.RoofRise >= 0 {
+			if i.RoofRise == 0 {
+				p("Для зон плоского покрытия принимаем эквивалентную высоту h на всей поверхности.")
+			} else {
+				p("Для кровельных зон давление определяем на эквивалентной высоте h; по высоте от карниза до конька оно принимается постоянным.")
+			}
 		}
 	} else if i.Geometry == "free_wall" {
 		p("Для отдельно стоящей стены эквивалентная высота равна высоте стены (схема В.1.1).")
@@ -257,7 +269,7 @@ func wind696Method(c WindCalculation) string {
 	p("Среднюю составляющую определяем по формуле (11.2) СП 20.13330.2016.")
 	f("@s{w}{m}=@s{w}{0}·k@d{@s{z}{e}}·c")
 	if i.PulseMode != "mean" {
-		p("Коэффициент пульсаций ζ определяем по таблице 11.4, коэффициент пространственной корреляции ν — по таблицам 11.6 и 11.7 в зависимости от размеров ρ и χ. Между узлами таблицы 11.6 применяем билинейную интерполяцию.")
+		p("Коэффициент пульсаций ζ определяем по таблице 11.4.")
 
 		if i.PulseMode == "dynamic" {
 			p("По формуле (11.7) для сохранённого динамического расчёта применяется коэффициент динамичности ξ. Его значения и безразмерный период Tg₁ приведены ниже. Принятая аппроксимация графика рисунка 11.1 не является нормативной формулой.")
@@ -290,8 +302,14 @@ func wind696Input(c WindCalculation) string {
 	var b strings.Builder
 	b.WriteString(snowWordHeading("1. Общие положения"))
 	intro := "Определяем внешнее ветровое давление"
+	if i.PulseMode == "mean" {
+		intro = "Определяем среднюю составляющую внешнего ветрового давления"
+	}
 	if i.Geometry == "free_wall" {
 		intro = "Определяем ветровую нагрузку на отдельно стоящую стену"
+		if i.PulseMode == "mean" {
+			intro = "Определяем среднюю составляющую ветровой нагрузки на отдельно стоящую стену"
+		}
 	}
 	b.WriteString(snowWordParagraph(intro + " по разделу 11 и приложению В СП 20.13330.2016. Внутреннее давление, силы трения и пиковые нагрузки в данном расчёте не рассматриваются. Положительные значения соответствуют давлению на поверхность, отрицательные — отсосу. Расчёт ведём без промежуточного округления; в отчёте величины приведены до трёх знаков после запятой, углы — до одного."))
 	if i.DisplayUnit == "kgf" {
@@ -441,12 +459,10 @@ func wind696Coefficients(v WindVariant, roof bool, alt string, pulse bool, full 
 		symbol = "cₓ"
 	}
 	b.WriteString(snowWordParagraph("Аэродинамические коэффициенты " + symbol + ": " + src + " СП 20.13330.2016."))
-	if roof && full {
+	if roof && full && alt == "1" {
 		b.WriteString(snowWordParagraph("Коэффициенты cₑ определяем по углу β и соответствующему знаковому варианту таблицы; промежуточные значения — линейной интерполяцией. Размеры участков кровли приведены в горизонтальной проекции."))
 	}
-	if pulse {
-		b.WriteString(snowWordParagraph("Коэффициент пространственной корреляции ν определяем по таблице 11.6 по размерам расчётной поверхности ρ и χ (таблица 11.7). В принятой зональной методике для боковых стен здания (зоны A/B/C) принимаем ρ = 0,4 длины зоны, для торцевых стен D/E и отдельно стоящей стены — прежний размер зоны; χ — общая высота. Для кровли сохраняем размеры одного участка в плане. Расчёт пульсаций для отдельного элемента требует уточнения расчётной поверхности."))
-	}
+
 	wind696Table(&b, title+" и коэффициенты", h, w, wind696ZoneRows(v, roof, alt, pulse))
 	return b.String()
 }
@@ -483,8 +499,8 @@ func wind696Heights(c WindCalculation) string {
 		rows = append(rows, row)
 	}
 	var b strings.Builder
-	if c.Input.KMode != "formula" {
-		b.WriteString(snowWordParagraph("Стрелка в таблице обозначает линейное изменение между границами указанного участка."))
+	if wind06911RowsHaveArrow(rows) {
+		b.WriteString(snowWordParagraph("Стрелка в таблице коэффициентов обозначает линейное изменение между границами участка."))
 	}
 	wind696Table(&b, "Эквивалентные высоты и коэффициенты", h, w, rows)
 	return b.String()
@@ -515,16 +531,13 @@ func wind696Substitution(c WindCalculation) string {
 	}
 	return b.String()
 }
-func wind696Warnings(c WindCalculation) string {
+func wind696Warnings(c WindCalculation, full bool) string {
 	var b strings.Builder
-	if c.Input.PulseMode == "mean" {
-		b.WriteString(snowWordParagraph("Пульсационная составляющая в данном расчёте не учитывается. Необходимость её учёта проверяется по п. 11.1.8 СП 20.13330.2016."))
-	} else if c.Input.PulseMode == "nonresonant" {
-		b.WriteString(snowWordParagraph("Применимость формулы (11.5) необходимо подтвердить условиями п. 11.1.8 СП 20.13330.2016."))
+	b.WriteString(snowWordParagraph(wind06911Applicability(c, full)))
+	if c.Input.PulseMode != "mean" {
+		b.WriteString(snowWordParagraph(wind06911Correlation(c, full)))
 	}
-	if len(c.Variants) > 0 && c.Input.RoofRise > 0 && c.Input.PulseMode != "mean" {
-		b.WriteString(snowWordParagraph("Для наклонной кровли необходимо проверить применимость размеров корреляции по горизонтальной проекции (таблица 11.7)."))
-	}
+
 	seen := map[string]bool{}
 	check := func(r WindResult) {
 		for _, s := range r.Warnings {
@@ -586,8 +599,13 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 		root = "4"
 	}
 	b.WriteString(snowWordHeading(root + ". Результаты расчёта"))
-	b.WriteString(wind696Warnings(c))
-	b.WriteString(snowWordParagraph("В таблицах результатов одинаковые значения приведены на интервалах высот; стрелка обозначает линейное изменение нагрузки. На границах скачка учитываются значения с обеих сторон."))
+	b.WriteString(wind696Warnings(c, full))
+	if note := wind06911PressureNotes(c); note != "" {
+		b.WriteString(snowWordParagraph(note))
+	}
+	if c.Input.Geometry == "building" && c.Input.RoofRise == 0 && len(c.Variants) > 0 {
+		b.WriteString(snowWordParagraph("Для плоского покрытия два направления по сторонам B и L соответствуют расчётным схемам рисунков В.4б и В.4а соответственно, при угле β=0°."))
+	}
 	if len(c.Variants) == 0 {
 		b.WriteString(snowWordParagraph(wind06910AeroExplanation(c.Input)))
 		b.WriteString(snowWordParagraph("Аэродинамический коэффициент " + wind06910AeroSymbol(c.Input) + "=" + wind696Number(c.Result.C) + "."))
@@ -608,6 +626,14 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 	}
 	substituted := false
 	for j, v := range c.Variants {
+		if c.Input.Geometry == "building" && c.Input.RoofRise == 0 {
+			if v.ID == "RIDGE" {
+				v.Name = "Ветер вдоль стороны B"
+			}
+			if v.ID == "CROSS" {
+				v.Name = "Ветер вдоль стороны L"
+			}
+		}
 		section := fmt.Sprintf("%s.%d", root, j+1)
 		b.WriteString(snowWordHeading(section + ". " + v.Name))
 		if v.ID != "W" {
@@ -696,17 +722,18 @@ func windWordGroup(c WindCalculation, title string, imageNum *int, rel *strings.
 			}
 			if len(alts) > 1 {
 				b.WriteString(snowWordParagraph("Знаковые варианты кровельной нагрузки самостоятельны. Каждый прикладывается совместно со стеновыми зонами данного направления; значения разных вариантов не суммируются."))
+				if wind06911HasBoundary(v) {
+					b.WriteString(snowWordParagraph("В пределах ±0,5° от границ 15° и 30° дополнительно проверены полные загружения с коэффициентами на граничном угле. Это принятое инженерное правило, а не требование СП для угла вне нормативного интервала; фактическая геометрия сохранена."))
+				}
 			}
 			for k, alt := range alts {
 				if len(alts) > 1 {
 					b.WriteString(snowWordHeading(fmt.Sprintf("%s.2.%d. Знаковый вариант %s по таблице В.3а", section, k+1, alt)))
 				}
-				for _, z := range v.Zones {
-					if z.Surface == "roof" && z.Alternative == alt && z.Calculation.Input.RoofBoundaryDeg != nil {
-						b.WriteString(snowWordParagraph("Дополнительное загружение: фактический угол " + windWordFmt(z.Calculation.Input.RoofPitchDeg, 1) + "°, коэффициенты cₑ определены для граничного угла " + windWordFmt(*z.Calculation.Input.RoofBoundaryDeg, 1) + "°. Рекомендуется проверить это загружение совместно со стеновыми зонами; фактическая геометрия сохранена."))
-						break
-					}
+				if len(alts) > 1 || wind06911HasBoundary(v) {
+					b.WriteString(snowWordParagraph(wind06911VariantText(v, alt, alts[:k])))
 				}
+
 				b.WriteString(wind696Coefficients(v, true, alt, c.Input.PulseMode != "mean", full))
 				b.WriteString(wind698RoofResults(v, alt))
 			}

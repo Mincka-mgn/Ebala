@@ -455,21 +455,29 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	}
 	views := snow693NumberViews(s, snowReportViews(s))
 
+	vaultMirror := snow06911VaultMirror(s, views)
 	views, compactMasks := snowCompactReport(s, views)
 	if note := snowPairSameLevelNote(s); note != "" {
 		b.WriteString(snowWordParagraph(note))
 	}
-	if note := snowStandardPairNote(s); note != "" {
+	if snowB7Applied(s) {
+		if snow06911HasB7b(s) {
+			b.WriteString(snowWordParagraph("Местный занос Б.7б — самостоятельная схема."))
+		}
+	} else if note := snowStandardPairNote(s); note != "" {
 		b.WriteString(snowWordParagraph(note))
+	}
+	if snow06911HasBoundary(s) {
+		b.WriteString(snowWordParagraph("В пределах ±0,5° от нормативной границы дополнительно проверены не перекрытые исходными эпюрами загружения на точном граничном угле. Это принятое инженерное правило. Загружения самостоятельны; фактическая геометрия и исходные загружения сохранены. Для оценки работы конструкций рекомендуется проверить каждое из этих загружений."))
 	}
 	intro := ""
 	if s.Shape == "skylight" || (s.RightRoof != nil && s.RightRoof.Shape == "skylight") || s.RoofAssembly != nil && len(views) > 0 && len(views[0].Zones) > 0 {
 		if !snowB7Applied(s) {
-			intro += " Зоны A, B, C одного загружения действуют одновременно."
+			intro += " Зоны A, B, C одного загружения действуют одновременно. Ширина зоны A — 1,5 м по длине здания."
 		}
 	}
-	if s.Shape == "vault" {
-		intro += " Зеркальная схема учтена в расчётном наборе и должна быть проверена с противоположной стороны; повторная эпюра в отчёте опущена."
+	if vaultMirror != "" {
+		intro += " " + vaultMirror
 	}
 	if snowHasStepGroups(s) && s.RightRoof != nil && s.RightRoof.Shape != "none" && s.RoofAssembly == nil {
 		intro += " " + snowPairReportNote0664
@@ -484,7 +492,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 		b.WriteString(snowWordHeading(resultSection + ". Результаты расчёта"))
 	}
 	if brief && (s.Shape == "cone" || s.Shape == "dome") {
-		b.WriteString(snowWordParagraph("Для полного симметричного загружения ce=" + word68Number(snowRoundFullCE(s), 3) + "; для остальных загружений ce=1."))
+		if note := snow06911RoundCEText(s); note != "" {
+			b.WriteString(snowWordParagraph(note))
+		}
 	}
 	coneBaseRef := ""
 	seenTrace := map[string]bool{}
@@ -515,9 +525,10 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			}
 		}
 		if v.Note != "" {
-			note := snow692Text(v.Note)
-			note = strings.ReplaceAll(note, "Продольные зоны A, B, C действуют одновременно.", "")
-			note = strings.ReplaceAll(note, "Зоны A, B и C действуют одновременно; зона A имеет ширину 1,5 м по длине здания.", "")
+			note := snow06911Note(s, snow692Text(v.Note))
+			if s.Shape == "vault" && (s.RightRoof == nil || s.RightRoof.Shape == "none") {
+				note = strings.ReplaceAll(note, snow06911VaultMirrorPhrase, "")
+			}
 			if !brief && len(v.Cases) > 0 && snow68B1(snowCaseCalc(s, v.Cases[0]), v.Cases[0]) {
 				for _, c := range v.Cases {
 					note = strings.ReplaceAll(note, "Основание: "+snowNormReference(c.Source)+".", "")
@@ -529,7 +540,8 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 		}
 		for j, c := range v.Cases {
 			// Older saved cases may still refer to the disabled workbook export.
-			c.Note = snow692Text(c.Note)
+			c.Note = snow06911CaseNote(s, c)
+			c.Note = snow06911Note(s, snow692Text(c.Note))
 			c.Note = strings.ReplaceAll(c.Note, "Полное распределение приведено в отдельной полярной таблице Excel.", "Характерные значения приведены в полярной таблице.")
 			c.Note = strings.ReplaceAll(c.Note, "полная таблица по полярным координатам в Excel.", "характерные значения по полярным координатам приведены в таблице.")
 			c.Note = strings.ReplaceAll(c.Note, "таблицы Word и Excel содержат полярную сетку.", "в таблице приведены характерные точки расчётной полярной сетки.")
@@ -621,7 +633,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			caption := "Эпюра снеговой нагрузки для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)
 			if len(c.PlanRegions) > 0 {
 				caption = "План снеговой нагрузки для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)
-				b.WriteString(snowWordParagraph(snow692Text(c.Note)))
+				if !brief && strings.TrimSpace(c.Note) != "" {
+					b.WriteString(snowWordParagraph(snow692Text(c.Note)))
+				}
 			}
 			if len(c.Cross) > 0 {
 				caption = "Продольная эпюра для " + strings.Replace(snow693LoadNumber(v.Title), "Загружение", "загружения", 1)

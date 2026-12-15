@@ -419,6 +419,8 @@ func snow692CompactSingle(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, str
 	partial := func(v SnowLoadView) bool { return strings.Contains(strings.ToLower(v.Title), "частичн") }
 	var rows [][]string
 	var out []SnowLoadView
+	mirrorRules := map[string][]string{}
+	var ruleOrder []string
 	for _, v := range views {
 		found := false
 		if partial(v) && (len(v.Cases) == 0 || len(v.Cases[0].Boundary) == 0) {
@@ -439,9 +441,16 @@ func snow692CompactSingle(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, str
 						loaded = append(loaded, a)
 					}
 				}
-				note := snow692Text(v.Note)
-				note = strings.ReplaceAll(note, "Продольные зоны A, B, C действуют одновременно.", "")
-				note = strings.ReplaceAll(note, "Зоны A, B и C действуют одновременно; зона A имеет ширину 1,5 м по длине здания.", "")
+				note := snow06911Note(s, snow692Text(v.Note))
+				for _, rule := range snow06911MirrorRules {
+					if strings.Contains(note, rule) {
+						if _, ok := mirrorRules[rule]; !ok {
+							ruleOrder = append(ruleOrder, rule)
+						}
+						mirrorRules[rule] = append(mirrorRules[rule], snow693LoadNumber(v.Title))
+						note = strings.ReplaceAll(note, rule, "")
+					}
+				}
 				name := snow692Title(v.Title)
 				if short, _, ok := strings.Cut(name, " — исходный вариант "); ok {
 					name = short
@@ -463,6 +472,18 @@ func snow692CompactSingle(s SnowCalc, views []SnowLoadView) ([]SnowLoadView, str
 		return out, ""
 	}
 	note := snowWordParagraph("На нагруженных участках сохраняются ординаты исходной эпюры, на остальных μ=0.")
+	for _, rule := range ruleOrder {
+		if s.Shape == "vault" && rule == snow06911VaultMirrorPhrase {
+			// The common rule for nonuniform and half-vault loading is before the group.
+			continue
+		}
+		labels := mirrorRules[rule]
+		ids := make([]string, len(labels))
+		for k, label := range labels {
+			ids[k] = strings.TrimPrefix(label, "Загружение ")
+		}
+		note += snowWordParagraph("Загружения " + strings.Join(ids, ", ") + ": " + rule)
+	}
 	return out, note + snow68Table("Частичные загружения по исходным эпюрам", []string{"Загружение", "Исходная эпюра", "Нагружено, м", "Не нагружено, м"}, rows, []int{3000, 3000, 1750, 1750})
 }
 
