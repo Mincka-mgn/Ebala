@@ -109,7 +109,7 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 	b.WriteString(pBold("РАССТАНОВКА МОСТОВЫХ КРАНОВ. ОПАСНЫЕ ПОЛОЖЕНИЯ КОЛЁСНЫХ НАГРУЗОК"))
 	var spans []string
 	for _, x := range r.SpansMM {
-		spans = append(spans, tempRU(x/1000, 3))
+		spans = append(spans, word68Number(x/1000, 3))
 	}
 	b.WriteString(pText("Подкрановая балка: " + strconv.Itoa(len(r.SpansMM)) + " пролёт(ов); длины: " + strings.Join(spans, "; ") + " м."))
 	b.WriteString(pText("Расчётная схема: неразрезная балка, вертикальные перемещения опор запрещены, повороты свободны; EI одинаковое по пролётам."))
@@ -119,7 +119,7 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 			b.WriteString(`<w:p><w:r><w:br w:type="page"/></w:r></w:p>`)
 		}
 		b.WriteString(pBold(fmt.Sprintf("%d. %s", i+1, c.Name)))
-		b.WriteString(pText("Экстремальное усилие: " + tempRU(c.Value, 3) + " " + c.Units + ". Сечение x=" + tempRU(c.SectionMM, 1) + " мм."))
+		b.WriteString(pText("Экстремальное усилие: " + word68Number(c.Value, 3) + " " + c.Units + ". Сечение x=" + word68Number(c.SectionMM, 1) + " мм."))
 		picture, err := craneCasePNG(r.SpansMM, c)
 		if err != nil {
 			return err
@@ -141,7 +141,7 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 			if p.XMM < 0 || p.XMM > length {
 				pos = "Вне пролётов"
 			}
-			b.WriteString(craneWordRow([]string{strconv.Itoa(j + 1), p.Crane, tempRU(p.XMM, 1), tempRU(p.PKN, 3), pos}, widths))
+			b.WriteString(craneWordRow([]string{strconv.Itoa(j + 1), p.Crane, word68Number(p.XMM, 1), word68Number(p.PKN, 3), pos}, widths))
 		}
 		b.WriteString(`</w:tbl>`)
 

@@ -1,7 +1,23 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.13",
+    "reviewed_for":  "0.69.14",
     "files":  [
+                  {
+                      "file":  "audit_06914_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "719A32ADE1CE36B768150760E2CE9459F1E0BD5EF68C25CDC203E167E61BC70D",
+                      "tests":  [
+                                    {
+                                        "name":  "Test06914IceWordModes",
+                                        "return_when":  "О-09: режимы, применимые ветви и подстановки гололёда."
+                                    },
+                                    {
+                                        "name":  "Test06914WordPresentation",
+                                        "return_when":  "О-10–О-12: десятичная запись, заголовки и коэффициенты АК."
+                                    }
+                                ]
+                  },
                   {
                       "file":  "audit_06913_test.go",
                       "build_tag":  "",

@@ -117,12 +117,12 @@ func ExportWeightWordMode(w WeightCalc, path string, mode wordReportMode) error 
 			thick = decimalInput(r.Thickness, 2)
 			den = decimalInput(r.Density, 2)
 		}
-		add(r.Name, thick, den, decimalInput(r.NormKgf(), 1), decimalInput(r.Gamma, 4), decimalInput(r.NormKgf()*r.Gamma, 1))
+		add(r.Name, thick, den, decimalInput(r.NormKgf(), 1), word68Number(r.Gamma, 3), decimalInput(r.NormKgf()*r.Gamma, 1))
 	}
 	add("ИТОГО", "", "", decimalInput(gn, 1), "", decimalInput(gr, 1))
 	b.WriteString(`</w:tbl>`)
-	b.WriteString(pText("Нормативная нагрузка: " + decimalInput(gn, 1) + " кгс/м² = " + decimalInput(kgfM2ToKpa(gn), 4) + " кПа."))
-	b.WriteString(pText("Расчётная нагрузка: " + decimalInput(gr, 1) + " кгс/м² = " + decimalInput(kgfM2ToKpa(gr), 4) + " кПа."))
+	b.WriteString(pText("Нормативная нагрузка: " + decimalInput(gn, 1) + " кгс/м² = " + word68Number(kgfM2ToKpa(gn), 3) + " кПа."))
+	b.WriteString(pText("Расчётная нагрузка: " + decimalInput(gr, 1) + " кгс/м² = " + word68Number(kgfM2ToKpa(gr), 3) + " кПа."))
 	if gn > 0 {
 		b.WriteString(pBold("Общий коэффициент надёжности по нагрузке γf,экв = " + decimalInput(eq, 3)))
 	} else {

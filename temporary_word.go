@@ -61,24 +61,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 	imageCount := 0
 	var rel strings.Builder
 	entries := map[string]string{}
-	b.WriteString(pBold(func() string {
-		if len(r.SiteLines)+len(r.WeightRows) > 0 {
-			return "ОБЩАЯ ВЕДОМОСТЬ НАГРУЗОК"
-		}
-		if r.Snow != nil && r.Ice == nil && len(regular)+len(transport)+len(cranes) == 0 {
-			return "РАСЧЁТ СНЕГОВЫХ НАГРУЗОК"
-		}
-		if r.Ice != nil && r.Snow == nil && len(regular)+len(transport)+len(cranes) == 0 {
-			return "РАСЧЁТ ГОЛОЛЁДНЫХ НАГРУЗОК"
-		}
-		if len(r.Winds) > 0 {
-			if r.Snow == nil && r.Ice == nil && len(r.Snows)+len(r.Ices)+len(regular)+len(transport)+len(cranes)+len(r.CraneGroups) == 0 {
-				return "РАСЧЁТ ВЕТРОВЫХ НАГРУЗОК"
-			}
-			return "ОБЩАЯ ВЕДОМОСТЬ НАГРУЗОК"
-		}
-		return "ВРЕМЕННЫЕ И ТРАНСПОРТНЫЕ НАГРУЗКИ"
-	}()))
+	b.WriteString(pBold(word06914Title(r, len(regular), len(transport), len(cranes))))
 	if r.Project != "" {
 		b.WriteString(pText("Объект: " + r.Project))
 	}
@@ -101,9 +84,9 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 			for i, x := range group.Rows {
 				norm += x.Norm
 				design += x.Design
-				b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), x.Name, tempUnitPair(x.Norm, "кПа"), tempRU(x.Gamma, 3), tempUnitPair(x.Design, "кПа")}, widths))
+				b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), x.Name, word06914UnitPair(x.Norm, "кПа"), word68Number(x.Gamma, 3), word06914UnitPair(x.Design, "кПа")}, widths))
 			}
-			b.WriteString(tempTableRow([]string{"", "ИТОГО", tempUnitPair(norm, "кПа"), "", tempUnitPair(design, "кПа")}, widths))
+			b.WriteString(tempTableRow([]string{"", "ИТОГО", word06914UnitPair(norm, "кПа"), "", word06914UnitPair(design, "кПа")}, widths))
 			b.WriteString(`</w:tbl>`)
 		}
 	}
@@ -166,10 +149,10 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 			unit := tempNumberText(s.Params["unit"])
 			norm, calc := "По заданию", "По заданию"
 			if def, ok := s.Params["is_defined"].(bool); !ok || def {
-				norm = tempUnitPair(tempNumber(s, "normative_reduced"), unit)
-				calc = tempUnitPair(tempNumber(s, "design_reduced"), unit)
+				norm = word06914UnitPair(tempNumber(s, "normative_reduced"), unit)
+				calc = word06914UnitPair(tempNumber(s, "design_reduced"), unit)
 			}
-			b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), s.Title, norm, tempRU(tempNumber(s, "gamma_f"), 2), calc, tempReadableSource(s.Source)}, width))
+			b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), s.Title, norm, word68Number(tempNumber(s, "gamma_f"), 2), calc, tempReadableSource(s.Source)}, width))
 		}
 		b.WriteString(`</w:tbl>`)
 	}
@@ -181,7 +164,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		b.WriteString(tempTableStart(width))
 		b.WriteString(tempTableHeaderRow([]string{"№", "Наименование", "Общие данные", "Нормативные", "γf", "Расчётные"}, width))
 		for i, s := range transport {
-			detail, n, g, c := tempTransportFields(s)
+			detail, n, g, c := word06914Transport(s)
 			b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), s.Title, detail, n, g, c}, width))
 		}
 		b.WriteString(`</w:tbl>`)
@@ -193,7 +176,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		b.WriteString(pBold("Мостовые краны. Колёсная схема"))
 		hasDistances := false
 		for _, s := range cranes {
-			if tempSteps(s) != "" {
+			if word06914Steps(s) != "" {
 				hasDistances = true
 			}
 		}
@@ -207,9 +190,9 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		b.WriteString(tempTableStart(widths))
 		b.WriteString(tempTableHeaderRow(names, widths))
 		for i, s := range cranes {
-			row := []string{fmt.Sprint(i + 1), s.Title, tempCraneKind(s), fmt.Sprint(len(s.Wheels)), tempForcesBoth(s), tempReadableSource(s.Source)}
+			row := []string{fmt.Sprint(i + 1), s.Title, tempCraneKind(s), fmt.Sprint(len(s.Wheels)), word06914Forces(s), tempReadableSource(s.Source)}
 			if hasDistances {
-				row = []string{fmt.Sprint(i + 1), s.Title, tempCraneKind(s), fmt.Sprint(len(s.Wheels)), tempForcesBoth(s), tempSteps(s), tempReadableSource(s.Source)}
+				row = []string{fmt.Sprint(i + 1), s.Title, tempCraneKind(s), fmt.Sprint(len(s.Wheels)), word06914Forces(s), word06914Steps(s), tempReadableSource(s.Source)}
 			}
 			b.WriteString(tempTableRow(row, widths))
 		}
@@ -223,7 +206,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		b.WriteString(tempTableStart(widths))
 		b.WriteString(tempTableHeaderRow([]string{"№", "Кран", "Тип", "Нагрузки на колёса", "Расстояния, мм"}, widths))
 		for i, c := range group.Cranes {
-			b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), c.Title, tempCraneKind(c), tempForcesBoth(c), tempSteps(c)}, widths))
+			b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), c.Title, tempCraneKind(c), word06914Forces(c), word06914Steps(c)}, widths))
 		}
 		b.WriteString(`</w:tbl>`)
 		for _, place := range group.Placements {
@@ -234,13 +217,13 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 			b.WriteString(tempTableStart(widths2))
 			b.WriteString(tempTableHeaderRow([]string{"№", "Опасное положение", "Значение", "Сечение, мм"}, widths2))
 			for i, c := range place.Result.Cases {
-				b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), c.Name, tempRU(c.Value, 3) + " " + c.Units, tempRU(c.SectionMM, 1)}, widths2))
+				b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), c.Name, word68Number(c.Value, 3) + " " + c.Units, word68Number(c.SectionMM, 1)}, widths2))
 			}
 			b.WriteString(`</w:tbl>`)
 			for fig, c := range place.Result.Cases {
 				positions := []string{}
 				for _, wheel := range c.Points {
-					positions = append(positions, fmt.Sprintf("%s: x=%s мм, P=%s кН", wheel.Crane, tempRU(wheel.XMM, 1), tempRU(wheel.PKN, 2)))
+					positions = append(positions, fmt.Sprintf("%s: x=%s мм, P=%s кН", wheel.Crane, word68Number(wheel.XMM, 1), word68Number(wheel.PKN, 3)))
 				}
 				b.WriteString(word06913Keep(pText(c.Name + ": " + strings.Join(positions, "; "))))
 				picture, err := craneCasePNG(place.Result.SpansMM, c)

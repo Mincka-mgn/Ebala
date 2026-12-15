@@ -48,11 +48,11 @@ func tempWordTransportAppend(s TempSelection, imageNum *int, rel *strings.Builde
 	widths := []int{4700, 5200}
 	b.WriteString(tempTableStart(widths))
 	for _, r := range d.Rows {
-		b.WriteString(tempTableRow([]string{r[0], r[1]}, widths))
+		b.WriteString(tempTableRow([]string{r[0], word06914Trim(r[1])}, widths))
 	}
 	b.WriteString(`</w:tbl>`)
 	for _, r := range d.Rules {
-		b.WriteString(pText(r))
+		b.WriteString(pText(word06914Trim(r)))
 	}
 	for _, key := range d.Figures {
 		imageBytes, w, h, e := transportImageData(key)
