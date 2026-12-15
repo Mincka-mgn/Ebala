@@ -139,6 +139,9 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 		}
 	}
 	b.WriteString(snowWordTable("Исходные данные", []string{"Характеристика", "Значение", "Нормативное основание"}, inputs, []int{3250, 2100, 4150}))
+	if s.HeightStart < 5 {
+		b.WriteString(snowWordParagraph("Для высот от 0 до 5 м коэффициент k для гололёдной нагрузки принят равным 0,8 по значению на отметке 5 м (таблица 12.3 СП 20.13330.2016). Применение этого значения ниже 5 м — принятое инженерное допущение; фактические высоты не изменяются."))
+	}
 	b.WriteString(snowWordHeading("Принятые обозначения"))
 	for _, definition := range [][2]string{
 		{"h", "высота расположения элемента над поверхностью земли, м."},

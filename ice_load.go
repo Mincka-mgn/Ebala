@@ -111,8 +111,8 @@ func (s IceLoadCalc) Validate() error {
 			return fmt.Errorf("Некорректные числовые параметры")
 		}
 	}
-	if s.HeightStart < 5 || s.HeightEnd < s.HeightStart || s.HeightEnd > 400 || s.HeightStep <= 0 {
-		return fmt.Errorf("Высоты по разделу 12: от 5 до 400 м, шаг больше нуля. Ниже 5 м и выше 400 м методика не реализована без специальных данных")
+	if s.HeightStart < 0 || s.HeightEnd < s.HeightStart || s.HeightEnd > 400 || s.HeightStep <= 0 {
+		return fmt.Errorf("Высоты: от 0 до 400 м, шаг больше нуля. Выше 400 м методика не реализована без специальных данных")
 	}
 	if s.HeightStep > .0001 && (s.HeightEnd-s.HeightStart)/s.HeightStep > 300 {
 		return fmt.Errorf("Для эпюры слишком малый шаг: более 300 отсчётов")
@@ -162,7 +162,10 @@ func (s IceLoadCalc) atHeight(h float64) (IceLoadPoint, error) {
 	b := s.BaseMM
 	k := 1.0
 	basis := "Таблица 12.3, линейная интерполяция"
-	if h <= 100 {
+	if h < 5 {
+		k = iceHeightK(5)
+		basis = "Таблица 12.3: для высоты менее 5 м принято k на отметке 5 м"
+	} else if h <= 100 {
 		k = iceHeightK(h)
 	} else if h < 200 {
 		high, e := s.highTable()

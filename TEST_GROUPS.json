@@ -1,14 +1,33 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.8",
+    "reviewed_for":  "0.69.9",
     "files":  [
+                  {
+                      "file":  "audit_0699_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "45A71BA563E81DC0E2B98A55C9E814F865A69077F918AD851BC92A86CA0F9143",
+                      "tests":  [
+                                    {
+                                        "name":  "Test0699WindSideCorrelation",
+                                        "return_when":  "Н-В-01: независимая таблица 11.6, обе ориентации стен, проверка 11.5 и контрольного давления."
+                                    },
+                                    {
+                                        "name":  "Test0699IceBelowFive",
+                                        "return_when":  "ГЛ-01: фактические отметки 0, 2,5, 5 и 20 м, три формы и независимые нагрузки."
+                                    }
+                                ]
+                  },
                   {
                       "file":  "word_spacing_0698_test.go",
                       "build_tag":  "",
                       "group":  "active",
                       "sha256":  "AA999EE1A5A53CFF49BC939E687DB9B3F5D7F6DE8A2835DA2BEB208171B216F5",
                       "tests":  [
-                                    {"name": "Test0698WordSpacing", "return_when": "Обязательная проверка интервалов Word и пояснения эквивалентной высоты."}
+                                    {
+                                        "name":  "Test0698WordSpacing",
+                                        "return_when":  "Обязательная проверка интервалов Word и пояснения эквивалентной высоты."
+                                    }
                                 ]
                   },
                   {
@@ -17,10 +36,22 @@
                       "group":  "active",
                       "sha256":  "2F7BCC82B97950BC540C99732092B16E2F820306C07B632DEB7D8AD8E660CC35",
                       "tests":  [
-                                    {"name": "Test0691DetailedSnowReports", "return_when": "Обязательная проверка развёрнутых снеговых отчётов."},
-                                    {"name": "Test0692ReportAudit", "return_when": "Обязательная проверка исправлений аудита 0.69.1."},
-                                    {"name": "Test0694BoundaryLoads", "return_when": "Boundary loading regression."},
-                                    {"name": "Test0694SignedAndReports", "return_when": "Signed slopes and boundary Word regression."}
+                                    {
+                                        "name":  "Test0691DetailedSnowReports",
+                                        "return_when":  "Обязательная проверка развёрнутых снеговых отчётов."
+                                    },
+                                    {
+                                        "name":  "Test0692ReportAudit",
+                                        "return_when":  "Обязательная проверка исправлений аудита 0.69.1."
+                                    },
+                                    {
+                                        "name":  "Test0694BoundaryLoads",
+                                        "return_when":  "Boundary loading regression."
+                                    },
+                                    {
+                                        "name":  "Test0694SignedAndReports",
+                                        "return_when":  "Signed slopes and boundary Word regression."
+                                    }
                                 ]
                   },
                   {
@@ -29,8 +60,14 @@
                       "group":  "active",
                       "sha256":  "03D2940C8B7DFC211240963BE3BAB2000C97F45E74C7E7C59CCC6B90BAD39B75",
                       "tests":  [
-                                    {"name": "Test068CommonPairWordSummary", "return_when": "Обязательный штатный прогон Windows."},
-                                    {"name": "Test068SnowNativeInputsAndLayout", "return_when": "Обязательный штатный прогон Windows."}
+                                    {
+                                        "name":  "Test068CommonPairWordSummary",
+                                        "return_when":  "Обязательный штатный прогон Windows."
+                                    },
+                                    {
+                                        "name":  "Test068SnowNativeInputsAndLayout",
+                                        "return_when":  "Обязательный штатный прогон Windows."
+                                    }
                                 ]
                   },
                   {
@@ -39,9 +76,18 @@
                       "group":  "active",
                       "sha256":  "F621873306A57508BA609E1B1287BE2183DF0ED3D45CAB872C92944840E6CB0F",
                       "tests":  [
-                                    {"name": "Test068FinalPairMath", "return_when": "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."},
-                                    {"name": "Test068FinalB7", "return_when": "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."},
-                                    {"name": "Test068FinalOptionAndAPI", "return_when": "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."}
+                                    {
+                                        "name":  "Test068FinalPairMath",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "Test068FinalB7",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    },
+                                    {
+                                        "name":  "Test068FinalOptionAndAPI",
+                                        "return_when":  "Обязательный штатный прогон (с учётом тега ebala_dev/windows)."
+                                    }
                                 ]
                   },
                   {
@@ -1177,7 +1223,7 @@
                       "file":  "ice_load_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "D51C9696BD78A8F1A56311575F708DB6D07151B57AD61BD95D65C663CC96132C",
+                      "sha256":  "51BBBC0DB7B4DE3026E69204C9049EF6B11F0E603721300FDDA1A399823CDD54",
                       "tests":  [
                                     {
                                         "name":  "Test038IceNormativeSection12",

@@ -60,7 +60,7 @@ func Test038IceLimitations(t *testing.T) {
 		{"I", "ordinary", false, 3, 10, 10, "", "только нижнюю"},
 		{"V", "ordinary", false, 20, 10, 10, "", "только нижнюю"},
 		{"II", "ordinary", false, 4, 10, 10, "", "ниже минимального"},
-		{"II", "ordinary", false, 5, 4, 10, "", "Высоты"},
+		{"II", "ordinary", false, 5, -0.1, 10, "", "Высоты"},
 		{"II", "ordinary", false, 5, 401, 10, "", "Высоты"},
 		{"II", "ordinary", false, 5, 10, 71, "", "диаметров"},
 		{"II", "special", false, 5, 300, 10, "", "обследований"},

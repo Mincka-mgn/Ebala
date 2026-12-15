@@ -120,7 +120,12 @@ func windBuildingVariant(base WindInput, id, name string, along, across float64,
 		if reverse && s.code != "D" && s.code != "E" {
 			start, end = along-s.end, along-s.start
 		}
-		zone, err := windZoneDefinition(in, s.code, s.name, start, end, s.width)
+		rho := s.width
+		if s.code == "A" || s.code == "B" || s.code == "C" {
+			// SP 20.13330.2016, table 11.7: side wall plane zOx, rho=0.4a.
+			rho *= 0.4
+		}
+		zone, err := windZoneDefinition(in, s.code, s.name, start, end, rho)
 		longitudinal := (id == "RIDGE" && s.code != "D" && s.code != "E") || (id == "CROSS" && (s.code == "D" || s.code == "E"))
 		if err == nil && longitudinal && base.RoofRise > 0 && base.RoofRise < base.Height {
 			// Equivalent height still uses the total building height H.

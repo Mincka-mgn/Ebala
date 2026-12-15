@@ -1092,6 +1092,8 @@ func tempAction(id int) bool {
 			report.WeightInputs = selection.WeightInputs
 			report.SnowTitles = selection.SnowTitles
 			report.IceTitles = selection.IceTitles
+			report.Winds = selection.Winds
+			report.WindTitles = selection.WindTitles
 			report.CraneGroups = selection.CraneGroups
 			report.Sections = selection.Sections
 		} else {
@@ -1144,7 +1146,7 @@ func tempAction(id int) bool {
 			}
 			report.Sections = append(report.Sections, section)
 		}
-		if len(report.Sections)+len(report.WeightRows)+len(report.SiteLines)+len(report.Snows)+len(report.Ices) == 0 && report.Snow == nil && report.Ice == nil {
+		if len(report.Sections)+len(report.WeightRows)+len(report.SiteLines)+len(report.Snows)+len(report.Ices)+len(report.Winds) == 0 && report.Snow == nil && report.Ice == nil {
 			message("Ведомость пуста. Добавьте хотя бы одну нагрузку.", true)
 			return true
 		}
