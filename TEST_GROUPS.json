@@ -1,7 +1,19 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.12",
+    "reviewed_for":  "0.69.13",
     "files":  [
+                  {
+                      "file":  "audit_06913_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "8BE8BF3946374D461BEBBE32E14AF592725F100A46FDFAE5CD9F8DB40F80B1F8",
+                      "tests":  [
+                                    {
+                                        "name":  "Test06913WordFormatting",
+                                        "return_when":  "О-01–О-08: подписи, цепочки, 14 положений, нумерация Word."
+                                    }
+                                ]
+                  },
                   {
                       "file":  "audit_06912_test.go",
                       "build_tag":  "",

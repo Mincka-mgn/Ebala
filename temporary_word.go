@@ -94,6 +94,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		widths := []int{430, 4400, 2200, 1000, 2200}
 		for _, group := range weightReportBlocks(r) {
 			b.WriteString(pBold(group.Title))
+			b.WriteString(word06913TableTitle(1, "Собственный вес конструкции"))
 			b.WriteString(tempTableStart(widths))
 			b.WriteString(tempTableHeaderRow([]string{"№", "Наименование", "Нормативная", "γf", "Расчётная"}, widths))
 			norm, design := 0.0, 0.0
@@ -157,6 +158,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 	}
 	if len(regular) > 0 {
 		b.WriteString(pBold("Временные нагрузки (СП 20.13330.2016)"))
+		b.WriteString(word06913TableTitle(1, "Временные нагрузки"))
 		width := []int{380, 2900, 2030, 900, 2030, 1600}
 		b.WriteString(tempTableStart(width))
 		b.WriteString(tempTableHeaderRow([]string{"№", "Наименование", "Нормативная", "γf", "Расчётная", "Основание"}, width))
@@ -173,6 +175,8 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 	}
 	if len(transport) > 0 {
 		b.WriteString(pBold("Транспортные нагрузки (СП 35.13330.2011)"))
+		transportTable, transportFigure := 1, 0
+		b.WriteString(word06913TableTitle(transportTable, "Транспортные нагрузки"))
 		width := []int{320, 1830, 1850, 2450, 1080, 2450}
 		b.WriteString(tempTableStart(width))
 		b.WriteString(tempTableHeaderRow([]string{"№", "Наименование", "Общие данные", "Нормативные", "γf", "Расчётные"}, width))
@@ -182,7 +186,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		}
 		b.WriteString(`</w:tbl>`)
 		for _, s := range transport {
-			b.WriteString(tempWordTransportAppend(s, &imageCount, &rel, entries))
+			b.WriteString(tempWordTransportAppend(s, &imageCount, &rel, entries, &transportTable, &transportFigure))
 		}
 	}
 	if len(cranes) > 0 {
@@ -199,8 +203,9 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 			widths = []int{360, 1650, 1500, 650, 2650, 1750, 1840}
 			names = []string{"№", "Кран", "Тип крана", "Колёс", "Нагрузки, кН (тс)", "Межколёсные расстояния, мм", "Основание"}
 		}
+		b.WriteString(word06913TableTitle(1, "Колёсные нагрузки мостовых кранов"))
 		b.WriteString(tempTableStart(widths))
-		b.WriteString(tempTableRow(names, widths))
+		b.WriteString(tempTableHeaderRow(names, widths))
 		for i, s := range cranes {
 			row := []string{fmt.Sprint(i + 1), s.Title, tempCraneKind(s), fmt.Sprint(len(s.Wheels)), tempForcesBoth(s), tempReadableSource(s.Source)}
 			if hasDistances {
@@ -213,6 +218,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 	// Parent crane set, followed immediately by its own placement schemes.
 	for _, group := range r.CraneGroups {
 		b.WriteString(pBold("Мостовые краны. " + group.Title))
+		b.WriteString(word06913TableTitle(1, "Колёсные нагрузки мостовых кранов"))
 		widths := []int{400, 2400, 2300, 1950, 3200}
 		b.WriteString(tempTableStart(widths))
 		b.WriteString(tempTableHeaderRow([]string{"№", "Кран", "Тип", "Нагрузки на колёса", "Расстояния, мм"}, widths))
@@ -223,6 +229,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 		for _, place := range group.Placements {
 			b.WriteString(pBold("Расстановка: " + place.Title))
 			b.WriteString(pText("Пролёты балок: " + place.SpansText + " м"))
+			b.WriteString(word06913TableTitle(1, "Опасные положения колёсных нагрузок"))
 			widths2 := []int{540, 5100, 2100, 1800}
 			b.WriteString(tempTableStart(widths2))
 			b.WriteString(tempTableHeaderRow([]string{"№", "Опасное положение", "Значение", "Сечение, мм"}, widths2))
@@ -230,12 +237,12 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 				b.WriteString(tempTableRow([]string{fmt.Sprint(i + 1), c.Name, tempRU(c.Value, 3) + " " + c.Units, tempRU(c.SectionMM, 1)}, widths2))
 			}
 			b.WriteString(`</w:tbl>`)
-			for _, c := range place.Result.Cases {
+			for fig, c := range place.Result.Cases {
 				positions := []string{}
 				for _, wheel := range c.Points {
 					positions = append(positions, fmt.Sprintf("%s: x=%s мм, P=%s кН", wheel.Crane, tempRU(wheel.XMM, 1), tempRU(wheel.PKN, 2)))
 				}
-				b.WriteString(pText(c.Name + ": " + strings.Join(positions, "; ")))
+				b.WriteString(word06913Keep(pText(c.Name + ": " + strings.Join(positions, "; "))))
 				picture, err := craneCasePNG(place.Result.SpansMM, c)
 				if err != nil {
 					return err
@@ -245,7 +252,7 @@ func exportTempWordMode(r TempReport, path string, mode wordReportMode) error {
 				path := fmt.Sprintf("word/media/crane_%d.png", id)
 				entries[path] = string(picture)
 				fmt.Fprintf(&rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/crane_%d.png"/>`, id, id)
-				b.WriteString(tempWordImageInline(id, 1040, 300))
+				b.WriteString(word06913Figure(tempWordImageInline(id, 1040, 300), fig+1, "Опасное положение колёсных нагрузок"))
 			}
 		}
 	}

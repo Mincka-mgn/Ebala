@@ -87,7 +87,7 @@ func craneCasePNG(spans []float64, c CranePlacementCase) ([]byte, error) {
 }
 
 func craneWordRow(values []string, widths []int) string {
-	return strings.Replace(tempTableRow(values, widths), `<w:tr>`, `<w:tr><w:trPr><w:cantSplit/></w:trPr>`, 1)
+	return tempTableRow(values, widths)
 }
 
 func cranePlacementWordImageInline(id int) string {
@@ -127,11 +127,11 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 		id := i + 1
 		entries[fmt.Sprintf("word/media/position_%03d.png", id)] = string(picture)
 		fmt.Fprintf(&rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/position_%03d.png"/>`, id, id)
-		b.WriteString(cranePlacementWordImageInline(id))
-		b.WriteString(pText("Схема " + strconv.Itoa(i+1) + ". Длины стрелок пропорциональны колёсным нагрузкам; размеры на схеме в миллиметрах."))
+		b.WriteString(word06913Figure(cranePlacementWordImageInline(id), i+1, "Длины стрелок пропорциональны колёсным нагрузкам; размеры на схеме в миллиметрах."))
+		b.WriteString(word06913TableTitle(i+1, "Колёсные нагрузки и координаты"))
 		widths := []int{800, 2600, 1800, 1800, 3100}
 		b.WriteString(tempTableStart(widths))
-		b.WriteString(craneWordRow([]string{"№", "Кран", "Координата x, мм", "Pн, кН", "Положение"}, widths))
+		b.WriteString(tempTableHeaderRow([]string{"№", "Кран", "Координата x, мм", "Pн, кН", "Положение"}, widths))
 		length := 0.0
 		for _, L := range r.SpansMM {
 			length += L
@@ -155,7 +155,7 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 	entries["[Content_Types].xml"] = `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`
 	entries["_rels/.rels"] = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`
 	entries["word/_rels/document.xml.rels"] = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` + rel.String() + `</Relationships>`
-	entries["word/document.xml"] = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="780" w:bottom="720" w:left="750" w:right="750"/></w:sectPr></w:body></w:document>`
+	entries["word/document.xml"] = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>`
 	return packageZip(path, entries)
 }
 

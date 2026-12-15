@@ -138,7 +138,7 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 			inputs = append(inputs, []string{"Отношение пульсационной и средней составляющих ветра wp/wm", decimalInput(s.Wind.PulseRatio, 3), sp + ", пункт 11.1.8: " + s.Wind.PulseSource})
 		}
 	}
-	b.WriteString(snowWordTable("Исходные данные", []string{"Характеристика", "Значение", "Нормативное основание"}, inputs, []int{3250, 2100, 4150}))
+	b.WriteString(snow68Table("Исходные данные", []string{"Характеристика", "Значение", "Нормативное основание"}, inputs, []int{3250, 2100, 4150}))
 	if s.HeightStart < 5 {
 		b.WriteString(snowWordParagraph("Для высот от 0 до 5 м коэффициент k для гололёдной нагрузки принят равным 0,8 по значению на отметке 5 м (таблица 12.3 СП 20.13330.2016). Применение этого значения ниже 5 м — принятое инженерное допущение; фактические высоты не изменяются."))
 	}
@@ -184,7 +184,7 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 			decimalInput(pt.Norm, 3), decimalInput(pt.Design, 3),
 		})
 	}
-	b.WriteString(snowWordTable("Результаты расчёта гололёдной нагрузки по высоте", []string{
+	b.WriteString(snow68Table("Результаты расчёта гололёдной нагрузки по высоте", []string{
 		"Высота h, м", "Толщина льда bэф, мм", "Нормативная гололёдная нагрузка, " + s.NormUnit(), "Расчётная гололёдная нагрузка, " + s.NormUnit(),
 	}, rows, []int{1600, 2400, 2750, 2750}))
 	if s.Wind.Enabled {
@@ -195,7 +195,7 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 				decimalInput(pt.WindDesign, 3), decimalInput(pt.WindLeading, 3),
 			})
 		}
-		b.WriteString(snowWordTable("Горизонтальная ветровая нагрузка по высоте", []string{
+		b.WriteString(snow68Table("Горизонтальная ветровая нагрузка по высоте", []string{
 			"Высота h, м", "Нормативная ветровая нагрузка, " + s.NormUnit(),
 			"Расчётный ветер при гололёде, " + s.NormUnit(), "Расчётный ветер без гололёда, " + s.NormUnit(),
 		}, windRows, []int{1700, 2650, 2700, 2450}))
@@ -210,9 +210,13 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 	entries[fmt.Sprintf("word/media/ice_%d.png", id)] = string(pic)
 	fmt.Fprintf(rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/ice_%d.png"/>`, id, id)
 	b.WriteString(strings.Replace(snowWordHeading("Высотные эпюры нагрузок"), "<w:pPr>", "<w:pPr><w:pageBreakBefore/>", 1))
-	b.WriteString(tempWordImageInline(id, 1400, 470))
+	caption := "Распределение гололёдной нагрузки по высоте"
+	if s.Wind.Enabled {
+		caption = "Распределение гололёдной и ветровой нагрузки по высоте"
+	}
+	b.WriteString(word06913Figure(tempWordImageInline(id, 1400, 470), 1, caption))
 
-	return b.String(), nil
+	return snow68NumberBody(b.String()), nil
 }
 
 func ExportIceWord(s IceLoadCalc, path string) error {
