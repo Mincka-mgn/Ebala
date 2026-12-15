@@ -143,21 +143,12 @@ func Test039WordExcelAndDiagramIntegration(t *testing.T) {
 	if e != nil || len(plot) < 1000 {
 		t.Fatalf("diagram %v", e)
 	}
-	for _, needle := range []string{"$B$41", "$B$42", "$B$43", "Гололёд табл.12.3", "Ветер табл.11.1", "J5"} {
-		if !strings.Contains(iceExcelCalcData(out), needle) {
-			t.Errorf("missing excel formula %q", needle)
-		}
-	}
 	dir := t.TempDir()
 	doc := filepath.Join(dir, "Гололёд.docx")
-	book := filepath.Join(dir, "Гололёд.xlsx")
 	if e = ExportIceWord(out, doc); e != nil {
 		t.Fatal(e)
 	}
-	if e = ExportIceExcel(out, book); e != nil {
-		t.Fatal(e)
-	}
-	for _, path := range []string{doc, book} {
+	for _, path := range []string{doc} {
 		z, e := zip.OpenReader(path)
 		if e != nil {
 			t.Fatal(e)
@@ -176,7 +167,7 @@ func Test039WordExcelAndDiagramIntegration(t *testing.T) {
 	}
 	if dest := os.Getenv("EBALA_QA_OUT"); dest != "" {
 		os.MkdirAll(dest, 0755)
-		for _, x := range []struct{ from, to string }{{doc, "ice_wind.docx"}, {book, "ice_wind.xlsx"}} {
+		for _, x := range []struct{ from, to string }{{doc, "ice_wind.docx"}} {
 			data, _ := os.ReadFile(x.from)
 			os.WriteFile(filepath.Join(dest, x.to), data, 0644)
 		}
@@ -203,9 +194,6 @@ func Test039SpecialDensityAndCoatedAerodynamics(t *testing.T) {
 	}
 	near039(t, "special documented density", p.Norm, base.Points[0].Norm*850/900)
 	near039(t, "special coated c", p.WindNorm, base.Points[0].WindNorm*1.6/1.2)
-	if !strings.Contains(iceExcelCalcData(out), "$B$46") {
-		t.Fatal("coated drag coefficient is not in Excel formulas")
-	}
 	s.StudyReference = ""
 	if _, e := IceCompute(s); e == nil {
 		t.Fatal("undocumented modified density was accepted")

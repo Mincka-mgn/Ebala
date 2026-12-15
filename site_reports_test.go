@@ -59,14 +59,10 @@ func TestAreaNotAssignedToEntireRegion(t *testing.T) {
 }
 func TestSiteReportsSeparate(t *testing.T) {
 	for _, s := range []Site{climateFromRecord(pickCity(t, "Казань")), {Region: "Краснодарский край", Place: "Горная площадка", SnowZone: "II", SnowGround: 1, WindZone: "VI", MountainID: "krasnodar_other", ElevationM: 800}} {
-		for _, ext := range []string{"xlsx", "docx"} {
+		for _, ext := range []string{"docx"} {
 			dst := filepath.Join(t.TempDir(), "site."+ext)
 			var e error
-			if ext == "xlsx" {
-				e = ExportSiteExcel(s, dst)
-			} else {
-				e = ExportSiteWord(s, dst)
-			}
+			e = ExportSiteWord(s, dst)
 			if e != nil {
 				t.Fatal(e)
 			}
@@ -96,21 +92,6 @@ func TestSiteReportsSeparate(t *testing.T) {
 			data, _ := os.ReadFile(dst)
 			if len(data) < 1000 {
 				t.Fatal("too small")
-			}
-			if ext == "xlsx" {
-				z, _ := zip.OpenReader(dst)
-				for _, f := range z.File {
-					if f.Name == "xl/worksheets/sheet1.xml" {
-						c, _ := f.Open()
-						raw, _ := os.ReadFile(dst)
-						_ = raw
-						buf := make([]byte, f.UncompressedSize64)
-						n, _ := c.Read(buf)
-						_ = n
-						c.Close()
-					}
-				}
-				z.Close()
 			}
 		}
 	}

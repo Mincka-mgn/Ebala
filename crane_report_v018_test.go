@@ -32,14 +32,10 @@ func Test018ReportPickedCraneHasKindAndDistances(t *testing.T) {
 	r := TempReport{Version: 1, Sections: []TempSelection{s}}
 	dir := t.TempDir()
 	doc := filepath.Join(dir, "test.docx")
-	exc := filepath.Join(dir, "test.xlsx")
 	if e := exportTempWord(r, doc); e != nil {
 		t.Fatal(e)
 	}
-	if e := exportTempExcel(r, exc); e != nil {
-		t.Fatal(e)
-	}
-	for _, p := range []string{doc, exc} {
+	for _, p := range []string{doc} {
 		z, e := zip.OpenReader(p)
 		if e != nil {
 			t.Fatal(e)

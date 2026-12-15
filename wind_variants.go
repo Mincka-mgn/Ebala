@@ -120,7 +120,20 @@ func windBuildingVariant(base WindInput, id, name string, along, across float64,
 		if reverse && s.code != "D" && s.code != "E" {
 			start, end = along-s.end, along-s.start
 		}
-		zone, err := windZoneDefinition(in, s.code, s.name, start, end, s.width)
+		rho := s.width
+		if s.code == "A" || s.code == "B" || s.code == "C" {
+			// SP 20.13330.2016, table 11.7: side wall plane zOx, rho=0.4a.
+			rho *= 0.4
+		}
+		zone, err := windZoneDefinition(in, s.code, s.name, start, end, rho)
+		longitudinal := (id == "RIDGE" && s.code != "D" && s.code != "E") || (id == "CROSS" && (s.code == "D" || s.code == "E"))
+		if err == nil && longitudinal && base.RoofRise > 0 && base.RoofRise < base.Height {
+			// Equivalent height still uses the total building height H.
+			q := zone.Calculation.Input
+			top := base.Height - base.RoofRise
+			// Retain the existing zone-based correlation convention for now.
+			zone.Calculation, err = wind697Profile(q, top)
+		}
 		if err != nil {
 			return WindVariant{}, err
 		}
@@ -190,7 +203,7 @@ func CalculateWindVariants(base WindInput) (WindCalculation, error) {
 	if len(variants) == 0 || len(variants[0].Zones) == 0 {
 		return WindCalculation{}, fmt.Errorf("Нет расчётных зон для заданной геометрии")
 	}
-	if base.Geometry == "building" && base.RoofRise > 0 {
+	if base.Geometry == "building" && base.RoofRise >= 0 {
 		beta, e := windRoofAngles(base)
 		if e != nil {
 			return WindCalculation{}, e
@@ -203,6 +216,12 @@ func CalculateWindVariants(base WindInput) (WindCalculation, error) {
 		if e != nil {
 			return WindCalculation{}, e
 		}
+		// Treat floating-point noise at the exact tabular boundary as equality.
+		for _, a := range []float64{forkMin, forkMax} {
+			if math.Abs(beta-a) < 1e-10 {
+				beta = a
+			}
+		}
 		for vi := range variants {
 			alts := []int{1}
 			if variants[vi].ID == "CROSS" && beta >= forkMin && beta <= forkMax {
@@ -214,6 +233,31 @@ func CalculateWindVariants(base WindInput) (WindCalculation, error) {
 					return WindCalculation{}, e
 				}
 				variants[vi].Zones = append(variants[vi].Zones, zones...)
+			}
+			if variants[vi].ID == "CROSS" {
+				next := len(alts) + 1
+				for _, limit := range []float64{forkMin, forkMax} {
+					if math.Abs(beta-limit) > 0.5000000001 || math.Abs(beta-limit) < 1e-10 {
+						continue
+					}
+					for _, branch := range []int{1, 2} {
+						aux := base
+						limitValue := limit
+						aux.RoofBoundaryDeg = &limitValue
+						q, e := windRoofZones(aux, variants[vi], branch)
+						if e != nil {
+							return WindCalculation{}, e
+						}
+						if wind697Covered(q, variants[vi].Zones) {
+							continue
+						}
+						for j := range q {
+							q[j].Alternative = fmt.Sprint(next)
+						}
+						variants[vi].Zones = append(variants[vi].Zones, q...)
+						next++
+					}
+				}
 			}
 		}
 	}
@@ -305,4 +349,39 @@ func windExpandReports(calculations []WindCalculation, titles []string) ([]WindC
 		names = append(names, n...)
 	}
 	return out, names
+}
+
+// Additional whole roof cases use the factual geometry and evaluate only
+// the aerodynamic coefficients at the nearby normative boundary.
+func wind697Covered(candidate []WindZoneCalculation, existing []WindZoneCalculation) bool {
+	alts := map[string]bool{}
+	for _, z := range existing {
+		if z.Surface == "roof" {
+			alts[z.Alternative] = true
+		}
+	}
+	for a := range alts {
+		ok := true
+		for _, q := range candidate {
+			found := false
+			for _, z := range existing {
+				if z.Surface != "roof" || z.Alternative != a || z.Code != q.Code {
+					continue
+				}
+				x, y := z.Calculation.Result.C, q.Calculation.Result.C
+				// Same sign, with the factual load no smaller in absolute magnitude.
+				if math.Abs(y) < 1e-10 || x*y > 0 && math.Abs(x)+1e-10 >= math.Abs(y) {
+					found = true
+				}
+			}
+			if !found {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			return true
+		}
+	}
+	return false
 }

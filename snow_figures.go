@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 )
 
 // Print-ready figures are embedded into Word and separate Excel worksheets.
@@ -69,8 +68,11 @@ func (f *snowFigure) whiteRect(x1, y1, x2, y2 int) {
 }
 func (f *snowFigure) dim(x1, x2, y int, s string) {
 	f.line(x1, y, x2, y, snowDim)
-	f.line(x1, y-9, x1, y+9, snowDim)
-	f.line(x2, y-9, x2, y+9, snowDim)
+	for _, x := range []int{x1, x2} {
+		for d := -1; d <= 1; d++ {
+			f.line(x-16+d, y+16, x+16+d, y-16, snowInk)
+		}
+	}
 	if x2-x1 > 165 {
 		f.text((x1+x2)/2-snowCaptionWidth(s, 5)/2, y-58, 5, s, snowInk)
 	}
@@ -122,6 +124,9 @@ func firstIntervalMu(c SnowCase) float64 {
 }
 func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 	s = snowCaseCalc(s, c)
+	if len(c.PlanRegions) > 0 {
+		return snowPlanRegionImage(s, c, 1, "кПа")
+	}
 	if s.Shape == "hanging" {
 		return snowHangingCaseImage(s, c, 1, "кПа")
 	}
@@ -284,6 +289,25 @@ func snowImage(s SnowCalc, c SnowCase) ([]byte, error) {
 		}
 	}
 	sort.SliceStable(values, func(i, j int) bool { return values[i].x < values[j].x })
+	if continuous {
+		compact := values[:0]
+		for i, v := range values {
+			if i > 0 && math.Abs(v.mu-values[i-1].mu) < 1e-10 {
+				same := true
+				for _, p := range profile {
+					if p.X > values[i-1].x && p.X < v.x && math.Abs(p.Mu-v.mu) > 1e-10 {
+						same = false
+						break
+					}
+				}
+				if same && v.x > values[i-1].x {
+					continue
+				}
+			}
+			compact = append(compact, v)
+		}
+		values = compact
+	}
 	rightEnds := []int{-100, -100, -100}
 	lanes := []int{44, 124, 171}
 	for _, v := range values {
@@ -503,7 +527,7 @@ func snowRoofImage(s SnowCalc) ([]byte, error) {
 	return nil, fmt.Errorf("отсутствует файл геометрической схемы %s (проверьте Resources/SnowRoofs)", name)
 }
 func snowDiagramNumber(v float64) string {
-	return strings.ReplaceAll(strconv.FormatFloat(v, 'f', 2, 64), ".", ",")
+	return word68Number(v, 3)
 }
 func snowLoadValue(s SnowCalc, mu float64) string {
 	a := snowDiagramNumber(s.Q(mu)) + " (" + snowDiagramNumber(s.QDesign(mu))

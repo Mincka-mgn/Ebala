@@ -154,7 +154,7 @@ func cranePictureForCase(spans []float64, c CranePlacementCase, path string) err
 			start := pos
 			pos += spans[i]
 			mx := xx((start + pos) / 2)
-			lab := fmt.Sprintf("L=%g MM", spans[i])
+			lab := "L=" + word68Number(spans[i], 1) + " MM"
 			p.string(mx-len(lab)*3, 282, lab, 55, 65, 78)
 		}
 	}
@@ -176,7 +176,7 @@ func cranePictureForCase(spans []float64, c CranePlacementCase, path string) err
 		p.line(x, 74, x, 87, 93, 102, 113)
 		if i > 0 {
 			prev := uniq[i-1]
-			label := fmt.Sprintf("%g", math.Round((v-prev)*10)/10)
+			label := word68Number(v-prev, 1)
 			xm := (xx(prev)+x)/2 - len(label)*3
 			// Alternate compact neighbouring dimensions to reduce collisions.
 			textY := 64
@@ -209,7 +209,7 @@ func cranePictureForCase(spans []float64, c CranePlacementCase, path string) err
 	lastRight := [5]int{-500, -500, -500, -500, -500}
 	for _, pt := range c.Points {
 		x := xx(pt.XMM)
-		label := fmt.Sprintf("%g", math.Round(pt.PKN*100)/100)
+		label := word68Number(pt.PKN, 3)
 		left := x - len(label)*3
 		if left < 0 {
 			left = 0
@@ -231,7 +231,7 @@ func cranePictureForCase(spans []float64, c CranePlacementCase, path string) err
 		p.line(x, beamY+3, x, 238, 180, 186, 194)
 		p.line(x-3, 235, x+3, 241, 116, 122, 133)
 		p.line(x-3, 241, x+3, 235, 116, 122, 133)
-		label := fmt.Sprintf("%g", math.Round(pt.XMM*10)/10)
+		label := word68Number(pt.XMM, 1)
 		left := x - len(label)*3
 		if left < 0 {
 			left = 0
@@ -249,7 +249,7 @@ func cranePictureForCase(spans []float64, c CranePlacementCase, path string) err
 	p.string(7, 272, "X, MM", 60, 67, 79)
 	// End-support stations are always shown, including if all wheels are inside.
 	p.string(beamLeft-3, 215, "0", 60, 67, 79)
-	end := fmt.Sprintf("%g MM", total)
+	end := word68Number(total, 1) + " MM"
 	p.string(beamRight-len(end)*6, 215, end, 60, 67, 79)
 	return p.saveBMP(path)
 }

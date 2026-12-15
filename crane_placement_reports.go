@@ -87,7 +87,7 @@ func craneCasePNG(spans []float64, c CranePlacementCase) ([]byte, error) {
 }
 
 func craneWordRow(values []string, widths []int) string {
-	return strings.Replace(tempTableRow(values, widths), `<w:tr>`, `<w:tr><w:trPr><w:cantSplit/></w:trPr>`, 1)
+	return tempTableRow(values, widths)
 }
 
 func cranePlacementWordImageInline(id int) string {
@@ -100,6 +100,8 @@ func exportCranePlacementWord(r CranePlacementResult, path string) error {
 	return exportCranePlacementWordMode(r, path, wordReportFull)
 }
 
+const crane06916Method = "Неблагоприятные положения определяем перемещением системы колёсных нагрузок вдоль балки, с проверкой предусмотренных направлений и порядков кранов. Для каждого положения решаем задачу изгиба неразрезной балки методом жёсткости; экстремумы моментов и поперечных сил определяем численным поиском, включая положения колёс у опор."
+
 func exportCranePlacementWordMode(r CranePlacementResult, path string, mode wordReportMode) error {
 	if len(r.Cases) == 0 {
 		return fmt.Errorf("нет рассчитанных положений кранов")
@@ -109,17 +111,20 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 	b.WriteString(pBold("РАССТАНОВКА МОСТОВЫХ КРАНОВ. ОПАСНЫЕ ПОЛОЖЕНИЯ КОЛЁСНЫХ НАГРУЗОК"))
 	var spans []string
 	for _, x := range r.SpansMM {
-		spans = append(spans, tempRU(x/1000, 3))
+		spans = append(spans, word68Number(x/1000, 3))
 	}
 	b.WriteString(pText("Подкрановая балка: " + strconv.Itoa(len(r.SpansMM)) + " пролёт(ов); длины: " + strings.Join(spans, "; ") + " м."))
 	b.WriteString(pText("Расчётная схема: неразрезная балка, вертикальные перемещения опор запрещены, повороты свободны; EI одинаковое по пролётам."))
 	b.WriteString(pText("Вертикальные силы колёс — нормативные, кН. Координаты — от левой опоры балки, мм."))
+	if mode == wordReportFull {
+		b.WriteString(pText(crane06916Method))
+	}
 	for i, c := range r.Cases {
 		if i > 0 {
 			b.WriteString(`<w:p><w:r><w:br w:type="page"/></w:r></w:p>`)
 		}
 		b.WriteString(pBold(fmt.Sprintf("%d. %s", i+1, c.Name)))
-		b.WriteString(pText("Экстремальное усилие: " + tempRU(c.Value, 3) + " " + c.Units + ". Сечение x=" + tempRU(c.SectionMM, 1) + " мм."))
+		b.WriteString(pText("Экстремальное усилие: " + word68Number(c.Value, 3) + " " + c.Units + ". Сечение x=" + word68Number(c.SectionMM, 1) + " мм."))
 		picture, err := craneCasePNG(r.SpansMM, c)
 		if err != nil {
 			return err
@@ -127,11 +132,11 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 		id := i + 1
 		entries[fmt.Sprintf("word/media/position_%03d.png", id)] = string(picture)
 		fmt.Fprintf(&rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/position_%03d.png"/>`, id, id)
-		b.WriteString(cranePlacementWordImageInline(id))
-		b.WriteString(pText("Схема " + strconv.Itoa(i+1) + ". Длины стрелок пропорциональны колёсным нагрузкам; размеры на схеме в миллиметрах."))
+		b.WriteString(word06913Figure(cranePlacementWordImageInline(id), i+1, "Длины стрелок пропорциональны колёсным нагрузкам; размеры на схеме в миллиметрах."))
+		b.WriteString(word06913TableTitle(i+1, "Колёсные нагрузки и координаты"))
 		widths := []int{800, 2600, 1800, 1800, 3100}
 		b.WriteString(tempTableStart(widths))
-		b.WriteString(craneWordRow([]string{"№", "Кран", "Координата x, мм", "Pн, кН", "Положение"}, widths))
+		b.WriteString(tempTableHeaderRow([]string{"№", "Кран", "Координата x, мм", "Pн, кН", "Положение"}, widths))
 		length := 0.0
 		for _, L := range r.SpansMM {
 			length += L
@@ -141,7 +146,7 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 			if p.XMM < 0 || p.XMM > length {
 				pos = "Вне пролётов"
 			}
-			b.WriteString(craneWordRow([]string{strconv.Itoa(j + 1), p.Crane, tempRU(p.XMM, 1), tempRU(p.PKN, 3), pos}, widths))
+			b.WriteString(craneWordRow([]string{strconv.Itoa(j + 1), p.Crane, word68Number(p.XMM, 1), word68Number(p.PKN, 3), pos}, widths))
 		}
 		b.WriteString(`</w:tbl>`)
 
@@ -155,7 +160,7 @@ func exportCranePlacementWordMode(r CranePlacementResult, path string, mode word
 	entries["[Content_Types].xml"] = `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`
 	entries["_rels/.rels"] = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`
 	entries["word/_rels/document.xml.rels"] = `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` + rel.String() + `</Relationships>`
-	entries["word/document.xml"] = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="780" w:bottom="720" w:left="750" w:right="750"/></w:sectPr></w:body></w:document>`
+	entries["word/document.xml"] = `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>`
 	return packageZip(path, entries)
 }
 

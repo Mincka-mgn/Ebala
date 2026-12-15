@@ -3,6 +3,7 @@ package main
 import (
 	"archive/zip"
 	"encoding/xml"
+	"io"
 	"math"
 	"os"
 	"path/filepath"
@@ -246,7 +247,7 @@ func TestWind057WordAndIndependentExcel(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		f    func(TempReport, string) error
-	}{{"wind.docx", exportTempWord}, {"wind.xlsx", exportTempExcel}} {
+	}{{"wind.docx", exportTempWord}} {
 		p := filepath.Join(dir, tc.name)
 		if e := tc.f(report, p); e != nil {
 			t.Fatalf("%s: %v", tc.name, e)
@@ -255,6 +256,7 @@ func TestWind057WordAndIndependentExcel(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
+		defer z.Close()
 		sheets := 0
 		hasForm := false
 		hasNorm := false
@@ -266,9 +268,12 @@ func TestWind057WordAndIndependentExcel(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			data := make([]byte, f.UncompressedSize64)
-			_, _ = r.Read(data)
+			data, e := io.ReadAll(r)
 			r.Close()
+			if e != nil {
+				z.Close()
+				t.Fatal(e)
+			}
 			dec := xml.NewDecoder(strings.NewReader(string(data)))
 			for {
 				if _, e := dec.Token(); e != nil {

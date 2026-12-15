@@ -248,6 +248,11 @@ func windRoofZoneCalculation(base WindInput, v WindVariant, code string, alt int
 	in.Rho = rects[0].Y1 - rects[0].Y0
 	in.Z = base.Height
 	in.RoofPitchDeg = math.Atan2(2*base.RoofRise, base.Rho) * 180 / math.Pi
+	for _, a := range []float64{15, 30} {
+		if math.Abs(in.RoofPitchDeg-a) < 1e-10 {
+			in.RoofPitchDeg = a
+		}
+	}
 	// The roof is evaluated at the upper equivalent height. Rendering two
 	// identical edge/ridge ordinates does not fabricate a wall-height profile.
 	c, err := CalculateWind(in)

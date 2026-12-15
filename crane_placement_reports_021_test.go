@@ -18,14 +18,10 @@ func TestCranePlacementReports021(t *testing.T) {
 	}
 	dir := t.TempDir()
 	wd := filepath.Join(dir, "c.docx")
-	xl := filepath.Join(dir, "c.xlsx")
 	if err := exportCranePlacementWord(r, wd); err != nil {
 		t.Fatal("word:", err)
 	}
-	if err := exportCranePlacementExcel(r, xl); err != nil {
-		t.Fatal("excel:", err)
-	}
-	for _, p := range []string{wd, xl} {
+	for _, p := range []string{wd} {
 		s, err := os.Stat(p)
 		if err != nil || s.Size() < 2000 {
 			t.Fatalf("empty %s: %v", p, err)

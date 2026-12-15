@@ -129,7 +129,7 @@ func apiDescribe() any {
 		schemas[name] = apiSchema(reflect.TypeOf(v), map[reflect.Type]bool{})
 	}
 	return map[string]any{"operations": schemas, "report_modes": []string{"brief", "full"},
-		"snow_shapes":   []string{"flat", "mono", "gable", "vault", "skylight", "shed", "multi_gable", "multi_vault", "cone", "dome", "sphere_cone", "wall", "step", "double_step", "parapet", "hanging", "superstructure", "snow_slide"},
+		"snow_shapes":   []string{"flat", "mono", "gable", "vault", "skylight", "shed", "multi_gable", "multi_vault", "cone", "dome", "parapet"},
 		"documentation": "API.md", "units": "JSON uses decimal point; lengths and loads use units in field names or API.md. Engineer supplies zoning and actual geometry."}
 }
 func apiReportMode(r *apiReport) (wordReportMode, error) {
@@ -172,16 +172,27 @@ func apiSnowResult(s SnowCalc) any {
 	if !snowSpecialShape(s.Shape) {
 		for i, c := range s.Cases {
 			local := snowCaseCalc(s, c)
-			cases = append(cases, map[string]any{"case_index": i, "title": c.Title, "source": c.Source, "note": c.Note, "roof_group": c.RoofGroup, "lantern_group": c.LanternGroup, "lantern_zone": c.LanternZone, "ce": local.CE, "ct": local.CT, "gamma": local.Gamma, "ground_kpa": local.Ground, "norm_kpa_per_mu": local.Q(1), "design_kpa_per_mu": local.QDesign(1), "intervals": apiSnowIntervals(local, c.Intervals), "cross_intervals": apiSnowIntervals(local, c.Cross)})
+			entry := map[string]any{"case_index": i, "title": c.Title, "source": c.Source, "note": c.Note, "roof_group": c.RoofGroup, "lantern_group": c.LanternGroup, "lantern_zone": c.LanternZone, "ce": local.CE, "ct": local.CT, "gamma": local.Gamma, "ground_kpa": local.Ground, "norm_kpa_per_mu": local.Q(1), "design_kpa_per_mu": local.QDesign(1), "intervals": apiSnowIntervals(local, c.Intervals), "cross_intervals": apiSnowIntervals(local, c.Cross)}
+			if len(c.PlanRegions) > 0 {
+				entry["intervals"] = []apiSnowInterval{}
+				entry["plan_regions"] = apiSnowPlanRegions(local, c.PlanRegions)
+				entry["intervals_role"] = "plan_regions_only"
+			}
+			cases = append(cases, entry)
 		}
 	}
 	warnings := []string{}
-	for _, w := range []string{snowLargeRoofWarning(s), snowParapetWarning(s)} {
+	for _, w := range []string{snowLargeRoofWarning(s), snowParapetWarning(s), snowHighRoofWarning(s), snowPairWarning(s), snowRidgeNotice(s), snowLongitudinalNotice(s)} {
 		if w != "" {
 			warnings = append(warnings, w)
 		}
 	}
-	return map[string]any{"calculation": s, "loads": cases, "warnings": warnings, "formula_lines": s.FormulaLines(), "note": "Независимые варианты не суммировать. Зоны одного lantern_group действуют совместно. Для полярных точек умножать mu на norm_kpa_per_mu и design_kpa_per_mu своего case_index. Для специальных схем см. calculation.b14_result или slide_result."}
+	out := map[string]any{"calculation": s, "loads": cases, "warnings": warnings, "formula_lines": s.FormulaLines(), "note": "Независимые варианты не суммировать. Зоны одного lantern_group действуют совместно. Для полярных точек умножать mu на norm_kpa_per_mu и design_kpa_per_mu своего case_index. Для специальных схем см. calculation.b14_result или slide_result."}
+	if c := snowAPICombined(s); c != nil {
+		out["combined_loads"] = c
+		out["combined_loads_note"] = "Готовые сочетания: части одного combination_index действуют совместно. x в общей системе, y от собственного торца кровли; зоны A/B/C одной кровли одновременны. При неизвестном смещении торцов фактические границы зон задаются инженером."
+	}
+	return out
 }
 func apiCatalog(in apiCatalogInput) (any, error) {
 	if in.Limit == 0 {

@@ -40,9 +40,6 @@ func TestV014Preview(t *testing.T) {
 	if e := exportTempWord(r, filepath.Join(root, "preview_014.docx")); e != nil {
 		t.Fatal(e)
 	}
-	if e := exportTempExcel(r, filepath.Join(root, "preview_014.xlsx")); e != nil {
-		t.Fatal(e)
-	}
 	blank := TempReport{Version: 1, Sections: []TempSelection{tempEmptyCranePreview()}}
 	if exportTempWord(blank, filepath.Join(root, "blank_014.docx")) == nil {
 		t.Fatal("empty should be rejected")

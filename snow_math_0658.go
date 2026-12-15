@@ -60,6 +60,12 @@ func snowValleyTriangles(span float64, n int) []SnowInterval {
 // No warning for covered B.1/B.5 standard arrangements. Paired mixed roofs
 // are not automatically treated as standard B.1/B.5.
 func snowLargeRoofWarning(s SnowCalc) string {
+	if snowGeneralPairApplied(s) && s.Shape == "gable" {
+		return ""
+	}
+	if m, ok := snowStandardPair(s); ok {
+		return snowLargeRoofWarning(m)
+	}
 	l, b := s.Span, s.Width
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" {
 		l += s.RightRoof.Span
@@ -78,4 +84,33 @@ func snowLargeRoofWarning(s SnowCalc) string {
 		return fmt.Sprintf("ВНИМАНИЕ: габариты покрытия %s × %s м превышают 100 м в обоих направлениях. По п. 10.4 СП 20.13330.2016 требуется специальное обоснование схем и коэффициентов снеговой нагрузки. Результаты типовой схемы предварительные.", decimalInput(l, 3), decimalInput(b, 3))
 	}
 	return ""
+}
+
+const snowPurlinUINote = "Для локальной проверки прогонов на равномерно распределённую снеговую нагрузку: дополнительно ×1,1 (примечание 4 к п. 10.4 СП 20.13330.2016)."
+
+// The original warning intentionally excludes B.1/B.5. Explain the
+// exception on large standard roofs, rather than leaving the user guessing.
+func snowLargeRoofNotice(s SnowCalc) string {
+	if m, ok := snowStandardPair(s); ok {
+		return snowLargeRoofNotice(m)
+	}
+	if warning := snowLargeRoofWarning(s); warning != "" {
+		return warning
+	}
+	if s.RoofAssembly != nil || (s.RightRoof != nil && s.RightRoof.Shape != "none") {
+		return ""
+	}
+	l, b, clause := s.Span, s.Width, "Б.1"
+	switch s.Shape {
+	case "flat", "mono", "gable":
+	case "multi_gable":
+		l *= float64(s.Count)
+		clause = "Б.5"
+	default:
+		return ""
+	}
+	if l <= 100 || b <= 100 {
+		return ""
+	}
+	return fmt.Sprintf("Габариты покрытия %s × %s м превышают 100 м в обоих направлениях. Для схемы %s действует исключение п. 10.4 СП 20.13330.2016; дополнительные загружения определяются по %s.", decimalInput(l, 3), decimalInput(b, 3), clause, clause)
 }

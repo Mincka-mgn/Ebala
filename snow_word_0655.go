@@ -8,10 +8,13 @@ import (
 
 // Load precision is a presentation rule only. Keep coefficients and
 // coordinates independently precise, and never round the calculated model.
-func snowWordLoad(v float64) string { return decimalInput(v, 2) }
+func snowWordLoad(v float64) string { return word68Number(v, 3) }
 
 func snowWordParapetRows(s SnowCalc, c SnowCase) ([][]string, []string, []int) {
 	s = snowCaseCalc(s, c)
+	if len(c.PlanRegions) > 0 {
+		return snowPlanWordRows(s, c)
+	}
 	headers := []string{"x1, м", "x2, м", "μ", "Sн, кПа", "Sр, кПа"}
 	if s.Shape == "vault" || s.Shape == "multi_vault" {
 		headers[0], headers[1] = "Начало x1, м", "Конец x2, м"
@@ -34,12 +37,12 @@ func snowWordParapetRows(s SnowCalc, c SnowCase) ([][]string, []string, []int) {
 		intervals = append(intervals, v)
 	}
 	for _, v := range intervals {
-		mu := snowIntervalText(v, func(m float64) string { return decimalInput(m, 4) })
-		norm := snowIntervalText(v, func(m float64) string { return snowWordLoad(s.Q(m)) })
-		design := snowIntervalText(v, func(m float64) string { return snowWordLoad(s.QDesign(m)) })
-		row := []string{decimalInput(v.X1, 3), decimalInput(v.X2, 3), mu, norm, design}
+		mu := snowIntervalText(v, func(m float64) string { return word68Number(m, 3) })
+		norm := snowIntervalText(v, func(m float64) string { return word68Number(s.Q(m), 3) })
+		design := snowIntervalText(v, func(m float64) string { return word68Number(s.QDesign(m), 3) })
+		row := []string{word68Number(v.X1, 3), word68Number(v.X2, 3), mu, norm, design}
 		if s.ReducedApplicable() {
-			row = append(row, snowIntervalText(v, func(m float64) string { return snowWordLoad(s.QReduced(m)) }))
+			row = append(row, snowIntervalText(v, func(m float64) string { return word68Number(s.QReduced(m), 3) }))
 		}
 		rows = append(rows, row)
 	}
@@ -71,7 +74,7 @@ func snowParapetWordCurrent(s SnowCalc, c SnowCase) bool {
 }
 
 func snowParapetWordTrace(s SnowCalc, c SnowCase) []string {
-	d := func(v float64) string { return decimalInput(v, 4) }
+	d := func(v float64) string { return decimalInput(v, 3) }
 	l, h, sg := s.Span, s.H, s.Ground
 	if !snowParapetWordCurrent(s, c) {
 		out := []string{"Приведены сохранённые результаты. Для расчётного обоснования по текущей методике требуется повторный расчёт."}
@@ -104,7 +107,7 @@ func snowParapetWordTrace(s SnowCalc, c SnowCase) []string {
 	hEff := math.Min(h, 8)
 	limit := 4 + 2*math.Min(1, math.Max(0, (l-48)/24))
 	out := []string{
-		fmt.Sprintf("Б.13(в): α = %s° < 15°; L = %s м, h = %s м. В принятой методике дополнительная схема рассматривается при L > 24 м или h > 1,2 м независимо от h/Sg. Примечание 3 к Б.8 для двух смежных покрытий к парапету не применяется.", d(s.Angle), d(l), d(h)),
+		fmt.Sprintf("Б.13(в): α = %s° < 15°; L = %s м, h = %s м. В принятой методике дополнительная схема рассматривается при L > 24 м или h > 1,2 м независимо от h/Sg. Примечание 3 к Б.8 для двух смежных покрытий к парапету не применяется.", snow695Angle(s.Angle), d(l), d(h)),
 		"Б.8(б, в): верхнее покрытие отсутствует, m1 = 0; длина снегопереноса l2′ = L (ограничение 3B для кровли без парапета не используется).",
 	}
 	if s.Width < 21 {
@@ -149,7 +152,7 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		para(warning)
 	}
 	table := func(headers []string, rows [][]string, widths []int) {
-		b.WriteString(snowWordTable("", headers, rows, widths))
+		b.WriteString(snow68Table("", headers, rows, widths))
 	}
 	picture := func(data []byte, geometry, keepNext bool) {
 		*imageCount++
@@ -166,73 +169,84 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		}
 		b.WriteString(xml)
 	}
-	heading("Покрытие с парапетом")
-	heading("Исходные данные")
+	heading("1. Общие положения")
+	para("Плоское покрытие с парапетом")
+	para(snow692Rounding)
+	heading("2. Исходные данные")
 	rows := [][]string{
-		{"Размер вдоль снегопереноса L, м", decimalInput(s.Span, 3)},
-		{"Размер поперёк снегопереноса B, м", decimalInput(s.Width, 3)},
-		{"Высота парапета h, м", decimalInput(s.H, 3)},
+		{"Размер вдоль снегопереноса L, м", word68Number(s.Span, 3)},
+		{"Размер поперёк снегопереноса B, м", word68Number(s.Width, 3)},
+		{"Высота парапета h, м", word68Number(s.H, 3)},
+		{"Угол наклона покрытия α, °", snow695Angle(s.Angle)},
 		{"Снеговой район", s.SiteLabel()},
-		{"Sg, кПа", snowWordLoad(s.Ground)},
-		{"ce / ct / γf", decimalInput(s.CE, 3) + " / " + decimalInput(s.CT, 3) + " / " + decimalInput(s.Gamma, 3)},
+		{"Sg, кПа", word68Number(s.Ground, 3)},
+		{"Коэффициент сноса снега ce", word68Number(s.CE, 3)},
+		{"Термический коэффициент ct", word68Number(s.CT, 3)},
+		{"Коэффициент надёжности по нагрузке γf", word68Number(s.Gamma, 3)},
 	}
 	if s.JanuarySet {
-		rows = append(rows, []string{"Средняя температура января, °C", decimalInput(s.JanuaryTemp, 2)})
+		rows = append(rows, []string{"Средняя температура января, °C", word68Number(s.JanuaryTemp, 1)})
+		if s.ClimateOrigin == "sp131" && s.ClimateReferencePlace != "" {
+			rows = append(rows, []string{"Основание температуры января", snowClimateOrigin(s)})
+		}
 	}
 	if !s.ReducedApplicable() {
 		rows = append(rows, []string{"Пониженная нормативная нагрузка", "Не определяется"})
 	}
-	table([]string{"Параметр", "Значение"}, rows, []int{5750, 3750})
-	heading("Геометрия покрытия")
-	roof, err := snowRoofImage(s)
+	rows = append(rows, snow692GroundRows(s)...)
+	heading("2.1. Геометрия покрытия")
+	para("Геометрические параметры покрытия представлены на рисунке.")
+	roof, err := snowWordInputGeometrySingle(s)
 	if err != nil {
 		return "", err
 	}
+	b.WriteString(snow68FigureCaption("Геометрия покрытия"))
 	picture(roof, true, false)
-	views := snowDisplayViews(s)
-	heading("Снеговые загружения")
-	para(fmt.Sprintf("Число вариантов снегового загружения: %d.", len(views)))
+	b.WriteString(snow693GeometryTable("", s.Shape, rows, false))
+	views := snow693NumberViews(s, snowDisplayViews(s))
+	if !brief {
+		heading("3. Методика расчёта")
+		b.WriteString(snowParapetFullMethod068(s))
+	}
+	resultSection := snowWordResultSection0673(mode)
+	if brief {
+		heading(resultSection + ". Результаты расчёта")
+	}
 	para("Нагрузки отнесены к горизонтальной проекции. Варианты независимые; между собой не суммируются. Определяющий вариант устанавливается по результатам расчёта конструкций.")
 	if status := snowParapetStatus(s); status != "" {
 		para(status)
 	}
 	if !brief {
-		para("СП 20.13330.2016, раздел 10, приложение Б. Sg — нормативный вес снегового покрова (таблица 10.1); в приложении Б S0 = Sg (примечание 2 к п. 10.4).")
-		para(fmt.Sprintf("ce = %s: уменьшение за счёт сноса в принятой модели парапета не учитывается (пп. 10.6–10.9). ct = %s: плоское покрытие, условия снижения по п. 10.10 не выполнены. γf = %s (п. 10.12).", decimalInput(s.CE, 3), decimalInput(s.CT, 3), decimalInput(s.Gamma, 3)))
-		if s.JanuarySet {
-			para("Источник температуры января: " + snowClimateOrigin(s) + ".")
-		}
-		para(fmt.Sprintf("Sн = μ × ce × ct × Sg = μ × %s × %s × %s кПа (п. 10.1); Sр = γf × Sн = %s × Sн.", decimalInput(s.CE, 3), decimalInput(s.CT, 3), snowWordLoad(s.Ground), decimalInput(s.Gamma, 3)))
-		if s.ReducedApplicable() {
-			para(fmt.Sprintf("Sпониж = 0,5 × μ × Sg = 0,5 × μ × %s кПа (п. 10.11).", snowWordLoad(s.Ground)))
-		} else {
-			para(snowJanuaryReductionReason(s))
-		}
-		for _, line := range snowParapetApplicabilityTrace(s) {
-			para(line)
-		}
-		for _, line := range snowParapetMethodNotes() {
-			para(line)
-		}
+		heading(resultSection + ". Результаты расчёта")
 	}
-	for _, view := range views {
+	exampleShown := false
+	singleOrdinate := snow06912SingleOrdinate(views)
+	for _, section := range snowWordViews0673(s, views, resultSection) {
+		view := section.View
 		c := view.Cases[0]
-		heading(view.Title)
+		heading(section.Number + ". " + view.Title)
+		if snow693Purlin(view) {
+			para(snow693PurlinNote)
+		}
+
 		if !brief {
-			para("Нормативное основание: " + snowNormReference(c.Source) + ".")
-			for _, line := range snowParapetWordTrace(s, c) {
-				para(line)
+			para("Расчёт по: " + snowNormReference(c.Source) + ".")
+			b.WriteString(snowParapetCase068(s, c))
+			if !exampleShown {
+				if mu, ok := snow06912FirstMu(s, c); ok {
+					b.WriteString(snow06912LoadSubstitution(snowCaseCalc(s, c), mu, singleOrdinate, snow06916ExamplePlace(s, c, mu)))
+					exampleShown = true
+				}
 			}
-			mu := s.MaxMu(c)
-			para(fmt.Sprintf("Максимум на покрытии: μ = %s; Sн = %s кПа; Sр = %s кПа.", decimalInput(mu, 4), snowWordLoad(s.Q(mu)), snowWordLoad(s.QDesign(mu))))
 		} else if !snowParapetWordCurrent(s, c) {
 			para("Сохранённый расчёт; для актуализации методики требуется повторный расчёт.")
 		}
-		img, e := snowImage(s, c)
+		img, e := snowParapetEpureImage(snowCaseCalc(s, c), c, 1, "кПа", true)
 		if e != nil {
 			return "", e
 		}
-		picture(img, false, true)
+		b.WriteString(snow68FigureCaption("Эпюра снеговой нагрузки для " + strings.ReplaceAll(snow693LoadNumber(view.Title), "Загружение", "загружения")))
+		picture(img, false, false)
 		values, headers, widths := snowWordParapetRows(s, c)
 		table(headers, values, widths)
 	}

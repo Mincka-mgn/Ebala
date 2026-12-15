@@ -126,7 +126,8 @@ func Test06511VaultWord(t *testing.T) {
 				t.Fatal(e)
 			}
 			doc, images := readSnowWord0655(t, path)
-			if len(images) != len(views)+1 || !strings.Contains(doc, "зеркальном") {
+			reportViews, maskTable := snowCompactReport(out, snowReportViews(out))
+			if len(images) != len(reportViews)+1 || !strings.Contains(doc, "зеркальном") || (len(reportViews) < len(views) && maskTable == "") {
 				t.Fatal("report", a, len(images))
 			}
 		}

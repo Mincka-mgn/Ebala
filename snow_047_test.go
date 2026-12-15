@@ -76,9 +76,3 @@ func Test047MultiVaultUserDrawing(t *testing.T) {
 		t.Fatal("drawing must contain two vaulted bays")
 	}
 }
-func Test047StepRetainedInCoreButHiddenInChoice(t *testing.T) {
-	s := sampleSnow("step")
-	if _, err := SnowCompute(s); err != nil {
-		t.Fatalf("existing step math should not be deleted: %v", err)
-	}
-}

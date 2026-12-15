@@ -40,7 +40,7 @@ var (
 	pGetOpen     = c32.NewProc("GetOpenFileNameW")
 )
 
-const ebalaVersion = "0.66.5"
+const ebalaVersion = "0.70"
 const ebalaTitle = "Ebala " + ebalaVersion + " (бета)"
 
 const (
@@ -572,7 +572,7 @@ func runAction(id int) {
 				windSetForm()
 			}
 			if target == "snow" {
-				snowPageEntered()
+				snowSiteReturned()
 			}
 			if target == "ice" {
 				icePageEntered()

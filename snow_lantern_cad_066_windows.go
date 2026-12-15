@@ -3,6 +3,7 @@
 package main
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -44,6 +45,9 @@ func snowLanternCADLabels(v snowInputSketch) []struct {
 			alpha = decimalInput(math.Atan2(slope, run)*180/math.Pi, 3)
 		}
 	}
+	if v.report {
+		alpha, rise = v.reportAlpha, v.reportRise
+	}
 	label := func(k, s, u string) string { return snowInputLabel(k+v.suffix, s, u) }
 	return []struct {
 		x, y int
@@ -55,7 +59,7 @@ func snowLanternCADLabels(v snowInputSketch) []struct {
 		{1055, 687, label("B", v.width, " м")},
 		{1221, 294, label("hф", v.hf, " м")},
 		{1227, 224, label("fф", v.ff, " м")},
-		{773, 85, label("a", v.a, " м")},
+		{773, 85, label("lф", v.a, " м")},
 		{173, 381, label("f", rise, " м")},
 	}
 }
@@ -81,10 +85,11 @@ func snowLanternCADImage(v snowInputSketch) ([]byte, error) {
 			f.line(x, y, p[4], p[5], snowInk)
 		}
 	}
+	layout := snowCADNewLabelLayout0673(f)
 	for _, l := range snowLanternCADLabels(v) {
-		// CAD MTEXT attachment=middle center. The text is drawn in the app font;
-		// all anchor positions are retained from the dimension blocks.
-		snowParapetCentered(f, l.x, l.y-22, 4, l.text)
+		if !layout.place(l.x-snowCaptionWidth(l.text, 4)/2, l.y-22, 4, l.text) {
+			return nil, fmt.Errorf("нет свободного места для подписи %s", l.text)
+		}
 	}
 	f.text(298, 800, 3, "Схема не в масштабе", snowInk)
 	return f.png()

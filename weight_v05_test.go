@@ -2,7 +2,6 @@ package main
 
 import (
 	"math"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -67,16 +66,5 @@ func TestV05WordWeightPrecision(t *testing.T) {
 	x := zipEntry(t, path, "word/document.xml")
 	if !strings.Contains(x, "296,1") || !strings.Contains(x, "325,7") || strings.Contains(x, "296,123") {
 		t.Fatalf("wrong decimal precision: %s", x)
-	}
-	ex := filepath.Join(t.TempDir(), "w.xlsx")
-	if e := ExportWeightExcel(w, ex); e != nil {
-		t.Fatal(e)
-	}
-	sx := zipEntry(t, ex, "xl/styles.xml")
-	if !strings.Contains(sx, "0.0") || !strings.Contains(sx, "0.0000") {
-		t.Fatal("load vs gamma styles missing")
-	}
-	if _, e := os.Stat(ex); e != nil {
-		t.Fatal(e)
 	}
 }

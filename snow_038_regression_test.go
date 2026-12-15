@@ -8,7 +8,7 @@ import (
 )
 
 // Cross-check all half-arches, boundaries and independent adjacent-vault variants.
-func Test038SnowPartialSegmentsAndExcel(t *testing.T) {
+func Test038SnowPartialSegments(t *testing.T) {
 	for _, sh := range []string{"vault", "multi_vault"} {
 		s := defaultSnowCalc()
 		s.Shape = sh
@@ -26,14 +26,7 @@ func Test038SnowPartialSegmentsAndExcel(t *testing.T) {
 				continue
 			}
 			examined++
-			for j, v := range c.Intervals {
-				f, _ := snowExcelMuFormula(got, c, v, j+5)
-				if v.Mu == 0 && !(f == "=0" || (strings.HasPrefix(f, "=IF(") && strings.Contains(f, ",0)"))) {
-					t.Errorf("%s / %s, interval %v: unload got %q", sh, c.Title, v, f)
-				}
-				if v.Mu > 0 && (f == "=0" || strings.Contains(f, "2*ABS(2*MOD")) {
-					t.Errorf("%s / %s, interval %v: nonzero got %q", sh, c.Title, v, f)
-				}
+			for _, v := range c.Intervals {
 				if sh == "vault" && v.maxMu() > 0 {
 					mid := (v.X1 + v.X2) / 2
 					want := math.Max(0, math.Cos(1.5*snowVaultAngle(s.Span, s.Rise, mid)*math.Pi/180))
@@ -85,12 +78,6 @@ func Test038MultiGableNormativePatterns(t *testing.T) {
 				if strings.Contains(c.Title, "два смежных ската") {
 					pairs++
 				}
-				for i, v := range c.Intervals {
-					f, _ := snowExcelMuFormula(got, c, v, i+5)
-					if v.Mu == 0 && !(f == "=0" || (strings.HasPrefix(f, "=IF(") && strings.Contains(f, ",0)"))) {
-						t.Errorf("n=%d %s unload: %s", n, c.Title, f)
-					}
-				}
 			}
 			if angle <= 20 {
 				if all != 0 || pairs != 0 {
@@ -110,7 +97,8 @@ func minInt(a, b int) int {
 }
 
 func Test038MonoSignNormalization(t *testing.T) {
-	for _, a := range []float64{0, 20, 30, 45, 60} {
+	for _, tc := range []struct{ a, mu float64 }{{0, 1}, {20, 1}, {30, 1}, {30.4, 0.9866666666666667}, {40, 0.6666666666666667}, {45, .5}, {59.7, .01}, {60, 0}, {65, 0}} {
+		a := tc.a
 		for _, sign := range []float64{-1, 1} {
 			s := defaultSnowCalc()
 			s.Shape = "mono"
@@ -120,16 +108,15 @@ func Test038MonoSignNormalization(t *testing.T) {
 			if e != nil {
 				t.Fatal(e)
 			}
-			expected := snowRoofMu(a)
+			expected := tc.mu
+			if got.Angle != a*sign || math.Abs(got.Rise-s.Span*math.Tan(a*sign*math.Pi/180)) > 1e-10 {
+				t.Fatal("signed geometry was changed")
+			}
 			if len(got.Cases) == 0 {
 				t.Fatal("no variants")
 			}
-			if got.Cases[0].Intervals[0].Mu != expected {
+			if math.Abs(got.Cases[0].Intervals[0].Mu-expected) > 1e-12 {
 				t.Errorf("%g: %g != %g", sign*a, got.Cases[0].Intervals[0].Mu, expected)
-			}
-			formula := snowExcelCoefData(got)
-			if !strings.Contains(formula, `IF(ABS(B4)&lt;=30,1`) {
-				t.Errorf("missing ABS in excel coefficient formula")
 			}
 		}
 	}

@@ -13,6 +13,9 @@ import (
 func esc(s string) string   { var b bytes.Buffer; xml.EscapeText(&b, []byte(s)); return b.String() }
 func xnum(x float64) string { return strconv.FormatFloat(x, 'f', -1, 64) }
 func packageZip(path string, entries map[string]string) error {
+	if doc, ok := entries["word/document.xml"]; ok {
+		entries["word/document.xml"] = word698Spacing(doc)
+	}
 	f, err := os.Create(path)
 	if err != nil {
 		return err
@@ -282,6 +285,7 @@ func ExportWord(p Project, path string) error {
 
 	if p.Weight != nil {
 		b.WriteString(pBold("1. Собственный вес: " + p.Weight.Name))
+		b.WriteString(word06913TableTitle(1, "Собственный вес конструкции"))
 		b.WriteString(`<w:tbl><w:tblPr><w:tblBorders>`)
 		for _, edge := range []string{"top", "left", "bottom", "right", "insideH", "insideV"} {
 			b.WriteString(fmt.Sprintf(`<w:%s w:val="single" w:sz="6" w:color="000000"/>`, edge))
@@ -293,13 +297,13 @@ func ExportWord(p Project, path string) error {
 		}
 		b.WriteString(`</w:tblGrid>`)
 		writeRow := func(v ...string) {
-			b.WriteString("<w:tr>")
+			b.WriteString(`<w:tr><w:trPr><w:cantSplit/></w:trPr>`)
 			for i, s := range v {
 				b.WriteString(tableCell(s, widths[i]))
 			}
 			b.WriteString("</w:tr>")
 		}
-		writeRow("Наименование", "t, мм", "ρ, кг/м³", "gн, кгс/м²", "γf", "gр, кгс/м²")
+		b.WriteString(tempTableHeaderRow([]string{"Наименование", "t, мм", "ρ, кг/м³", "gн, кгс/м²", "γf", "gр, кгс/м²"}, widths))
 		for _, l := range p.Weight.Rows {
 			tp, ds := "—", "—"
 			if l.Kind == "layer" {
@@ -320,6 +324,7 @@ func ExportWord(p Project, path string) error {
 	} else {
 		b.WriteString(pBold("1. Собственный вес многослойной конструкции"))
 		// The takeoff table already contains source geometry, loads and totals.
+		b.WriteString(word06913TableTitle(1, "Собственный вес конструкции"))
 		b.WriteString(`<w:tbl><w:tblPr><w:tblBorders>`)
 		for _, edge := range []string{"top", "left", "bottom", "right", "insideH", "insideV"} {
 			b.WriteString(fmt.Sprintf(`<w:%s w:val="single" w:sz="6" w:color="000000"/>`, edge))
@@ -331,13 +336,13 @@ func ExportWord(p Project, path string) error {
 		}
 		b.WriteString(`</w:tblGrid>`)
 		writeRow := func(fields ...string) {
-			b.WriteString("<w:tr>")
+			b.WriteString(`<w:tr><w:trPr><w:cantSplit/></w:trPr>`)
 			for i, s := range fields {
 				b.WriteString(tableCell(s, widths[i]))
 			}
 			b.WriteString("</w:tr>")
 		}
-		writeRow("Слой", "t, м", "γ, кН/м³", "gн, кПа", "γf", "gр, кПа")
+		b.WriteString(tempTableHeaderRow([]string{"Слой", "t, м", "γ, кН/м³", "gн, кПа", "γf", "gр, кПа"}, widths))
 		for _, l := range p.Layers {
 			writeRow(l.Name, displayNumber(l.Thickness), displayNumber(l.UnitWeight), displayNumber(l.Thickness*l.UnitWeight), displayNumber(l.GammaF), displayNumber(l.Thickness*l.UnitWeight*l.GammaF))
 		}
@@ -363,7 +368,7 @@ func ExportWord(p Project, path string) error {
 	b.WriteString(pText("Перевод единиц при стандартном ускорении свободного падения: 1 кПа = 101,97162 кгс/м²."))
 	b.WriteString(pBold("3. Нормативная основа и ограничения"))
 	b.WriteString(pText("Для будущих нормативных модулей используется СП 20.13330.2016 «Нагрузки и воздействия». В данной тестовой версии нормативные коэффициенты автоматически не назначаются; введённые значения требуют проверки."))
-	doc := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="963" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`
+	doc := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>`
 	entries := map[string]string{
 		"[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`,
 		"_rels/.rels":         `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`,

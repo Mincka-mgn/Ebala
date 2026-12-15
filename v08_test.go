@@ -66,20 +66,14 @@ func TestShortReportsOmitUnassigned(t *testing.T) {
 			t.Fatalf("empty district printed: %q", h)
 		}
 	}
-	for _, ext := range []string{"xlsx", "docx"} {
+	for _, ext := range []string{"docx"} {
 		path := filepath.Join(t.TempDir(), "site."+ext)
-		if ext == "xlsx" {
-			e = ExportSiteExcel(s, path)
-		} else {
-			e = ExportSiteWord(s, path)
-		}
+		e = ExportSiteWord(s, path)
 		if e != nil {
 			t.Fatal(e)
 		}
 		part := "word/document.xml"
-		if ext == "xlsx" {
-			part = "xl/worksheets/sheet1.xml"
-		}
+
 		body := zipPart(t, path, part)
 		for _, word := range []string{"Гололёд", "не установлен", "не задан", "Муниципальный район:"} {
 			if strings.Contains(body, word) {

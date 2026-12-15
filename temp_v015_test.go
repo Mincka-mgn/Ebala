@@ -68,14 +68,10 @@ func TestTransportReportsV015(t *testing.T) {
 	}
 	dir := t.TempDir()
 	doc := filepath.Join(dir, "transport.docx")
-	xls := filepath.Join(dir, "transport.xlsx")
 	if e := exportTempWord(r, doc); e != nil {
 		t.Fatal(e)
 	}
-	if e := exportTempExcel(r, xls); e != nil {
-		t.Fatal(e)
-	}
-	for _, p := range []string{doc, xls} {
+	for _, p := range []string{doc} {
 		z, e := zip.OpenReader(p)
 		if e != nil {
 			t.Fatal(e)
@@ -89,12 +85,6 @@ func TestTransportReportsV015(t *testing.T) {
 		z.Close()
 		if p == doc && figures < 4 {
 			t.Fatalf("expected four Word figures in %s, got %d", p, figures)
-		}
-		if p == xls {
-			parts := excel051Parts(t, p)
-			if !strings.Contains(parts["xl/workbook.xml"], "Транспорт - исходные") || !strings.Contains(parts["xl/workbook.xml"], "Транспорт - расчёт") {
-				t.Fatal("Excel missing independent transport formula sheets")
-			}
 		}
 		if s, _ := os.Stat(p); s.Size() < 3000 {
 			t.Fatal("undersized", p)

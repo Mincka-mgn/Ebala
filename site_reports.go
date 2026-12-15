@@ -173,6 +173,7 @@ func ExportSiteWordMode(s Site, path string, mode wordReportMode) error {
 	for _, h := range reportHeader(s) {
 		b.WriteString(pText(h))
 	}
+	b.WriteString(word06913TableTitle(1, "Характеристики местности"))
 	b.WriteString(`<w:tbl><w:tblPr><w:tblBorders>`)
 	for _, side := range []string{"top", "left", "bottom", "right", "insideH", "insideV"} {
 		b.WriteString(fmt.Sprintf(`<w:%s w:val="single" w:sz="6" w:color="000000"/>`, side))
@@ -183,14 +184,8 @@ func ExportSiteWordMode(s Site, path string, mode wordReportMode) error {
 		b.WriteString(fmt.Sprintf(`<w:gridCol w:w="%d"/>`, w))
 	}
 	b.WriteString(`</w:tblGrid>`)
-	mkrow := func(parts ...string) {
-		b.WriteString("<w:tr>")
-		for i, p := range parts {
-			b.WriteString(tableCell(p, widths[i]))
-		}
-		b.WriteString("</w:tr>")
-	}
-	mkrow("Параметр", "Район", "Значение", "Нормативное основание")
+	mkrow := func(parts ...string) { b.WriteString(tempTableRow(parts, widths)) }
+	b.WriteString(tempTableHeaderRow([]string{"Параметр", "Район", "Значение", "Нормативное основание"}, widths))
 	for _, r := range rows {
 		// Full report table: climatic values, plus the user's elevation
 		// even when the height correction is not selected.
@@ -206,7 +201,7 @@ func ExportSiteWordMode(s Site, path string, mode wordReportMode) error {
 		}
 	}
 
-	doc := `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="963" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`
+	doc := `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>`
 	entries := map[string]string{
 		"[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
 		"_rels/.rels":         `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,

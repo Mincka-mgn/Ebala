@@ -2,7 +2,6 @@ package main
 
 import (
 	"math"
-	"path/filepath"
 	"testing"
 )
 
@@ -37,7 +36,4 @@ func TestExcelMultiWheel022(t *testing.T) {
 		t.Fatal("nan")
 	}
 	r.Cases = []CranePlacementCase{c}
-	if err := exportCranePlacementExcel(r, filepath.Join(t.TempDir(), "multiwheel.xlsx")); err != nil {
-		t.Fatal(err)
-	}
 }

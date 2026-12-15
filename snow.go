@@ -23,37 +23,44 @@ type SnowPolarPoint struct {
 	Zone   int     `json:"zone,omitempty"`
 }
 type SnowCase struct {
-	Title        string           `json:"title"`
-	Source       string           `json:"source"`
-	Note         string           `json:"note,omitempty"`
-	Intervals    []SnowInterval   `json:"intervals"`
-	Polar        []SnowPolarPoint `json:"polar,omitempty"`
-	PeakMu       float64          `json:"peak_mu,omitempty"`
-	Cross        []SnowInterval   `json:"cross_intervals,omitempty"`
-	LanternGroup string           `json:"lantern_group,omitempty"`
-	LanternZone  string           `json:"lantern_zone,omitempty"`
-	RoofGroup    string           `json:"roof_group,omitempty"`
-	LocalRoof    *SnowRoofPart    `json:"local_roof,omitempty"`
-	StepDrift    bool             `json:"step_drift,omitempty"`
-	CaseCE       *float64         `json:"case_ce,omitempty"`
-	Sector       *SnowSector      `json:"sector,omitempty"`
-	PlanMask     *SnowPlanMask    `json:"plan_mask,omitempty"`
+	Title         string              `json:"title"`
+	Source        string              `json:"source"`
+	Note          string              `json:"note,omitempty"`
+	Intervals     []SnowInterval      `json:"intervals"`
+	Polar         []SnowPolarPoint    `json:"polar,omitempty"`
+	PeakMu        float64             `json:"peak_mu,omitempty"`
+	Cross         []SnowInterval      `json:"cross_intervals,omitempty"`
+	LanternGroup  string              `json:"lantern_group,omitempty"`
+	LanternZone   string              `json:"lantern_zone,omitempty"`
+	RoofGroup     string              `json:"roof_group,omitempty"`
+	LocalRoof     *SnowRoofPart       `json:"local_roof,omitempty"`
+	StepDrift     bool                `json:"step_drift,omitempty"`
+	CaseCE        *float64            `json:"case_ce,omitempty"`
+	CaseCT        *float64            `json:"case_ct,omitempty"`
+	Boundary      []SnowBoundaryAngle `json:"boundary_angles,omitempty"`
+	BoundaryRoof  *SnowRoofPart       `json:"boundary_roof,omitempty"`
+	Sector        *SnowSector         `json:"sector,omitempty"`
+	PlanMask      *SnowPlanMask       `json:"plan_mask,omitempty"`
+	PlanRegions   []SnowPlanRegion    `json:"plan_regions,omitempty"`
+	IntervalsRole string              `json:"intervals_role,omitempty"`
 }
 type SnowRoofPart struct {
-	Shape         string                 `json:"shape,omitempty"`  // flat, mono, gable, vault
-	Span          float64                `json:"span_m,omitempty"` // transverse length
-	Angle         float64                `json:"angle_degrees,omitempty"`
-	Rise          float64                `json:"rise_m,omitempty"`
-	EdgeLevel     float64                `json:"edge_level_m,omitempty"` // roof elevation at abutment
-	RoofHeight    float64                `json:"ridge_height_m,omitempty"`
-	Width         float64                `json:"width_m,omitempty"`
-	SkylightWidth float64                `json:"skylight_width_m,omitempty"`
-	LanternHeight float64                `json:"lantern_height_m,omitempty"`
-	LanternRise   float64                `json:"lantern_rise_m,omitempty"`
-	Transport     *SnowTransportGeometry `json:"transport_geometry,omitempty"`
-	Count         int                    `json:"count,omitempty"`
-	WarmRoof      bool                   `json:"warm_roof,omitempty"`
-	SlopeMode     string                 `json:"slope_mode,omitempty"`
+	Shape             string                 `json:"shape,omitempty"`  // flat, mono, gable, vault
+	Span              float64                `json:"span_m,omitempty"` // transverse length
+	Angle             float64                `json:"angle_degrees,omitempty"`
+	Rise              float64                `json:"rise_m,omitempty"`
+	EdgeLevel         float64                `json:"edge_level_m,omitempty"` // roof elevation at abutment
+	RoofHeight        float64                `json:"ridge_height_m,omitempty"`
+	Width             float64                `json:"width_m,omitempty"`
+	LongitudinalSteps []float64              `json:"longitudinal_steps_m,omitempty"`
+	SkylightWidth     float64                `json:"skylight_width_m,omitempty"`
+	LanternHeight     float64                `json:"lantern_height_m,omitempty"`
+	LanternRise       float64                `json:"lantern_rise_m,omitempty"`
+	RidgeEquipment    bool                   `json:"ridge_equipment,omitempty"`
+	Transport         *SnowTransportGeometry `json:"transport_geometry,omitempty"`
+	Count             int                    `json:"count,omitempty"`
+	WarmRoof          bool                   `json:"warm_roof,omitempty"`
+	SlopeMode         string                 `json:"slope_mode,omitempty"`
 }
 
 func (p SnowRoofPart) resolvedAngle() float64 {
@@ -64,7 +71,7 @@ func (p SnowRoofPart) resolvedAngle() float64 {
 		} else if p.Shape == "skylight" {
 			run = p.Span / 2
 		}
-		return math.Atan2(p.Rise, run) * 180 / math.Pi
+		return snowAngleFromRise(p.Rise, run)
 	}
 	return p.Angle
 }
@@ -114,6 +121,7 @@ type SnowCalc struct {
 	Gamma                  float64                `json:"gamma"`
 	Span                   float64                `json:"span_m"`
 	Width                  float64                `json:"width_m"`
+	LongitudinalSteps      []float64              `json:"longitudinal_steps_m,omitempty"`
 	Angle                  float64                `json:"angle_degrees"`
 	Rise                   float64                `json:"rise_m"`
 	Count                  int                    `json:"count"`
@@ -126,6 +134,7 @@ type SnowCalc struct {
 	RightCanopy            bool                   `json:"right_canopy,omitempty"`
 	Upper                  float64                `json:"upper_catchment_m"`
 	Lower                  float64                `json:"lower_width_m"`
+	AdditionalLoads        *bool                  `json:"additional_loads,omitempty"`
 	RoofSensitive          bool                   `json:"roof_sensitive,omitempty"`
 	SkylightWidth          float64                `json:"skylight_width_m,omitempty"`
 	LanternRise            float64                `json:"lantern_rise_m,omitempty"`
@@ -146,6 +155,7 @@ type SnowCalc struct {
 	WarmRoof               bool                   `json:"warm_roof_with_draining,omitempty"`
 	RidgeEquipment         bool                   `json:"ridge_equipment,omitempty"`
 	Cases                  []SnowCase             `json:"cases,omitempty"`
+	BoundaryWarnings       []string               `json:"boundary_warnings,omitempty"`
 }
 
 const snowNormSource = "СП 20.13330.2016"
@@ -186,7 +196,7 @@ func snowShapeTitle(t string) string {
 	case "snow_slide":
 		return "Сползание снега (п. 10.13)"
 	case "parapet":
-		return "Покрытие с парапетом"
+		return "Плоское покрытие с парапетом"
 	case "cone":
 		return "Резервуар с конической крышей"
 	case "dome":
@@ -223,9 +233,58 @@ func snowMainRun(s SnowCalc) float64 {
 		return s.Span / 2
 	}
 }
+
+// Snap only derived angles within floating-point noise of normative boundaries.
+func snowAngleFromRise(rise, run float64) float64 {
+	a := math.Atan2(rise, run) * 180 / math.Pi
+	for _, boundary := range []float64{7, 10, 15, 20, 30, 40, 60} {
+		if math.Abs(math.Abs(a)-boundary) <= 8*(math.Nextafter(boundary, math.Inf(1))-boundary) {
+			return math.Copysign(boundary, a)
+		}
+	}
+	return a
+}
+
+// A strict normative ratio boundary must not be crossed by machine rounding.
+func snowAbove(a, boundary float64) bool {
+	return a > boundary && a-boundary > 8*(math.Nextafter(boundary, math.Inf(1))-boundary)
+}
+
+// Resolve both roofs before computing actual abutment levels. Copy the
+// right part so calculating a draft never mutates its input.
 func snowResolveSlope(s *SnowCalc) {
+	if s.RightRoof != nil && s.RightRoof.Shape != "none" {
+		p := *s.RightRoof
+		if p.Shape == "flat" {
+			p.Angle, p.Rise = 0, 0
+		}
+		if p.Shape == "mono" || p.Shape == "gable" || p.Shape == "skylight" {
+			run := p.Span
+			if p.Shape != "mono" {
+				run /= 2
+			}
+			if run > 0 {
+				if p.SlopeMode == "" {
+					p.SlopeMode = "angle"
+				}
+				if p.SlopeMode == "height" {
+					p.Angle = snowAngleFromRise(p.Rise, run)
+				} else {
+					p.Rise = run * math.Tan(p.Angle*math.Pi/180)
+				}
+			}
+		}
+		if p.RoofHeight > 0 {
+			p.EdgeLevel = snowEdgeAtAbutment(p, false)
+		}
+		s.RightRoof = &p
+	}
 	if s.SlopeMode == "" {
 		s.SlopeMode = "angle"
+	}
+	if s.Shape == "flat" || s.Shape == "shed" || s.Shape == "parapet" {
+		s.Angle, s.Rise = 0, 0
+		return
 	}
 	run := snowMainRun(*s)
 	if run <= 0 {
@@ -236,12 +295,15 @@ func snowResolveSlope(s *SnowCalc) {
 		return
 	}
 	if s.SlopeMode == "height" {
-		s.Angle = math.Atan(s.Rise/run) * 180 / math.Pi
+		s.Angle = snowAngleFromRise(s.Rise, run)
 	} else {
 		s.Rise = run * math.Tan(s.Angle*math.Pi/180)
 	}
 }
 func snowParamsValid(s SnowCalc) error {
+	if e := snowValidateLongitudinalSteps(s.Shape, s.Width, s.LongitudinalSteps); e != nil {
+		return e
+	}
 	if !num(s.Ground) || s.Ground <= 0 {
 		return fmt.Errorf("Укажите снеговой район или положительный вес Sg")
 	}
@@ -250,7 +312,12 @@ func snowParamsValid(s SnowCalc) error {
 			return fmt.Errorf("Параметры покрытия должны быть неотрицательными (кроме направления уклона односкатной кровли)")
 		}
 	}
-	if !num(s.Angle) || !num(s.Rise) || (s.Shape != "mono" && (s.Angle < 0 || s.Rise < 0)) {
+	signedSlope := s.Shape == "mono"
+	if s.Shape == "step" || s.Shape == "wall" {
+		_, lower := s.stepRoofs()
+		signedSlope = lower.Shape == "mono"
+	}
+	if !num(s.Angle) || !num(s.Rise) || (!signedSlope && (s.Angle < 0 || s.Rise < 0)) {
 		return fmt.Errorf("Отрицательный уклон допустим только для односкатной кровли")
 	}
 	if s.CE <= 0 || s.CT <= 0 || s.Gamma <= 0 || s.Span <= 0 || s.Width <= 0 {
@@ -323,6 +390,9 @@ func snowParamsValid(s SnowCalc) error {
 		if _, err := makeSphereConeGeometry(s); err != nil {
 			return err
 		}
+	}
+	if (s.Shape == "cone" || s.Shape == "dome") && snowAbove(s.Rise, s.RoofHeight) {
+		return fmt.Errorf("Высота вершины H должна быть не меньше подъёма кровли f (H ≥ f)")
 	}
 	if s.Shape == "dome" {
 		if s.Rise <= 0 || s.Rise >= s.Span {
@@ -398,6 +468,12 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 		return nil, e
 	}
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" && (s.Shape == "flat" || s.Shape == "mono" || s.Shape == "gable" || s.Shape == "vault" || s.Shape == "skylight") {
+		if m, ok := snowStandardPair(s); ok {
+			return snowCases(m)
+		}
+		if v, ok, e := snowGeneralPair(s); ok || e != nil {
+			return v, e
+		}
 		return snowPairedCases(s)
 	}
 	var cases []SnowCase
@@ -410,10 +486,7 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 		return snowHangingCases(s)
 	case "flat", "mono":
 		add("1. Равномерная", "рисунок Б.1, вариант 1", "μ по таблице Б.1", snowMuInterval(0, L, mu))
-		{
-			title, source, note := snowUnevenSource(s)
-			add(title, source, note, snowMuInterval(0, L/2, .9*mu), snowMuInterval(L/2, L, 1.1*mu))
-		}
+		cases = append(cases, snowLongitudinalCases(s)...)
 	case "gable":
 		add("1. Равномерная", "рисунок Б.1, вариант 1", "μ по таблице Б.1", snowMuInterval(0, L, mu))
 		if s.Angle >= 15 && s.Angle <= 40 || s.Span > 100 && s.Width > 100 {
@@ -728,7 +801,7 @@ func snowCases(s SnowCalc) ([]SnowCase, error) {
 		mu1 := func(z float64) float64 { return uniform(pointAngle(z)) }
 		v1 := snowDomeProfile(R, r, true, mu1)
 		add("1. Симметричная на сферической крыше", "Б.11, рисунок Б.14, вариант 1; таблица Б.2", fmt.Sprintf("Коэффициент μ1 определяется по местному уклону α; R=%s м, угол у опоры=%s° (при α≥60° μ=0).", decimalInput(R, 3), decimalInput(aEnd, 2)), v1...)
-		if f/d > .05 {
+		if snowAbove(f/d, .05) {
 			cr := 2.55 - math.Exp(.8-14*f/d)
 			r1 := R * math.Sin(math.Pi/6)
 			mu2 := func(z, beta float64) float64 {
@@ -810,7 +883,10 @@ func snowLowerCanopyForPair(left, right SnowRoofPart, leftCanopy, rightCanopy bo
 // profiles. The same-level and step cases remain alternatives, never added.
 func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	right := *s.RightRoof
-	left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight, Width: s.Width, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, LanternRise: s.LanternRise, WarmRoof: s.WarmRoof, Transport: s.LeftTransport}
+	left := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight, Width: s.Width, SkylightWidth: s.SkylightWidth, LanternHeight: s.H, LanternRise: s.LanternRise, WarmRoof: s.WarmRoof, RidgeEquipment: s.RidgeEquipment, Transport: s.LeftTransport, LongitudinalSteps: s.LongitudinalSteps}
+	if right.Width <= 0 {
+		right.Width = left.Width
+	}
 	// The abutment is at the RIGHT end of the left roof and LEFT end of the right roof.
 	left.EdgeLevel = snowEdgeAtAbutment(left, true)
 	if right.RoofHeight > 0 {
@@ -822,10 +898,9 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	individual := func(p SnowRoofPart) ([]SnowCase, error) {
 		x := s
 		x.RightRoof = nil
-		// Ridge-access accumulation in B.1 is an option of a standalone
-		// single-span gable, not a generic option for adjoining roof parts.
-		x.RidgeEquipment = false
+		x.RidgeEquipment = p.RidgeEquipment && !snowRidgeSharedJoint(s)
 		x.Shape = p.Shape
+		x.LongitudinalSteps = p.LongitudinalSteps
 		x.Span = p.Span
 		x.Angle = p.resolvedAngle()
 		x.Rise = p.Rise
@@ -849,34 +924,14 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 	if err != nil {
 		return nil, err
 	}
-	if s.StepGap > 1.5 && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 {
-		var independent []SnowCase
-		for i, p := range []SnowRoofPart{left, right} {
-			group := []string{"Левое покрытие (независимое)", "Правое покрытие (независимое)"}[i]
-			x := snowPartCalc(s, p)
-			if i == 0 {
-				x.Cases = lc
-			} else {
-				x.Cases = rc
-			}
-			for _, v := range snowPresentations(x) {
-				for j, c := range v.Cases {
-					c.LocalRoof = &p
-					c.RoofGroup = group
-					if j < len(v.Zones) {
-						c.LanternGroup = group + " · " + v.Title
-						c.LanternZone = v.Zones[j]
-					}
-					independent = append(independent, c)
-				}
-			}
-		}
-		return independent, nil
+	if s.StepGap > 0 && snowPairEffectiveStep(left, right) < s.Ground/2 {
+		return snowPairLocalCases(s, left, right, lc, rc, true), nil
 	}
-	if s.StepGap == 0 && left.Shape == "skylight" && right.Shape == "skylight" && math.Abs(left.EdgeLevel-right.EdgeLevel) <= 1e-6 && math.Abs(left.Width-right.Width) <= 1e-6 {
-		if grouped := snowAlignedLanternCases(left, right, lc, rc); len(grouped) > 0 {
-			return grouped, nil
-		}
+	if grouped, ok, e := snowB7PitchedPair(s, left, right, lc, rc); ok || e != nil {
+		return grouped, e
+	}
+	if snowPairEffectiveStep(left, right) < s.Ground/2 && (left.Shape == "skylight" || right.Shape == "skylight") {
+		return snowPairLocalCases(s, left, right, lc, rc, false), nil
 	}
 	move := func(parts []SnowInterval, delta float64) []SnowInterval {
 		out := make([]SnowInterval, 0, len(parts))
@@ -891,7 +946,13 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 		// Preserve the normative μ of each roof: reduced load must not carry
 		// the thermal factor. A common ct is applied outside these intervals.
 		p := append(move(l.Intervals, 0), move(r.Intervals, left.Span)...)
-		return snowCase(title, source, note, p...)
+		c := snowCase(title, source, note, p...)
+		if len(l.PlanRegions) > 0 || len(r.PlanRegions) > 0 {
+			c.PlanRegions = append(snowPlanRegionsForRoof(l, left, 0, "left"), snowPlanRegionsForRoof(r, right, left.Span, "right")...)
+			c.IntervalsRole = "transverse_envelope_only"
+			c.Note += " Плановые области заданы по каждому покрытию; координата y отсчитывается от его собственного торца. При неизвестном смещении торцов фактическое сопряжение устанавливает инженер."
+		}
+		return c
 	}
 	out := []SnowCase{combine("1. Основное загружение обоих пролётов", "приложение Б, нормативные схемы каждого покрытия", "Загрузка каждого пролёта по его собственной форме; совместно показаны основные варианты", lc[0], rc[0])}
 	for i := 1; i < len(lc); i++ {
@@ -901,7 +962,7 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 		out = append(out, combine(fmt.Sprintf("Правый пролёт: %s", rc[i].Title), rc[i].Source, rc[i].Note, lc[0], rc[i]))
 	}
 	// Offset lantern ends are outside the automatic combined-zone model (Н-02.3).
-	if math.Abs(left.EdgeLevel-right.EdgeLevel) > 1e-6 {
+	if math.Abs(left.EdgeLevel-right.EdgeLevel) > 1e-6 || snowPairEffectiveStep(left, right) >= s.Ground/2 || s.StepGap > 0 {
 		step := s
 		step.RightRoof = nil
 		step.Shape = "step"
@@ -932,6 +993,7 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 		}
 		step.Angle = step.LowerRoof.resolvedAngle()
 		step.Rise = step.LowerRoof.Rise
+		step.SlopeMode = "angle"
 		step.Span = left.Span + right.Span
 		stepCases, err := snowCases(step)
 		if err != nil {
@@ -946,6 +1008,11 @@ func snowPairedCases(s SnowCalc) ([]SnowCase, error) {
 // user-understandable conditions. Missing winter climate data MUST NOT imply
 // a reduction. SP 20.13330.2016 clauses 10.5-10.11, 11.1.6.
 func SnowEnvironment(s SnowCalc) SnowCalc {
+	if m, ok := snowStandardPair(s); ok {
+		m = SnowEnvironment(m)
+		s.CE, s.CT = m.CE, m.CT
+		return s
+	}
 	s.CE, s.CT = 1, 1
 	if s.Shape == "hanging" {
 		return s
@@ -953,10 +1020,10 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 	// A single thermal coefficient cannot describe two different roofs.
 	// Reduction is allowed only when BOTH roof segments satisfy 10.10;
 	// for unlike constructions ct=1 is intentionally conservative.
-	if s.RightRoof != nil && s.RightRoof.Shape != "none" && s.WarmRoof && s.RightRoof.WarmRoof && snowRoofGradient(s) > .03 && snowRoofGradient(snowPartCalc(s, *s.RightRoof)) > .03 {
+	if s.RightRoof != nil && s.RightRoof.Shape != "none" && s.WarmRoof && s.RightRoof.WarmRoof && snowAbove(snowRoofGradient(s), .03) && snowAbove(snowRoofGradient(snowPartCalc(s, *s.RightRoof)), .03) {
 		s.CT = .8
 	}
-	if (s.RightRoof == nil || s.RightRoof.Shape == "none") && s.WarmRoof && snowRoofGradient(s) > .03 {
+	if (s.RightRoof == nil || s.RightRoof.Shape == "none") && s.WarmRoof && snowAbove(snowRoofGradient(s), .03) {
 		// The UI checkbox explicitly confirms uninsulated, high heat output and drainage.
 		s.CT = .8
 	}
@@ -975,7 +1042,7 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 		// Clause 10.8 is expressly restricted to UNIFORM load arrangements.
 		// For nonuniform dome/cone designs retain ce=1 conservatively so a
 		// single project-wide coefficient cannot understate the drift load.
-		if (s.Shape == "cone" && s.Angle > 7) || (s.Shape == "dome" && s.Rise/s.Span > .05) {
+		if (s.Shape == "cone" && s.Angle > 7) || (s.Shape == "dome" && snowAbove(s.Rise/s.Span, .05)) {
 			return s
 		}
 		d := s.Span
@@ -1003,7 +1070,7 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 		if math.Abs(s.Angle) > 10 {
 			return s
 		}
-	} else if (s.Shape == "vault" || s.Shape == "multi_vault") && s.Rise/s.Span > .05 {
+	} else if (s.Shape == "vault" || s.Shape == "multi_vault") && snowAbove(s.Rise/s.Span, .05) {
 		return s
 	}
 	length := s.Span
@@ -1017,6 +1084,9 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 	lmax := math.Max(length, s.Width)
 	lc := math.Min(100, 2*b-b*b/lmax)
 	h := s.RoofHeight
+	if h > 300 {
+		return s // No tabulated k above 300 m; retain ce=1.
+	}
 	heights := []float64{5, 10, 20, 40, 60, 80, 100, 150, 200, 250, 300}
 	kA := []float64{.75, 1, 1.25, 1.5, 1.7, 1.85, 2, 2.25, 2.45, 2.65, 2.75}
 	kB := []float64{.5, .65, .85, 1.1, 1.3, 1.45, 1.6, 1.9, 2.1, 2.3, 2.5}
@@ -1025,7 +1095,7 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 		vals = kA
 	}
 	k := vals[0]
-	if h >= 300 {
+	if h == 300 {
 		k = vals[len(vals)-1]
 	} else if h > 5 {
 		for i := 1; i < len(heights); i++ {
@@ -1062,7 +1132,7 @@ func SnowEnvironment(s SnowCalc) SnowCalc {
 }
 func snowRoofGradient(s SnowCalc) float64 {
 	switch s.Shape {
-	case "flat", "wall":
+	case "flat", "wall", "shed", "parapet":
 		return 0
 	case "vault", "multi_vault", "dome":
 		if s.Span > 0 {
@@ -1075,11 +1145,24 @@ func snowRoofGradient(s SnowCalc) float64 {
 }
 func (s SnowCalc) ReducedApplicable() bool { return s.JanuarySet && s.JanuaryTemp <= -5 }
 func SnowCompute(s SnowCalc) (SnowCalc, error) {
+	z, e := snowComputeBase(s)
+	if e != nil {
+		return z, e
+	}
+	cases, warnings := snow694BoundaryCases(z)
+	z.Cases = cases
+	z.BoundaryWarnings = warnings
+	return z, nil
+}
+func snowComputeBase(s SnowCalc) (SnowCalc, error) {
 	if s.RoofAssembly != nil {
 		return snowAssemblyCompute(s)
 	}
 	if snowSpecialShape(s.Shape) {
 		return snowSpecialCompute(s)
+	}
+	if e := snowDeriveLongitudinalWidths(&s); e != nil {
+		return s, e
 	}
 	s.B14 = nil
 	s.Slide = nil
@@ -1118,9 +1201,12 @@ func SnowCompute(s SnowCalc) (SnowCalc, error) {
 	if err != nil {
 		return s, err
 	}
+	if s.Shape == "skylight" && (s.RightRoof == nil || s.RightRoof.Shape == "none") {
+		cases = snowLanternComplete(s, cases)
+	}
 	cases = snowAddSectorPartialCases(s, cases)
 	snowRoundCasesCE(s, cases)
-	s.Cases = cases
+	s.Cases = snowFilterAdditional(s, cases)
 	return s, nil
 }
 func (s SnowCalc) Q(mu float64) float64        { return s.Ground * s.CE * s.CT * mu }
@@ -1155,6 +1241,18 @@ func (s SnowCalc) FormulaLines() []string {
 	} else if s.ClimateOrigin == "manual" {
 		lines = append(lines, "Климатические параметры заданы пользователем")
 	}
+	if n := snowPairSameLevelNote(s); n != "" {
+		lines = append(lines, n)
+	}
+	if n := snowStandardPairNote(s); n != "" {
+		lines = append(lines, n)
+	}
+	for _, w := range []string{snowPairWarning(s), snowRidgeNotice(s), snowLongitudinalNotice(s)} {
+		if w != "" {
+			lines = append(lines, w)
+		}
+	}
+	lines = append(lines, s.BoundaryWarnings...)
 	return lines
 }
 func yesSnow(ok bool) string {

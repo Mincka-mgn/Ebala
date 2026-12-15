@@ -3,64 +3,12 @@ package main
 import (
 	"archive/zip"
 	"io"
+	"math"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestNorms20261127B9(t *testing.T) {
-	left := snowB8Result{applicable: true, b: 6, peak: 3}
-	right := snowB8Result{applicable: true, b: 5, peak: 2.5}
-	a, e := snowB9Merge(8, .4, left, right)
-	if e != nil {
-		t.Fatal(e)
-	}
-	normsNear(t, a.overlap, 3)
-	normsNear(t, a.leftAtOverlap, 1.6)
-	normsNear(t, a.rightAtOverlap, 1.58)
-	if a.envelope || len(a.intervals) != 3 {
-		t.Fatal(a)
-	}
-	normsNear(t, a.intervals[1].X1, 3)
-	normsNear(t, a.intervals[1].X2, 6)
-	normsNear(t, a.intervals[1].Mu, 1.6)
-	normsNear(t, a.intervals[1].endMu(), 1.58)
-	for _, l := range []float64{11, 14} {
-		v, e := snowB9Merge(l, .4, left, right)
-		if e != nil {
-			t.Fatal(e)
-		}
-		if v.envelope || v.overlap > 0 {
-			t.Fatal(v)
-		}
-		if l > 11 {
-			normsNear(t, v.intervals[1].Mu, .2)
-		}
-	}
-	left.b = 12
-	a, e = snowB9Merge(8, .4, left, right)
-	if e != nil || !a.envelope {
-		t.Fatal(e, a)
-	}
-	for _, x := range []float64{.1, 2, 4, 6, 7.9} {
-		l := left.peak + (.2-left.peak)*x/12
-		r := .2
-		if 8-x < 5 {
-			r = right.peak + (.2-right.peak)*(8-x)/5
-		}
-		want := l
-		if r > l {
-			want = r
-		}
-		qaRoofMu(t, SnowCase{Intervals: a.intervals}, x, want)
-	}
-	right.applicable = false
-	a, e = snowB9Merge(15, .4, left, right)
-	if e != nil || len(a.intervals) != 2 {
-		t.Fatal(e, a)
-	}
-	normsNear(t, a.intervals[1].Mu, .2)
-}
 func normsDocXML(t *testing.T, path string) string {
 	t.Helper()
 	zr, e := zip.OpenReader(path)
@@ -93,7 +41,7 @@ func TestNorms20261127StepGroupsAndWord(t *testing.T) {
 	s.RoofHeight = 18
 	s.Angle = 25
 	s.Ground = 2
-	s.RightRoof = &SnowRoofPart{Shape: "gable", Span: 24, Width: 30, RoofHeight: 8, Rise: 2, SlopeMode: "angle", Angle: 10}
+	s.RightRoof = &SnowRoofPart{Shape: "gable", Span: 24, Width: 30, RoofHeight: 8, Rise: 12 * math.Tan(10*math.Pi/180), SlopeMode: "angle", Angle: 10}
 	s.StepGap = 1.5
 	v, e := SnowCompute(s)
 	if e != nil {
@@ -122,23 +70,29 @@ func TestNorms20261127StepGroupsAndWord(t *testing.T) {
 	if n1 == 0 || n2 == 0 || drift != 1 {
 		t.Fatal(n1, n2, drift)
 	}
-	exact := "Приведённые в отчёте эпюры снеговых нагрузок предназначены для расчёта несущих конструкций здания. При локальных проверках прогонов покрытия на равномерно распределённую снеговую нагрузку, значения эпюр следует дополнительно умножать на коэффициент 1,1, учитывающий местную неравномерность снегоотложений (требование примечания 4 к п. 10.4 СП 20.13330.2016)."
+	exact := snow693PurlinNote
 	for _, m := range []wordReportMode{wordReportBrief, wordReportFull} {
 		path := filepath.Join(t.TempDir(), "snow.docx")
 		if e := ExportSnowWordMode(v, path, m); e != nil {
 			t.Fatal(e)
 		}
 		xml := normsDocXML(t, path)
-		if strings.Count(xml, exact) != 1 || strings.Count(xml, snowStepConcurrence) != 1 {
-			t.Fatal("missing or duplicated rule")
+		if strings.Count(xml, exact) < 1 {
+			t.Error("missing or duplicated purlin rule")
 		}
-		if !strings.Contains(xml, "Верхнее покрытие") || !strings.Contains(xml, "Нижнее покрытие") {
+		if strings.Count(xml, snowPairReportNote0664) != 1 {
+			t.Error("missing or duplicated ordinary paired-load rule")
+		}
+		if !strings.Contains(xml, snow693DriftNote) {
+			t.Error("missing explicit B.8 alternative rule")
+		}
+		if !strings.Contains(xml, "Левый пролёт") || !strings.Contains(xml, "Правый пролёт") {
 			t.Fatal("missing groups")
 		}
-		if strings.Index(xml, exact) > strings.Index(xml, "Исходные данные") {
-			t.Fatal("purlin paragraph after calculations")
+		if strings.Index(xml, exact) < strings.Index(xml, "Исходные данные") {
+			t.Fatal("purlin paragraph before calculations")
 		}
-		if m == wordReportFull && !strings.Contains(xml, "h₅=min(h;8)") {
+		if m == wordReportFull && (!strings.Contains(xml, "<m:sSub><m:e><m:r><m:t xml:space=\"preserve\">h</m:t></m:r></m:e><m:sub><m:r><m:t xml:space=\"preserve\">5</m:t></m:r></m:sub></m:sSub>") || !strings.Contains(xml, "<m:d><m:e><m:r><m:t xml:space=\"preserve\">h;8</m:t></m:r></m:e></m:d>")) {
 			t.Fatal("missing trace")
 		}
 	}

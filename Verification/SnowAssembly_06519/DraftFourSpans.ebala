@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "snow_assembly_draft": {
+    "region_selection": -1,
+    "terrain_selection": 1,
+    "ground": "2",
+    "units_selection": 0,
+    "Joins": [
+      {
+        "Gap": "0,25"
+      },
+      {
+        "Gap": "0,5"
+      },
+      {
+        "Canopy": false,
+        "Gap": "0"
+      }
+    ],
+    "Spans": [
+      {
+        "Mode": 0,
+        "Shape": 2,
+        "Slope": "0",
+        "Height": "8",
+        "A": "",
+        "Width": "40",
+        "F": "",
+        "Span": "20",
+        "H1": ""
+      },
+      {
+        "Mode": 0,
+        "Shape": 4,
+        "Slope": "0",
+        "Height": "8",
+        "A": "6",
+        "Width": "40",
+        "F": "0,4",
+        "Span": "18",
+        "H1": "1,5"
+      },
+      {
+        "Mode": 1,
+        "Shape": 3,
+        "Slope": "",
+        "Height": "12",
+        "A": "",
+        "Width": "40",
+        "F": "",
+        "Span": "31,",
+        "H1": ""
+      },
+      {
+        "Mode": 0,
+        "Shape": 2,
+        "Slope": "0",
+        "Height": "8",
+        "A": "",
+        "Width": "40",
+        "F": "",
+        "Span": "20",
+        "H1": ""
+      }
+    ],
+    "gamma": "1,4",
+    "constructed": true,
+    "visible_pair": 1
+  }
+}

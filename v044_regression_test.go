@@ -112,21 +112,16 @@ func Test044NamedWeightBlocksAndIndependentCopies(t *testing.T) {
 	}
 	dir := t.TempDir()
 	word := filepath.Join(dir, "report.docx")
-	excel := filepath.Join(dir, "report.xlsx")
 	if err := exportTempWord(r, word); err != nil {
 		t.Fatal(err)
 	}
-	if err := exportTempExcel(r, excel); err != nil {
-		t.Fatal(err)
-	}
 	w := zipDocumentPart(t, word, "word/document.xml")
-	x := zipDocumentPart(t, excel, "xl/worksheets/sheet1.xml")
 	for _, name := range []string{"Перекрытие второго этажа", "Утеплённая кровля", "ИТОГО"} {
-		if !strings.Contains(w, name) || !strings.Contains(x, name) {
+		if !strings.Contains(w, name) {
 			t.Fatalf("missing %s in group exports", name)
 		}
 	}
-	if strings.Count(w, "ИТОГО") != 2 || strings.Count(x, "ИТОГО") != 2 {
+	if strings.Count(w, "ИТОГО") != 2 {
 		t.Fatal("each construction must have an independent subtotal")
 	}
 	if !strings.Contains(w, `<w:cantSplit/>`) || !strings.Contains(w, `<w:keepNext/>`) || !strings.Contains(w, `<w:tblHeader`) {
@@ -177,17 +172,25 @@ func Test044SnowRidgeOptionalScheme(t *testing.T) {
 			t.Fatal("variant 3 without ridge equipment")
 		}
 	}
-	// A second roof uses its own schemes, not single-span B.1 ridge variant.
+	// A second independent roof does not disable the equipped gable.
 	s.RidgeEquipment = true
-	s.RightRoof = &SnowRoofPart{Shape: "gable", Span: 18, Width: 24, RoofHeight: 8, Angle: 20}
+	s.RoofHeight = 18
+	s.RightRoof = &SnowRoofPart{Shape: "gable", Span: 18, Width: 24, RoofHeight: 8, Angle: 20, Rise: 9 * math.Tan(20*math.Pi/180)}
 	paired, err := SnowCompute(s)
 	if err != nil {
 		t.Fatal(err)
 	}
+	ridge := 0
 	for _, c := range paired.Cases {
 		if strings.Contains(c.Source, "рисунок Б.1, вариант 3") {
-			t.Fatal("single-span ridge variant leaked into paired roof")
+			ridge++
+			if c.LocalRoof == nil || !c.LocalRoof.RidgeEquipment || c.LocalRoof.RoofHeight != s.RoofHeight {
+				t.Fatal("ridge scheme assigned to unequipped roof")
+			}
 		}
+	}
+	if ridge != 2 {
+		t.Fatalf("equipped roof must retain both B.1 variant 3 cases, got %d", ridge)
 	}
 }
 

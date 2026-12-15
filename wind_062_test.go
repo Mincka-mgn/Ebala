@@ -21,21 +21,11 @@ func TestWind062ZeroRoofHasNoRoofCasesInAnyOutput(t *testing.T) {
 	if len(c.Variants) != 2 {
 		t.Fatalf("expected two wind directions, got %d", len(c.Variants))
 	}
-	for _, v := range c.Variants {
-		for _, z := range v.Zones {
-			if z.Surface == "roof" {
-				t.Fatalf("h=0 created roof case %s/%s", v.ID, z.Code)
-			}
-		}
-	}
+	wind697CheckFlatRoof(t, c)
 	dir := t.TempDir()
 	report := TempReport{Version: 1, Winds: []WindCalculation{c}, WindTitles: []string{"Здание без подъёма кровли"}}
 	doc := filepath.Join(dir, "Проверка.docx")
-	xls := filepath.Join(dir, "Проверка.xlsx")
 	if err = exportTempWord(report, doc); err != nil {
-		t.Fatal(err)
-	}
-	if err = exportTempExcel(report, xls); err != nil {
 		t.Fatal(err)
 	}
 	r, err := zip.OpenReader(doc)
@@ -48,24 +38,10 @@ func TestWind062ZeroRoofHasNoRoofCasesInAnyOutput(t *testing.T) {
 			stream, _ := f.Open()
 			raw, _ := io.ReadAll(stream)
 			stream.Close()
-			if strings.Contains(string(raw), "Результаты для кровли") || strings.Contains(string(raw), "зона F") || strings.Contains(string(raw), "Разбивка двускатной кровли") {
-				t.Fatal("h=0 roof escaped into DOCX")
+			if !strings.Contains(string(raw), "Результаты для кровли") || !strings.Contains(string(raw), ">F</w:t>") {
+				t.Fatal("flat roof missing from DOCX")
 			}
 		}
-	}
-	r2, err := zip.OpenReader(xls)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer r2.Close()
-	sheets := 0
-	for _, f := range r2.File {
-		if strings.HasPrefix(f.Name, "xl/worksheets/") && strings.HasSuffix(f.Name, ".xml") {
-			sheets++
-		}
-	}
-	if sheets < 5 {
-		t.Fatalf("Excel missing calculated wall sheets: %d", sheets)
 	}
 }
 
@@ -103,13 +79,30 @@ func TestWind062CustomerWordIsCleanAndGrouped(t *testing.T) {
 			t.Fatalf("customer DOCX contains developer text: %q", bad)
 		}
 	}
-	for _, want := range []string{"Ветер вдоль конька", "Ветер поперёк конька", "Итого нормативная", "Итого расчётная", "wₘ =", "Знаковый вариант 2", "Размеры участков кровли", `<w:jc w:val="center"/>`} {
+	for _, want := range []string{"Исходная размерная схема здания", "Ветер вдоль конька", "Ветер поперёк конька", "<m:oMath>", "Знаковый вариант 2", "Размеры участков кровли", `<w:jc w:val="center"/>`} {
 		if !strings.Contains(xml, want) {
 			t.Errorf("missing customer-facing item %q", want)
 		}
 	}
-	if figures != 4 {
-		t.Errorf("expected two explanatory pictures per direction, got %d", figures)
+	wantHeaders := []string{"Средняя нормативная", "Средняя расчётная"}
+	if c.Input.PulseMode != "mean" {
+		wantHeaders = []string{"Средняя нормативная", "Пульсационная нормативная", "Суммарная нормативная", "Суммарная расчётная"}
+	}
+	for _, h := range wantHeaders {
+		if !strings.Contains(xml, h) {
+			t.Errorf("missing pressure header %q", h)
+		}
+	}
+	wantFigures := 5 // Four zoning plans plus the input dimension scheme.
+	for _, v := range c.Variants {
+		for _, z := range v.Zones {
+			if z.Surface != "roof" {
+				wantFigures++
+			}
+		}
+	}
+	if figures != wantFigures {
+		t.Errorf("missing plans or pressure epures: %d/%d", figures, wantFigures)
 	}
 }
 
@@ -138,7 +131,7 @@ func TestWind062NumbersRussianAndNoFalsePrecision(t *testing.T) {
 		n int
 		s string
 	}{
-		{.920000, 3, "0,92"}, {2, 3, "2,0"}, {1.92449, 3, "1,924"}, {-0.685637, 3, "−0,686"}, {1215.002, 3, "1 215,002"}, {12.04, 1, "12,0"},
+		{.920000, 3, "0,92"}, {2, 3, "2"}, {1.92449, 3, "1,924"}, {-0.685637, 3, "−0,686"}, {1215.002, 3, "1215,002"}, {12.04, 1, "12"},
 	} {
 		if a := windWordFmt(v.x, v.n); a != v.s {
 			t.Errorf("%v -> %q expected %q", v.x, a, v.s)
@@ -147,3 +140,29 @@ func TestWind062NumbersRussianAndNoFalsePrecision(t *testing.T) {
 }
 
 var _ = os.ErrNotExist
+
+func wind697CheckFlatRoof(t *testing.T, c WindCalculation) {
+	t.Helper()
+	for _, v := range c.Variants {
+		area := 0.
+		n := 0
+		for _, z := range v.Zones {
+			if z.Surface != "roof" {
+				continue
+			}
+			n++
+			if z.Alternative != "1" || z.Calculation.Input.RoofPitchDeg != 0 || len(z.Calculation.Profile) != 1 || z.Calculation.Profile[0].Z != c.Input.Height {
+				t.Fatal("invalid flat roof", z.Code)
+			}
+			for _, r := range z.Rectangles {
+				area += (r.X1 - r.X0) * (r.Y1 - r.Y0)
+			}
+			if v.ID == "CROSS" && z.Code == "F" && math.Abs(z.Calculation.Result.C+1.8) > 1e-10 {
+				t.Fatal("flat roof F coefficient")
+			}
+		}
+		if n == 0 || math.Abs(area-c.Input.Depth*c.Input.Rho) > 1e-8 {
+			t.Fatal("flat roof plan coverage", v.ID, n, area)
+		}
+	}
+}

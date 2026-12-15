@@ -105,13 +105,9 @@ func Test043PlacementGroupPersistAndOutput(t *testing.T) {
 		t.Fatal("lost crane placements in project")
 	}
 	r := loaded.selectedReport()
-	for _, ext := range []string{"docx", "xlsx"} {
+	for _, ext := range []string{"docx"} {
 		path := filepath.Join(dir, "report."+ext)
-		if ext == "docx" {
-			err = exportTempWord(r, path)
-		} else {
-			err = exportTempExcel(r, path)
-		}
+		err = exportTempWord(r, path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +121,7 @@ func Test043PlacementGroupPersistAndOutput(t *testing.T) {
 			if strings.HasSuffix(file.Name, ".png") {
 				countPNG++
 			}
-			if strings.HasSuffix(file.Name, "document.xml") || strings.HasSuffix(file.Name, "sheet1.xml") {
+			if strings.HasSuffix(file.Name, "document.xml") {
 				reader, e := file.Open()
 				if e != nil {
 					t.Fatal(e)

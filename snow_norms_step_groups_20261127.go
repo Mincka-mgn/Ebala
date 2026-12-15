@@ -6,10 +6,11 @@ import (
 )
 
 const snowStepConcurrence = "Каждое загружение верхнего покрытия рассматривается совместно с каждым загружением нижнего покрытия. Местная эпюра снегового мешка является самостоятельным вариантом нижнего покрытия и не прибавляется к его обычным эпюрам."
-const snowStepIndependent = "При разрыве между покрытиями более 1,5 м нагрузки определены независимо; совместное действие не предписывается."
+const snowStepIndependent = "При разрыве между покрытиями более 1,5 м нагрузки определены независимо; для общих несущих конструкций рассматриваются неблагоприятные сочетания."
 
 func snowPartCalc(s SnowCalc, p SnowRoofPart) SnowCalc {
 	s.Shape = p.Shape
+	s.LongitudinalSteps = p.LongitudinalSteps
 	s.Span = p.Span
 	s.RightRoof = nil
 	s.Angle = p.resolvedAngle()
@@ -24,7 +25,7 @@ func snowPartCalc(s SnowCalc, p SnowRoofPart) SnowCalc {
 	s.H = p.LanternHeight
 	s.SkylightWidth = p.SkylightWidth
 	s.LanternRise = p.LanternRise
-	s.RidgeEquipment = false
+	s.RidgeEquipment = p.Shape == "gable" && p.RidgeEquipment
 	s.WarmRoof = p.WarmRoof
 	s.StepGap = 0
 	s.StepWallAtRight = false
@@ -43,6 +44,9 @@ func snowCaseCalc(s SnowCalc, c SnowCase) SnowCalc {
 	}
 	if c.CaseCE != nil {
 		s.CE = *c.CaseCE
+	}
+	if c.CaseCT != nil {
+		s.CT = *c.CaseCT
 	}
 	return s
 }
@@ -150,6 +154,12 @@ func snowStepRule(s SnowCalc) string {
 	}
 	if s.StepGap > 1.5 {
 		return snowStepIndependent
+	}
+	if snowPairWarning(s) != "" {
+		return "Самостоятельные загружения покрытий не образуют автоматически нормативные сочетания. Совместность устанавливает инженер."
+	}
+	if snowRidgeNotice(s) != "" {
+		return "Обычные эпюры нижнего покрытия и местный снеговой мешок являются альтернативами. Совместность эпюр верхнего и нижнего покрытий определяется отдельно с учётом направления снегопереноса; СП не устанавливает универсального правила сочетания варианта 3 Б.1 с Б.8."
 	}
 	return snowStepConcurrence
 }

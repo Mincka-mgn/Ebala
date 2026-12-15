@@ -36,7 +36,11 @@ func iceFigure(s IceLoadCalc) ([]byte, error) {
 	vmax = iceNiceMax(vmax)
 	X := func(x float64) int { return left + int(float64(right-left)*x/vmax) }
 	Y := func(h float64) int { return bottom - int(float64(bottom-top)*(h-h0)/(h1-h0)) }
-	f.text(24, 9, 4, "Гололёд и ветер. Распределение по высоте", black)
+	title := "Гололёд. Распределение по высоте"
+	if s.Wind.Enabled {
+		title = "Гололёд и ветер. Распределение по высоте"
+	}
+	f.text(24, 9, 4, title, black)
 	f.line(25, 92, 60, 92, black)
 	f.text(70, 70, 3, "Гололёд норм.", black)
 	f.line(346, 92, 381, 92, red)
@@ -50,7 +54,7 @@ func iceFigure(s IceLoadCalc) ([]byte, error) {
 	for j := 0; j <= 5; j++ {
 		x := left + (right-left)*j/5
 		f.line(x, top, x, bottom, grid)
-		a := decimalInput(vmax*float64(j)/5, 0)
+		a := word68Number(vmax*float64(j)/5, 3)
 		f.text(x-snowCaptionWidth(a, 3)/2, 370, 3, a, black)
 	}
 	for j := 0; j <= 4; j++ {
@@ -92,15 +96,20 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 	}
 	var b strings.Builder
 	const sp = "СП 20.13330.2016"
-	b.WriteString(snowWordHeading("Гололёдная нагрузка и совместное действие с ветром"))
-	b.WriteString(snowWordParagraph("Нормативное основание: " + sp + ", разделы 11, 12; сочетания по пунктам 6.4 и 12.3."))
+	if s.Wind.Enabled {
+		b.WriteString(snowWordHeading("Гололёдная нагрузка и совместное действие с ветром"))
+		b.WriteString(snowWordParagraph("Нормативное основание: " + sp + ", разделы 11, 12; сочетания по пунктам 6.4 и 12.3."))
+	} else {
+		b.WriteString(snowWordHeading("Гололёдная нагрузка"))
+		b.WriteString(snowWordParagraph("Нормативное основание: " + sp + ", раздел 12."))
+	}
 	inputs := [][]string{
 		{"Гололёдный район", s.Region, sp + ", таблица 12.1; карта 3 приложения Е"},
 		{"Тип элемента", s.Description(), sp + ", пункт 12.2"},
 		{"Исходная нормативная толщина стенки гололёда b, мм", decimalInput(s.BaseMM, 2), sp + ", таблица 12.1 / данные наблюдений"},
 		{"Высота элемента над землёй h, м", decimalInput(s.HeightStart, 1) + "…" + decimalInput(s.HeightEnd, 1), "Высота над поверхностью земли"},
 		{"Плотность льда ρ, кг/м³", decimalInput(s.density()*1000, 0), sp + ", пункт 12.2"},
-		{"Коэффициент надёжности для гололёда γf", "1,80", sp + ", пункт 12.5"},
+		{"Коэффициент надёжности для гололёда γf", "1,8", sp + ", пункт 12.5"},
 		{"Тип высотной территории", iceHeightZoneName(s.HighZone), sp + ", таблица 12.2"},
 	}
 	if s.IsRound() {
@@ -109,15 +118,32 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 	if s.Shape == "round_wire" || s.Horizontal {
 		inputs = append(inputs, []string{"Горизонтальный подвешенный круглый элемент", "Да", sp + ", указание после таблицы 12.4: b на высотах ≥200 м уменьшается на 10%"})
 	}
-	if s.Shape == "surface_study" {
-		inputs = append(inputs, []string{"Коэффициент обледенения поверхности μ₂", decimalInput(s.Mu2, 3), sp + ", пункт 12.2; значение задано пользователем"})
+	if !s.IsRound() {
+		basis := sp + ", пункт 12.2; значение задано пользователем"
+		if s.Shape == "surface_small" {
+			basis = sp + ", пункт 12.2; элемент с малыми размерами сечения"
+		}
+		inputs = append(inputs, []string{"Коэффициент обледенения поверхности μ₂", decimalInput(s.Points[0].Mu2, 3), basis})
+	}
+	if s.HeightEnd > 100 {
+		high, e := s.highTable()
+		if e != nil {
+			return "", e
+		}
+		basis := sp + ", таблица 12.2"
+		if len(s.HighValuesMM) == 3 {
+			basis = "Материалы наблюдений: " + s.StudyReference
+		}
+		for j, h := range []int{200, 300, 400} {
+			inputs = append(inputs, []string{fmt.Sprintf("Толщина стенки гололёда на высоте %d м, мм", h), decimalInput(high[j], 3), basis})
+		}
 	}
 	if s.StudyReference != "" {
 		inputs = append(inputs, []string{"Источник специальных данных", s.StudyReference, "Материалы наблюдений/исследований, предоставленные пользователем"})
 	}
 	if s.Wind.Enabled {
 		w0, _ := windForZone(s.Wind.Zone)
-		psi := "0,60"
+		psi := "0,6"
 		if s.IsFlexible() {
 			psi = "0,25"
 		}
@@ -131,48 +157,22 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 				}
 				return s.Wind.Drag
 			}(), 3), sp + ", пункт 11.1.7, приложение В"},
-			[]string{"Коэффициент надёжности для ветра γf", "1,40", sp + ", пункт 11.4"},
+			[]string{"Коэффициент надёжности для ветра γf", "1,4", sp + ", пункт 11.4"},
 			[]string{"Коэффициент сочетания ветра при ведущем гололёде ψ", psi, sp + ", пункт 12.3б"},
 		)
 		if s.Wind.PulseVerified {
 			inputs = append(inputs, []string{"Отношение пульсационной и средней составляющих ветра wp/wm", decimalInput(s.Wind.PulseRatio, 3), sp + ", пункт 11.1.8: " + s.Wind.PulseSource})
 		}
 	}
-	b.WriteString(snowWordTable("Исходные данные", []string{"Характеристика", "Значение", "Нормативное основание"}, inputs, []int{3250, 2100, 4150}))
-	b.WriteString(snowWordHeading("Принятые обозначения"))
-	for _, definition := range [][2]string{
-		{"h", "высота расположения элемента над поверхностью земли, м."},
-		{"b", "исходная нормативная толщина стенки гололёда, мм; в высотных расчётах используется соответствующее значение из таблицы 12.2 СП 20.13330.2016."},
-		{"k", "коэффициент изменения толщины стенки гололёда в зависимости от высоты, безразмерный."},
-		{"μ₁", "коэффициент, учитывающий влияние диаметра провода или троса на толщину гололёда, безразмерный."},
-		{"μ₂", "коэффициент, учитывающий отношение покрытой гололёдом площади поверхности к полной площади поверхности элемента, безразмерный."},
-		{"d", "диаметр круглого элемента до обледенения, мм."},
-		{"bэф", "толщина стенки гололёда с учётом высоты и применимых поправок, мм."},
-		{"ρ", "плотность гололёда, кг/м³ (в формулах учитывается соответствующее преобразование единиц)."},
-		{"g", "ускорение свободного падения, м/с²."},
-		{"iн", "нормативная вертикальная интенсивность гололёдной нагрузки, " + s.NormUnit() + "."},
-		{"iр", "расчётная вертикальная интенсивность гололёдной нагрузки, " + s.NormUnit() + "."},
-		{"γf", "коэффициент надёжности по нагрузке."},
-	} {
-		b.WriteString(iceWordDefinition(definition[0], definition[1]))
+	b.WriteString(snow68Table("Исходные данные", []string{"Характеристика", "Значение", "Нормативное основание"}, inputs, []int{3250, 2100, 4150}))
+	if s.HeightStart < 5 {
+		b.WriteString(snowWordParagraph("Для высот от 0 до 5 м коэффициент k для гололёдной нагрузки принят равным 0,8 по значению на отметке 5 м (таблица 12.3 СП 20.13330.2016). Применение этого значения ниже 5 м — принятое инженерное допущение; фактические высоты не изменяются."))
+	}
+	if wordReportDetail(modes) == wordReportFull {
+		b.WriteString(ice06914Method(s))
 	}
 	if s.Wind.Enabled {
-		for _, definition := range [][2]string{
-			{"w₀", "нормативное ветровое давление для выбранного района, кПа."},
-			{"kвет(h)", "коэффициент изменения ветрового давления с высотой, безразмерный."},
-			{"Cx", "коэффициент лобового аэродинамического сопротивления элемента, безразмерный."},
-			{"ψ", "коэффициент сочетания сопутствующей ветровой нагрузки при ведущем гололёде, безразмерный."},
-			{"dл", "расчётный диаметр круглого элемента с гололёдом, мм."},
-			{"wн", "нормативная горизонтальная ветровая нагрузка на обледеневший элемент, " + s.NormUnit() + "."},
-			{"wр, Б", "расчётная горизонтальная ветровая нагрузка при ведущем гололёде, " + s.NormUnit() + "."},
-			{"wр, А", "расчётная горизонтальная ветровая нагрузка при ведущем ветре, без гололёда, " + s.NormUnit() + "."},
-		} {
-			b.WriteString(iceWordDefinition(definition[0], definition[1]))
-		}
-	}
-	b.WriteString(snowWordParagraph("По " + sp + ", формулы (12.1), (12.2): для круглого элемента i = π·b·k·μ₁·(d + b·k·μ₁)·ρ·g·10⁻³, Н/м; для остальных i′ = b·k·μ₂·ρ·g, Па. Расчётная гололёдная нагрузка равна 1,8 нормативной. Толщина bэф учитывает k и при необходимости μ₁; для подвешенного горизонтального круглого элемента поправка 0,9 к b применяется на высотах 200 м и более."))
-	if s.Wind.Enabled {
-		b.WriteString(snowWordParagraph("По " + sp + ", пункты 11.1.1–11.1.3 и 12.3: средняя ветровая нагрузка wₘ = w₀·kвет(h)·c. Для круглого элемента используется обдуваемый диаметр dл = d + 2bэф; удельная ветровая нагрузка в Н/м равна wₘ·dл/1000 (при wₘ в Па и dл в мм). Случай А: ветер ведущий, гололёд не учитывается; случай Б: гололёд ведущий, сопутствующий ветер умножается на ψ=0,25 для гибких элементов или 0,6 для остальных. Коэффициент надёжности для ветра 1,4 (п. 11.4)."))
+		b.WriteString(snowWordParagraph(iceWindCompleteness(s)))
 	}
 	rows := [][]string{}
 	for _, pt := range s.Points {
@@ -181,7 +181,7 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 			decimalInput(pt.Norm, 3), decimalInput(pt.Design, 3),
 		})
 	}
-	b.WriteString(snowWordTable("Результаты расчёта гололёдной нагрузки по высоте", []string{
+	b.WriteString(snow68Table("Результаты расчёта гололёдной нагрузки по высоте", []string{
 		"Высота h, м", "Толщина льда bэф, мм", "Нормативная гололёдная нагрузка, " + s.NormUnit(), "Расчётная гололёдная нагрузка, " + s.NormUnit(),
 	}, rows, []int{1600, 2400, 2750, 2750}))
 	if s.Wind.Enabled {
@@ -192,11 +192,18 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 				decimalInput(pt.WindDesign, 3), decimalInput(pt.WindLeading, 3),
 			})
 		}
-		b.WriteString(snowWordTable("Горизонтальная ветровая нагрузка по высоте", []string{
-			"Высота h, м", "Нормативная ветровая нагрузка, " + s.NormUnit(),
+		b.WriteString(snow68Table("Горизонтальная ветровая нагрузка по высоте", []string{
+			"Высота h, м", "Нормативный ветер при гололёде, " + s.NormUnit(),
 			"Расчётный ветер при гололёде, " + s.NormUnit(), "Расчётный ветер без гололёда, " + s.NormUnit(),
 		}, windRows, []int{1700, 2650, 2700, 2450}))
-		b.WriteString(snowWordParagraph("Ветровые нагрузки действуют горизонтально, гололёдные — вертикально; их интенсивности не суммируются как однонаправленные силы. Случаи А и Б определены по пункту 12.3 СП 20.13330.2016."))
+		b.WriteString(snowWordParagraph("Ветровые нагрузки действуют горизонтально, гололёдные — вертикально; их интенсивности не суммируются как однонаправленные силы."))
+		if wordReportDetail(modes) == wordReportBrief {
+			psi := 0.6
+			if s.IsFlexible() {
+				psi = 0.25
+			}
+			b.WriteString(snowWordParagraph("По п. 12.3 СП 20.13330.2016: сочетание А — ведущий ветер без гололёда; сочетание Б — ведущий гололёд с сопутствующим ветром на обледеневший элемент, ψ=" + word68Number(psi, 2) + "."))
+		}
 	}
 	pic, e := iceFigure(s)
 	if e != nil {
@@ -207,9 +214,13 @@ func iceWordAppend(s IceLoadCalc, imageCount *int, rel *strings.Builder, entries
 	entries[fmt.Sprintf("word/media/ice_%d.png", id)] = string(pic)
 	fmt.Fprintf(rel, `<Relationship Id="rId%d" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/ice_%d.png"/>`, id, id)
 	b.WriteString(strings.Replace(snowWordHeading("Высотные эпюры нагрузок"), "<w:pPr>", "<w:pPr><w:pageBreakBefore/>", 1))
-	b.WriteString(tempWordImageInline(id, 1400, 470))
+	caption := "Распределение гололёдной нагрузки по высоте"
+	if s.Wind.Enabled {
+		caption = "Распределение гололёдной и ветровой нагрузки по высоте"
+	}
+	b.WriteString(word06913Figure(tempWordImageInline(id, 1400, 470), 1, caption))
 
-	return b.String(), nil
+	return snow68NumberBody(b.String()), nil
 }
 
 func ExportIceWord(s IceLoadCalc, path string) error {

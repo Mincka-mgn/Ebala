@@ -92,6 +92,7 @@ func ExportWeightWordMode(w WeightCalc, path string, mode wordReportMode) error 
 	if strings.TrimSpace(w.Name) != "" {
 		b.WriteString(pText("Конструкция: " + w.Name))
 	}
+	b.WriteString(word06913TableTitle(1, "Собственный вес конструкции"))
 	b.WriteString(`<w:tbl><w:tblPr><w:tblBorders>`)
 	for _, e := range []string{"top", "left", "bottom", "right", "insideH", "insideV"} {
 		fmt.Fprintf(&b, `<w:%s w:val="single" w:sz="6" w:color="000000"/>`, e)
@@ -109,19 +110,19 @@ func ExportWeightWordMode(w WeightCalc, path string, mode wordReportMode) error 
 		}
 		b.WriteString(`</w:tr>`)
 	}
-	add("Наименование", "t, мм", "ρ, кг/м³", "gн, кгс/м²", "γf", "gр, кгс/м²")
+	b.WriteString(tempTableHeaderRow([]string{"Наименование", "t, мм", "ρ, кг/м³", "gн, кгс/м²", "γf", "gр, кгс/м²"}, widths))
 	for _, r := range w.Rows {
 		thick, den := "—", "—"
 		if r.Kind == "layer" {
 			thick = decimalInput(r.Thickness, 2)
 			den = decimalInput(r.Density, 2)
 		}
-		add(r.Name, thick, den, decimalInput(r.NormKgf(), 1), decimalInput(r.Gamma, 4), decimalInput(r.NormKgf()*r.Gamma, 1))
+		add(r.Name, thick, den, decimalInput(r.NormKgf(), 1), word68Number(r.Gamma, 3), decimalInput(r.NormKgf()*r.Gamma, 1))
 	}
 	add("ИТОГО", "", "", decimalInput(gn, 1), "", decimalInput(gr, 1))
 	b.WriteString(`</w:tbl>`)
-	b.WriteString(pText("Нормативная нагрузка: " + decimalInput(gn, 1) + " кгс/м² = " + decimalInput(kgfM2ToKpa(gn), 4) + " кПа."))
-	b.WriteString(pText("Расчётная нагрузка: " + decimalInput(gr, 1) + " кгс/м² = " + decimalInput(kgfM2ToKpa(gr), 4) + " кПа."))
+	b.WriteString(pText("Нормативная нагрузка: " + decimalInput(gn, 1) + " кгс/м² = " + word68Number(kgfM2ToKpa(gn), 3) + " кПа."))
+	b.WriteString(pText("Расчётная нагрузка: " + decimalInput(gr, 1) + " кгс/м² = " + word68Number(kgfM2ToKpa(gr), 3) + " кПа."))
 	if gn > 0 {
 		b.WriteString(pBold("Общий коэффициент надёжности по нагрузке γf,экв = " + decimalInput(eq, 3)))
 	} else {
@@ -129,7 +130,7 @@ func ExportWeightWordMode(w WeightCalc, path string, mode wordReportMode) error 
 	}
 	// The standalone Word table contains all needed input and output data.
 	// Detailed formula audit remains in Excel.
-	doc := `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="700" w:bottom="850" w:left="700"/></w:sectPr></w:body></w:document>`
+	doc := `<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>` + b.String() + `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr></w:body></w:document>`
 	return packageZip(path, map[string]string{
 		"[Content_Types].xml": `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`,
 		"_rels/.rels":         `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`,

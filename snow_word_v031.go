@@ -7,10 +7,10 @@ import (
 )
 
 func snowWordHeading(label string) string {
-	return `<w:p><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="260" w:after="120"/></w:pPr><w:r><w:rPr><w:b/><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t>` + tempXML(label) + `</w:t></w:r></w:p>`
+	return `<w:p><w:pPr><w:keepNext/><w:keepLines/><w:spacing w:before="160" w:after="80"/></w:pPr><w:r><w:rPr><w:b/><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t>` + tempXML(label) + `</w:t></w:r></w:p>`
 }
 func snowWordParagraph(s string) string {
-	return `<w:p><w:pPr><w:spacing w:after="100"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">` + tempXML(s) + `</w:t></w:r></w:p>`
+	return `<w:p><w:pPr><w:spacing w:after="60"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">` + tempXML(s) + `</w:t></w:r></w:p>`
 }
 func snowNormReference(s string) string {
 	if strings.Contains(s, snowNormSource) {
@@ -30,12 +30,12 @@ func snowWordCoefTrace(s SnowCalc) []string {
 		"В эпюрах подписи читаются так: чёрная нормативная (красная расчётная / зелёная пониженная), кПа. Например: 2,20 (3,08/1,10). Размеры в метрах.",
 	}
 	if s.JanuarySet {
-		o = append(o, "Средняя температура января T = "+decimalInput(s.JanuaryTemp, 2)+" °C; источник: "+snowClimateOrigin(s)+".")
+		o = append(o, "Средняя температура января T = "+decimalInput(s.JanuaryTemp, 2)+" °C.")
 	} else {
 		o = append(o, "Средняя температура января не задана; снижение снеговой нагрузки по условиям температуры не производится.")
 	}
 	if s.WinterWindSet {
-		o = append(o, "Средняя скорость ветра холодного периода V = "+decimalInput(s.WinterWind, 2)+" м/с; источник: "+snowClimateOrigin(s)+".")
+		o = append(o, "Средняя скорость ветра холодного периода V = "+decimalInput(s.WinterWind, 2)+" м/с.")
 	} else {
 		o = append(o, "Средняя скорость ветра холодного периода не задана.")
 	}
@@ -88,8 +88,8 @@ func snowWordCoefTrace(s SnowCalc) []string {
 				kv = kva[tempRow][windCol]
 			}
 			o = append(o, fmt.Sprintf("Снос ветром по п. 10.7 СП 20.13330.2016. Меньший размер b = %s м, больший L = %s м. Характерный размер lc = min(100; 2b−b²/L) = %s м (формула 10.3).", decimalInput(b, 2), decimalInput(lmax, 2), decimalInput(lc, 3)))
-			o = append(o, fmt.Sprintf("Для типа местности %s и высоты H=%s м коэффициент k(H) = %s, таблица 11.2 СП 20.13330.2016 (с интерполяцией). По температуре T=%s °C и скорости V=%s м/с коэффициент kv=%s, таблица 10.2.", s.Terrain, decimalInput(h, 2), decimalInput(k, 4), decimalInput(s.JanuaryTemp, 2), decimalInput(s.WinterWind, 2), decimalInput(kv, 3)))
-			o = append(o, fmt.Sprintf("ce = max(0,5; min(1,0; (kv−0,4√k)×(0,8+0,002lc))) = (%s−0,4√%s)×(0,8+0,002×%s), с ограничением = %s.", decimalInput(kv, 3), decimalInput(k, 4), decimalInput(lc, 3), decimalInput(s.CE, 3)))
+			o = append(o, fmt.Sprintf("Для типа местности %s и высоты H=%s м коэффициент k(H) = %s, таблица 11.2 СП 20.13330.2016 (с интерполяцией). По температуре T=%s °C и скорости V=%s м/с коэффициент kv=%s, таблица 10.2.", s.Terrain, decimalInput(h, 2), decimalInput(k, 3), decimalInput(s.JanuaryTemp, 2), decimalInput(s.WinterWind, 2), decimalInput(kv, 3)))
+			o = append(o, fmt.Sprintf("ce = max(0,5; min(1,0; (kv−0,4√k)×(0,8+0,002lc))) = (%s−0,4√%s)×(0,8+0,002×%s), с ограничением = %s.", decimalInput(kv, 3), decimalInput(k, 3), decimalInput(lc, 3), decimalInput(s.CE, 3)))
 		}
 	} else {
 		o = append(o, fmt.Sprintf("Для заданных условий снижение от сноса снега не применяется; ce = %s (пункты 10.6–10.9 СП 20.13330.2016).", decimalInput(s.CE, 3)))
@@ -108,10 +108,17 @@ func snowWordCoefTrace(s SnowCalc) []string {
 }
 func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 	if c.StepDrift {
-		return []string{"Нормативное основание: " + snowNormReference(c.Source) + ".", c.Note}
+		return []string{"Расчёт по: " + snowNormReference(c.Source) + ".", c.Note}
+	}
+	if snowGeneralPairApplied(s) || snowB7Applied(s) {
+		return []string{"Расчёт по: " + snowNormReference(c.Source) + ".", c.Note}
+	}
+	if snowStandardPairApplied(s) {
+		m, _ := snowStandardPair(s)
+		s = m
 	}
 	s = snowCaseCalc(s, c)
-	source := "Нормативное основание: " + snowNormReference(c.Source) + "."
+	source := "Расчёт по: " + snowNormReference(c.Source) + "."
 	if showTitle {
 		source += " Схема «" + c.Title + "»."
 	}
@@ -122,11 +129,19 @@ func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 	if s.RightRoof != nil && s.RightRoof.Shape != "none" {
 		r := *s.RightRoof
 		l := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise}
-		lines = append(lines, fmt.Sprintf("Левый пролёт: %s, L1=%s м, α1=%s°; правый пролёт: %s, L2=%s м, α2=%s°. Ширина общей расчётной схемы L1+L2=%s м.", snowShapeTitle(l.Shape), decimalInput(l.Span, 3), decimalInput(l.Angle, 3), snowShapeTitle(r.Shape), decimalInput(r.Span, 3), decimalInput(r.resolvedAngle(), 3), decimalInput(l.Span+r.Span, 3)))
+		lines = append(lines, fmt.Sprintf("Левый пролёт: %s, L1=%s м, α1=%s°; правый пролёт: %s, L2=%s м, α2=%s°. Ширина общей расчётной схемы L1+L2=%s м.", snowShapeTitle(l.Shape), decimalInput(l.Span, 3), decimalInput(l.Angle, 1), snowShapeTitle(r.Shape), decimalInput(r.Span, 3), decimalInput(r.resolvedAngle(), 1), decimalInput(l.Span+r.Span, 3)))
 		for _, p := range []SnowRoofPart{l, r} {
 			switch p.Shape {
 			case "flat", "mono", "gable":
-				lines = append(lines, fmt.Sprintf("Для %s при α=%s°: μ0=1 при α≤30°; μ0=(60−α)/30 при 30°<α<60°; μ0=0 при α≥60°; принято μ0=%s по приложению Б СП 20.13330.2016.", snowShapeTitle(p.Shape), decimalInput(p.resolvedAngle(), 3), decimalInput(snowRoofMu(p.resolvedAngle()), 4)))
+				alpha := math.Abs(p.resolvedAngle())
+				label := map[string]string{"flat": "плоского покрытия", "mono": "односкатного покрытия", "gable": "двускатного покрытия"}[p.Shape]
+				text := fmt.Sprintf("Для %s при α=%s° используем абсолютное значение |α|=%s°: μ0=1 при |α|≤30°; μ0=(60−|α|)/30 при 30°<|α|<60°; μ0=0 при |α|≥60°.", label, decimalInput(p.resolvedAngle(), 1), decimalInput(alpha, 1))
+				if alpha > 30 && alpha < 60 {
+					text += fmt.Sprintf(" μ0=(60−%s)/30=%s.", decimalInput(alpha, 1), decimalInput(snowRoofMu(alpha), 3))
+				} else {
+					text += " Принимаем μ0=" + decimalInput(snowRoofMu(alpha), 3) + "."
+				}
+				lines = append(lines, text+" Таблица Б.1 СП 20.13330.2016.")
 			case "vault":
 				R := p.Span*p.Span/(8*p.Rise) + p.Rise/2
 				lines = append(lines, fmt.Sprintf("Для сводчатого пролёта L=%s м, f=%s м: R=L²/(8f)+f/2=%s м. Местный угол α(x)=arctg(|x−L/2|/√(R²−(x−L/2)²)). Симметричная схема: μ1=cos(1,5α) по Б.2 СП 20.13330.2016.", decimalInput(p.Span, 3), decimalInput(p.Rise, 3), decimalInput(R, 3)))
@@ -142,13 +157,13 @@ func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 	}
 	switch s.Shape {
 	case "flat", "mono", "gable":
-		lines = append(lines, fmt.Sprintf("Базовый коэффициент μ0 = 1,000 при α≤30°; μ0=(60°−α)/30° при 30°<α<60°; μ0=0 при α≥60°. При α=%s° получено μ0=%s. Для варианта 2 коэффициенты 0,75μ0 и 1,25μ0. По примечанию 1 Б.1 на двух скатах двускатного покрытия непосредственно μ=0,9 и μ=1,1; необходимость проверки определяется конструктивной схемой.", decimalInput(s.Angle, 2), decimalInput(snowRoofMu(s.Angle), 3)))
+		lines = append(lines, fmt.Sprintf("Базовый коэффициент μ0 = 1 при |α|≤30°; μ0=(60°−|α|)/30° при 30°<|α|<60°; μ0=0 при |α|≥60°. При α=%s° получено μ0=%s. Для варианта 2 коэффициенты 0,75μ0 и 1,25μ0. По примечанию 1 Б.1 на двух скатах двускатного покрытия непосредственно μ=0,9 и μ=1,1; необходимость проверки определяется конструктивной схемой.", decimalInput(s.Angle, 1), decimalInput(snowRoofMu(s.Angle), 3)))
 	case "vault":
 		R := s.Span*s.Span/(8*s.Rise) + s.Rise/2
 		lines = append(lines, fmt.Sprintf("Для кругового свода радиус R = L²/(8f)+f/2 = %s²/(8×%s)+%s/2 = %s м. В каждой точке α(x)=arctg(|x−L/2|/√(R²−(x−L/2)²)).", decimalInput(s.Span, 3), decimalInput(s.Rise, 3), decimalInput(s.Rise, 3), decimalInput(R, 3)))
 		lines = append(lines, "Симметричная схема Б.2: μ1(x)=cos(1,5α(x)), при α≥60° μ1=0. Несимметричные схемы кругового свода: линейная интерполяция μ2 между контрольными сечениями; на противоположной половине принимается множитель 0,5. Числовые значения по участкам приведены в таблице.")
 	case "multi_vault":
-		lines = append(lines, fmt.Sprintf("Б.6, рисунок Б.9: n=%d, l=%s м, f=%s м, f/l=%s. Вариант 1: μ=1 на всём покрытии. Вариант 2 при f/l>0,1: линейно 2→0→2 на каждом пролёте. При максимальном уклоне более 20° применяются маски смежных половин сводов через пролёт к каждому применимому основному варианту; исходные μ сохранены, вне маски μ=0. Максимальный уклон %s°.", s.Count, decimalInput(s.Span, 3), decimalInput(s.Rise, 3), decimalInput(s.Rise/s.Span, 5), decimalInput(2*math.Atan2(2*s.Rise, s.Span)*180/math.Pi, 4)))
+		lines = append(lines, fmt.Sprintf("Б.6, рисунок Б.9: n=%d, l=%s м, f=%s м, f/l=%s. Вариант 1: μ=1 на всём покрытии. Вариант 2 при f/l>0,1: линейно 2→0→2 на каждом пролёте. При максимальном уклоне более 20° применяются маски смежных половин сводов через пролёт к каждому применимому основному варианту; исходные μ сохранены, вне маски μ=0. Максимальный уклон %s°.", s.Count, decimalInput(s.Span, 3), decimalInput(s.Rise, 3), decimalInput(s.Rise/s.Span, 3), decimalInput(2*math.Atan2(2*s.Rise, s.Span)*180/math.Pi, 1)))
 	case "shed":
 		lines = append(lines, "Шедовые покрытия по Б.4, рисунок Б.7: вариант 1 — μ=1,0 на всей горизонтальной проекции; вариант 2 — на половинах каждого шедового пролёта чередуются μ=1,4 и μ=0,6. Высота конька над землёй H входит в исходную геометрию, но не в коэффициент формы μ.")
 	case "parapet":
@@ -160,12 +175,12 @@ func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 	case "skylight":
 		p := snowLanternFactors(s)
 		lines = append(lines, fmt.Sprintf("Б.3, рисунки Б.4–Б.5: l=%s м, a=%s м, h1=%s м, f=%s м (подъём покрытия фонаря). b=(l−a)/2=%s м. При h1<f: b1=min(b; h1+f/2), иначе b1=min(b; h1); b1=%s м.", decimalInput(s.Span, 3), decimalInput(p.a, 3), decimalInput(s.H, 3), decimalInput(s.LanternRise, 3), decimalInput(p.b, 3), decimalInput(p.b1, 3)))
-		lines = append(lines, fmt.Sprintf("Формула (Б.2): μ1=0,8; μ2=1+0,1a/b=%s; μ3=min(4; 3h1/Sg; 1+0,5a/b1)=min(4; %s; %s)=%s. В зоне B μ=1 в обоих основных вариантах; зона A имеет ширину 1,5 м по длине здания. Зоны действуют одновременно.", decimalInput(p.mu2, 4), decimalInput(3*s.H/s.Ground, 4), decimalInput(1+.5*p.a/p.b1, 4), decimalInput(p.mu3, 4)))
+		lines = append(lines, fmt.Sprintf("Формула (Б.2): μ1=0,8; μ2=1+0,1a/b=%s; μ3=min(4; 3h1/Sg; 1+0,5a/b1)=min(4; %s; %s)=%s. В зоне B μ=1 в обоих основных вариантах.", decimalInput(p.mu2, 3), decimalInput(3*s.H/s.Ground, 3), decimalInput(1+.5*p.a/p.b1, 3), decimalInput(p.mu3, 3)))
 	case "dome":
 		d, f := s.Span, s.Rise
 		R := d*d/(8*f) + f/2
 		alpha := 2 * math.Atan2(2*f, d) * 180 / math.Pi
-		lines = append(lines, fmt.Sprintf("Сферический купол: D=%s м, f=%s м, f/D=%s; R=D²/(8f)+f/2=%s м; максимальный уклон α=%s°.", decimalInput(d, 3), decimalInput(f, 3), decimalInput(f/d, 4), decimalInput(R, 3), decimalInput(alpha, 3)))
+		lines = append(lines, fmt.Sprintf("Сферический купол: D=%s м, f=%s м, f/D=%s; R=D²/(8f)+f/2=%s м; максимальный уклон α=%s°.", decimalInput(d, 3), decimalInput(f, 3), decimalInput(f/d, 3), decimalInput(R, 3), decimalInput(alpha, 1)))
 		variant := 1
 		if c.Sector != nil {
 			variant = c.Sector.Variant
@@ -180,7 +195,7 @@ func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 		case 2:
 			cr := 2.55 - math.Exp(.8-14*f/d)
 			r1 := R * math.Sin(math.Pi/6)
-			lines = append(lines, fmt.Sprintf("Формула (Б.10) СП 20.13330.2016: μ₂=Cr1×(z/r1)²×sinβ при z≤r1; Cr1=%s; r1=%s м.", decimalInput(cr, 4), decimalInput(r1, 4)), "Для z>r1 линейная интерполяция по углу α между 30°, 45° и 60°; μ₂=1,5×sinβ при 45°, μ₂=0 при α≥60°.")
+			lines = append(lines, fmt.Sprintf("Формула (Б.10) СП 20.13330.2016: μ₂=Cr1×(z/r1)²×sinβ при z≤r1; Cr1=%s; r1=%s м.", decimalInput(cr, 3), decimalInput(r1, 3)), "Для z>r1 линейная интерполяция по углу α между 30°, 45° и 60°; μ₂=1,5×sinβ при 45°, μ₂=0 при α≥60°.")
 		case 3:
 			lines = append(lines, "Формула (Б.11) СП 20.13330.2016: μ₂=3×√(2f/D)×sin(3α)×sinβ. Вариант применён при отмеченных препятствиях / шероховатости / защите от ветра.")
 		}
@@ -189,7 +204,7 @@ func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 		}
 	case "cone":
 		C := snowConeDriftCoefficient(s.Angle)
-		lines = append(lines, fmt.Sprintf("Коническое покрытие диаметром D=%s м, α=%s°. Равномерная схема: μ1 по таблице Б.3 СП 20.13330.2016. Пространственный вариант: μ2(z,β)=Cr2×(z/r)×sinβ; Cr2=2,15×∛(α×π/180) при 7°<α≤30° (формула Б.12), Cr2=1,7×30°/α при 30°<α<60° (формула Б.13). Для заданного угла Cr2=%s. Здесь r=D/2, z — радиальная координата, β — полярный угол.", decimalInput(s.Span, 3), decimalInput(s.Angle, 3), decimalInput(C, 3)))
+		lines = append(lines, fmt.Sprintf("Коническое покрытие диаметром D=%s м, α=%s°. Равномерная схема: μ1 по таблице Б.3 СП 20.13330.2016. Пространственный вариант: μ2(z,β)=Cr2×(z/r)×sinβ; Cr2=2,15×∛(α×π/180) при 7°<α≤30° (формула Б.12), Cr2=1,7×30°/α при 30°<α<60° (формула Б.13). Для заданного угла Cr2=%s. Здесь r=D/2, z — радиальная координата, β — полярный угол.", decimalInput(s.Span, 3), decimalInput(s.Angle, 1), decimalInput(C, 3)))
 		if len(c.Polar) > 0 {
 			if lo, hi, ok := snowPartialSectorBounds(c); ok {
 				lines = append(lines, fmt.Sprintf("Сечение по диаметру через биссектрису сектора β=%s°. Границы %s°–%s°; вне сектора μ=0.", decimalInput((lo+hi)/2, 1), decimalInput(lo, 1), decimalInput(hi, 1)))
@@ -199,12 +214,12 @@ func snowWordMuTrace(s SnowCalc, c SnowCase, showTitle bool) []string {
 		}
 	case "step", "wall":
 		u, l := s.stepRoofs()
-		lines = append(lines, fmt.Sprintf("Перепад высот: верхнее покрытие L1=%s м и α1=%s°, нижнее L2=%s м и α2=%s°, перепад h=%s м. Коэффициенты снегопереноса определяются отдельно для верхнего и нижнего покрытия по Б.8 СП 20.13330.2016.", decimalInput(u.Span, 2), decimalInput(u.resolvedAngle(), 2), decimalInput(l.Span, 2), decimalInput(l.resolvedAngle(), 2), decimalInput(s.H, 2)))
+		lines = append(lines, fmt.Sprintf("Перепад высот: верхнее покрытие L1=%s м и α1=%s°, нижнее L2=%s м и α2=%s°, перепад h=%s м. Коэффициенты снегопереноса определяются отдельно для верхнего и нижнего покрытия по Б.8 СП 20.13330.2016.", decimalInput(u.Span, 2), decimalInput(u.resolvedAngle(), 1), decimalInput(l.Span, 2), decimalInput(l.resolvedAngle(), 1), decimalInput(s.H, 2)))
 		if strings.Contains(c.Title, "перепада") || strings.Contains(c.Title, "высокой стены") {
 			lines = append(lines, "Локальный занос формируется независимо от основного равномерного варианта; максимальное μ ограничивается нормативными условиями. Размер зоны b и используемые множители m1,m2 приведены ниже вместе с подстановкой.", "Промежуточные коэффициенты из расчётного ядра: "+c.Note)
 		}
 	case "multi_gable":
-		lines = append(lines, fmt.Sprintf("Б.5, рисунок Б.8: n=%d, l=%s м, α=%s°, общие габариты %s × %s м. Вариант 1: μ=1 независимо от α. При α≥15° для двух пролётов вариант 2 (0,6/1,4/0,6), для трёх и более вариант 3 (четверти и половины с μ=1,4/0,6). При α≥30° добавляется рисунок Б.9, вариант 2 (линейно 2→0→2). При α<15° и обоих габаритах >100 м — чередование 0,9/1,1. При α>20° — частичные схемы п. 10.4 с сохранением коэффициентов каждого применимого исходного варианта, вне нагруженных скатов μ=0.", s.Count, decimalInput(s.Span, 3), decimalInput(s.Angle, 4), decimalInput(s.Span*float64(s.Count), 3), decimalInput(s.Width, 3)))
+		lines = append(lines, fmt.Sprintf("Б.5, рисунок Б.8: n=%d, l=%s м, α=%s°, общие габариты %s × %s м. Вариант 1: μ=1 независимо от α. При α≥15° для двух пролётов вариант 2 (0,6/1,4/0,6), для трёх и более вариант 3 (четверти и половины с μ=1,4/0,6). При α≥30° добавляется рисунок Б.9, вариант 2 (линейно 2→0→2). При α<15° и обоих габаритах >100 м — чередование 0,9/1,1. При α>20° — частичные схемы п. 10.4 с сохранением коэффициентов каждого применимого исходного варианта, вне нагруженных скатов μ=0.", s.Count, decimalInput(s.Span, 3), decimalInput(s.Angle, 1), decimalInput(s.Span*float64(s.Count), 3), decimalInput(s.Width, 3)))
 	}
 	if c.Note != "" && s.Shape != "step" && s.Shape != "wall" {
 		lines = append(lines, "Дополнительные условия выбранной схемы: "+c.Note)

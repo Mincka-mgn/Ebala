@@ -72,6 +72,9 @@ func snowCADSlope(v snowInputSketch) (alpha, rise string) {
 }
 func snowCADLabel(v snowInputSketch, k string) string {
 	alpha, rise := snowCADSlope(v)
+	if v.report {
+		alpha, rise = v.reportAlpha, v.reportRise
+	}
 	value := map[string]string{"H": v.height, "L": v.span, "D": v.span, "B": v.width, "α": alpha, "f": rise, "h": rise, "a": v.a, "hф": v.hf, "h₁ф": v.ff, "n": v.count}[k]
 	if v.shape == "parapet" && k == "h" {
 		value = v.hf
@@ -87,6 +90,9 @@ func snowCADLabel(v snowInputSketch, k string) string {
 		if k == "h" {
 			k = "f"
 		}
+		if k == "a" {
+			k = "lф"
+		}
 		if k == "h₁ф" {
 			k = "fф"
 		}
@@ -94,6 +100,14 @@ func snowCADLabel(v snowInputSketch, k string) string {
 	return snowInputLabel(k+v.suffix, value, unit)
 }
 func snowCADImage(v snowInputSketch) ([]byte, error) {
+	f, err := snowCADFigure0673(v)
+	if err != nil {
+		return nil, err
+	}
+	return f.png()
+}
+
+func snowCADFigure0673(v snowInputSketch) (*snowFigure, error) {
 	p := snowCADTemplate(v.shape)
 	if p == nil {
 		return nil, fmt.Errorf("missing CAD template %s", v.shape)
@@ -157,6 +171,7 @@ func snowCADImage(v snowInputSketch) ([]byte, error) {
 			snowCADOutlineStroke(f, point(path[j-1]), point(path[j]))
 		}
 	}
+	layout := snowCADNewLabelLayout0673(f)
 	for _, l := range strings.Split(p[4], ";") {
 		kv := strings.SplitN(l, ":", 2)
 		if len(kv) != 2 {
@@ -168,20 +183,15 @@ func snowCADImage(v snowInputSketch) ([]byte, error) {
 		}
 		a := point(image.Pt(x, y))
 		t := snowCADLabel(v, kv[0])
+		x0 := a.X - snowCaptionWidth(t, 4)/2
 		if v.shape == "skylight" && (kv[0] == "hф" || kv[0] == "h₁ф") {
-			f.text(1188, a.Y-19, 4, t, snowInk)
-			continue
+			x0 = 1188
 		}
-		half := snowCaptionWidth(t, 4) / 2
-		if a.X < half+5 {
-			a.X = half + 5
+		if !layout.place(x0, a.Y-19, 4, t) {
+			return nil, fmt.Errorf("нет свободного места для подписи %s", t)
 		}
-		if a.X > 1395-half {
-			a.X = 1395 - half
-		}
-		snowParapetCentered(f, a.X, a.Y-19, 4, t)
 	}
-	return f.png()
+	return f, nil
 }
 
 // Small top overview, no dimensions: relative widths, levels and the gap.
@@ -257,8 +267,8 @@ func snowCADPairOverview(l, r snowInputSketch, gap string) ([]byte, error) {
 		f.line(px(offset+p.span), py(0), px(offset+p.span), py(q[len(q)-1].z), snowInk)
 		snowParapetCentered(f, px(offset+p.span/2), 9, 4, label)
 	}
-	one(a, 0, "Левое покрытие")
-	one(b, a.span+g, "Правое покрытие")
+	one(a, 0, "Левый пролёт")
+	one(b, a.span+g, "Правый пролёт")
 	f.line(px(0), py(0), px(total), py(0), snowDim)
 	return f.png()
 }
@@ -359,5 +369,5 @@ func snowResultCADImage0665(s SnowCalc) ([]byte, error) {
 	} else {
 		v.slope = decimalInput(s.Rise, 3)
 	}
-	return snowCADImage(v)
+	return snowPreviewCAD(v)
 }

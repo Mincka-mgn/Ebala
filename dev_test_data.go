@@ -204,7 +204,7 @@ func devSnowExample(shape, right string, n int, r *rand.Rand) (SnowCalc, int) {
 			s.Angle = float64(r.Intn(31))
 			s.LanternRise = float64(r.Intn(41)) / 10
 			s.SkylightWidth = math.Round(s.Span*(.1+.7*r.Float64())*100) / 100
-			s.RoofHeight = math.Max(s.RoofHeight, (s.Span-s.SkylightWidth)/2*math.Tan(s.Angle*math.Pi/180)+3)
+			s.RoofHeight = math.Max(s.RoofHeight, s.Span/2*math.Tan(s.Angle*math.Pi/180)+3)
 		case "multi_gable":
 			s.Angle = float64(r.Intn(76))
 			s.Width = float64(18 + r.Intn(133))
@@ -218,6 +218,9 @@ func devSnowExample(shape, right string, n int, r *rand.Rand) (SnowCalc, int) {
 			}
 			s.RoofHeight = math.Max(s.RoofHeight, s.Rise+3)
 		}
+	}
+	if shape == "cone" {
+		s.RoofHeight = math.Max(s.RoofHeight, s.Span/2*math.Tan(s.Angle*math.Pi/180)+3)
 	}
 	if shape == "superstructure" {
 		g := SnowB14Input{A: 3, B: 4, H: 2, S0: 2, Beta: 35}
@@ -357,7 +360,7 @@ func devSnowExample(shape, right string, n int, r *rand.Rand) (SnowCalc, int) {
 					run /= 2
 				}
 				if p.Shape == "skylight" {
-					run = (p.Span - p.SkylightWidth) / 2
+					run = p.Span / 2
 				}
 				p.Rise = run * math.Tan(p.Angle*math.Pi/180)
 			}

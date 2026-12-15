@@ -1,11 +1,8 @@
 package main
 
 import (
-	"archive/zip"
 	"encoding/json"
 	"math"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -172,63 +169,7 @@ func TestWind060RoofZoneFootprintsPartitionWholePlan(t *testing.T) {
 		}
 	}
 }
-func TestWind060RoofXLSXFormulaIndependence(t *testing.T) {
-	windTestData(t)
-	c, e := CalculateWindVariants(testRoofCaseBase(20))
-	if e != nil {
-		t.Fatal(e)
-	}
-	entries := map[string]string{
-		"xl/workbook.xml":            `<workbook><sheets></sheets></workbook>`,
-		"xl/_rels/workbook.xml.rels": `<Relationships></Relationships>`,
-		"[Content_Types].xml":        `<Types></Types>`,
-	}
-	if e := windExcelAdd(entries, []WindCalculation{c}, []string{"Проверочная двускатная крыша"}); e != nil {
-		t.Fatal(e)
-	}
-	for _, sheet := range []string{"Ветер В.3а 1", "Ветер В.3а 2", "Ветер В.3б"} {
-		if !strings.Contains(entries["xl/workbook.xml"], sheet) {
-			t.Fatalf("missing normative sheet %s", sheet)
-		}
-	}
-	all := strings.Join(mapValues(entries), "\n")
-	if !strings.Contains(all, "DEGREES(ATAN(2*") {
-		t.Fatal("pitch is not calculated by Excel")
-	}
-	for _, part := range []string{"Ветер В.3а 1", "Ветер В.3а 2", "Ветер В.3б", "B46", "B47", "MATCH(", "INDEX("} {
-		if !strings.Contains(all, part) {
-			t.Fatalf("missing formula dependency %s", part)
-		}
-	}
-	// No precomputed Go c in coefficient cells of roof calculation sheets.
-	for _, content := range entries {
-		if strings.Contains(content, "Аэродинамический коэффициент c") && strings.Contains(content, "В.3") {
-			if !strings.Contains(content, "<f>IF(") {
-				t.Fatal("coefficient is cached instead of formula")
-			}
-		}
-	}
-	// Structural check with an actual workbook emitted by the Ebala writer.
-	dir := t.TempDir()
-	path := filepath.Join(dir, "roof.xlsx")
-	if e := exportTempExcel(TempReport{Version: 1, Winds: []WindCalculation{c}, WindTitles: []string{"Тест"}}, path); e != nil {
-		t.Fatal(e)
-	}
-	z, e := zip.OpenReader(path)
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer z.Close()
-	if len(z.File) < 12 {
-		t.Fatal("suspiciously small Excel package")
-	}
-	for _, f := range z.File {
-		if strings.HasSuffix(f.Name, ".xml") && f.UncompressedSize64 == 0 {
-			t.Fatalf("empty XML %s", f.Name)
-		}
-	}
-	_ = os.Remove(path)
-}
+
 func mapKeys(m map[string]string) []string {
 	xs := make([]string, 0, len(m))
 	for k := range m {
@@ -260,7 +201,7 @@ func TestWind060RoofWordRetainsSourcesAndBranches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, term := range []string{"В.3а", "Знаковый вариант 2", "Зона F", "Зона G", "Отметка, м"} {
+	for _, term := range []string{"В.3а", "Знаковый вариант 2", ">F</w:t>", ">G</w:t>", "Ветровая нагрузка на кровлю", "Отметка, м"} {
 		if !strings.Contains(section, term) {
 			t.Errorf("DOCX lacks %q", term)
 		}
@@ -275,24 +216,3 @@ func TestWind060RoofWordRetainsSourcesAndBranches(t *testing.T) {
 // EBALA_WIND_QA_OUT=/path GO111MODULE=off go test -run TestWind060QAExport
 // produces independently inspectable DOCX/XLSX for the two-direction roof
 // and the complete sign alternatives.
-func TestWind060QAExport(t *testing.T) {
-	folder := os.Getenv("EBALA_WIND_QA_OUT")
-	if folder == "" {
-		t.Skip("Set EBALA_WIND_QA_OUT for export samples")
-	}
-	windTestData(t)
-	if e := os.MkdirAll(folder, 0755); e != nil {
-		t.Fatal(e)
-	}
-	calc, e := CalculateWindVariants(testRoofCaseBase(20))
-	if e != nil {
-		t.Fatal(e)
-	}
-	rpt := TempReport{Version: 1, Winds: []WindCalculation{calc}, WindTitles: []string{"Проверочная двускатная кровля"}}
-	if e := exportTempExcel(rpt, filepath.Join(folder, "Wind_Roof_20deg.xlsx")); e != nil {
-		t.Fatal(e)
-	}
-	if e := exportTempWord(rpt, filepath.Join(folder, "Wind_Roof_20deg.docx")); e != nil {
-		t.Fatal(e)
-	}
-}

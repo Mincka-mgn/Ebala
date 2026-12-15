@@ -15,7 +15,11 @@ import (
 
 // Only presentation is deduplicated. The existing snowPresentations is also
 // used inside the calculation core to assemble B.3 groups; do not change it.
-func snowDisplayViews(s SnowCalc) []SnowLoadView {
+func snowDisplayViews(s SnowCalc) []SnowLoadView { return snowDisplayViewsMode(s, false) }
+func snowReportViews(s SnowCalc) []SnowLoadView {
+	return snowDisplayViewsMode(s, s.RightRoof != nil && s.RightRoof.Shape != "none" && s.RoofAssembly == nil)
+}
+func snowDisplayViewsMode(s SnowCalc, keepDirections bool) []SnowLoadView {
 	raw := snowPresentations(s)
 	out := make([]SnowLoadView, 0, len(raw))
 	for _, v := range raw {
@@ -24,6 +28,9 @@ func snowDisplayViews(s SnowCalc) []SnowLoadView {
 		}
 		found := false
 		for i := range out {
+			if keepDirections {
+				break
+			}
 			if note := snowDisplayEquivalent(s, out[i], v); note != "" {
 				snowAppendViewNote(&out[i], note)
 				found = true
@@ -52,6 +59,17 @@ func snowDisplayViews(s SnowCalc) []SnowLoadView {
 			}
 		}
 		out = append(out, v)
+	}
+	// The 0.9/1.1 review case must retain its actual B.1 reference even
+	// in the short report and after merging mirror-equivalent views.
+	for i := range out {
+		for _, c := range out[i].Cases {
+			if strings.Contains(c.Source, "Б.1, примечание 1") {
+				snowAppendViewNote(&out[i], "Основание: Б.1, примечание 1 СП 20.13330.2016.")
+			} else if strings.Contains(c.Source, "Б.1, примечание 2") {
+				snowAppendViewNote(&out[i], "Основание: Б.1, примечание 2 СП 20.13330.2016.")
+			}
+		}
 	}
 	if s.RoofAssembly == nil {
 		var counts [3]int
@@ -85,6 +103,15 @@ func snowDisplayViews(s SnowCalc) []SnowLoadView {
 				out[i].Title = fmt.Sprintf("Загружение %s%d. %s", prefix, counts[group], snowCleanLoadName0664(t))
 			} else {
 				out[i].Title = fmt.Sprintf("Загружение %d. %s", i+1, snowCleanLoadName0664(t))
+			}
+		}
+	}
+	for i := range out {
+		if snowPairInfluence0673(s, out[i]) {
+			out[i].MultiSpan = true
+			out[i].Title += " (обусловлено многопролётностью)"
+			if math.Abs(s.Width-s.RightRoof.Width) > 1e-6 && s.Width > 0 && s.RightRoof.Width > 0 {
+				out[i].JointNote = snowJointNote0673
 			}
 		}
 	}
@@ -184,7 +211,7 @@ func snowDisplayEquivalent(s SnowCalc, a, b SnowLoadView) string {
 	for i, p := range a.Cases {
 		q := b.Cases[i]
 		if p.Source != q.Source || p.RoofGroup != q.RoofGroup || p.StepDrift || q.StepDrift ||
-			p.Sector != nil || q.Sector != nil || p.PlanMask != nil || q.PlanMask != nil || len(p.Polar) > 0 || len(q.Polar) > 0 ||
+			p.Sector != nil || q.Sector != nil || p.PlanMask != nil || q.PlanMask != nil || len(p.PlanRegions) > 0 || len(q.PlanRegions) > 0 || len(p.Polar) > 0 || len(q.Polar) > 0 ||
 			len(p.Cross) > 0 || len(q.Cross) > 0 || !reflect.DeepEqual(p.LocalRoof, q.LocalRoof) || !snowSameCE(s, p, q) {
 			return ""
 		}
@@ -293,8 +320,13 @@ func snowDisplayDimensions(s SnowCalc, c SnowCase) []float64 {
 	}
 	if s.RightRoof != nil && c.LocalRoof == nil {
 		d = append(d, s.Span)
-	}
-	if s.Shape == "gable" || s.Shape == "vault" {
+		if s.Shape == "gable" || s.Shape == "vault" {
+			d = append(d, s.Span/2)
+		}
+		if s.RightRoof.Shape == "gable" || s.RightRoof.Shape == "vault" {
+			d = append(d, s.Span+s.RightRoof.Span/2)
+		}
+	} else if s.Shape == "gable" || s.Shape == "vault" {
 		d = append(d, (mn+mx)/2)
 	}
 	if mn < 0 && mx > 0 {
@@ -310,6 +342,9 @@ func snowDisplayDimensions(s SnowCalc, c SnowCase) []float64 {
 	return out
 }
 func snowDimensionNote(s SnowCalc, c SnowCase) string {
+	if len(c.PlanRegions) > 0 {
+		return "Координаты областей: x — поперёк, y — вдоль каждого покрытия."
+	}
 	d := snowDisplayDimensions(s, c)
 	if len(d) < 2 || len(d) > 20 {
 		return ""
@@ -365,9 +400,8 @@ func snowContextActive(s SnowCalc, c SnowCase) int {
 	if s.Shape == "step" {
 		highLeft = !s.StepWallAtRight
 	} else if s.RightRoof != nil {
-		l := SnowRoofPart{Shape: s.Shape, Span: s.Span, Angle: s.Angle, Rise: s.Rise, SlopeMode: s.SlopeMode, RoofHeight: s.RoofHeight}
-		r := *s.RightRoof
-		highLeft = snowEdgeAtAbutment(l, true) >= snowEdgeAtAbutment(r, false)
+		l, r := snowPairParts(s)
+		highLeft = l.EdgeLevel >= r.EdgeLevel
 	}
 	if strings.Contains(t, "верхнее покрытие") {
 		if highLeft {
@@ -492,6 +526,9 @@ func snowDrawContext(s SnowCalc, c SnowCase, x0, y0, w, h int, labels bool, line
 	return true
 }
 func snowWordContextImage(s SnowCalc, c SnowCase, data []byte) ([]byte, int, error) {
+	if len(c.PlanRegions) > 0 {
+		return data, 470, nil
+	}
 	if len(snowContextParts(s, c)) == 0 {
 		return data, 470, nil
 	}

@@ -19,33 +19,34 @@ import (
 )
 
 type WindInput struct {
-	Region         string  `json:"region"`
-	ManualW0       bool    `json:"manual_w0,omitempty"`
-	W0KPa          float64 `json:"w0_kpa,omitempty"`
-	Terrain        string  `json:"terrain"`
-	Geometry       string  `json:"geometry"` // building or tower
-	Height         float64 `json:"height_m"`
-	Depth          float64 `json:"depth_m"`
-	Z              float64 `json:"z_m"`
-	AeroTable      string  `json:"aero_table"` // В.1, В.2 or manual
-	AeroZone       string  `json:"aero_zone"`
-	ManualC        float64 `json:"manual_c,omitempty"`
-	KMode          string  `json:"k_mode"`     // table or formula
-	PulseMode      string  `json:"pulse_mode"` // mean, nonresonant, dynamic
-	Rho            float64 `json:"rho_m,omitempty"`
-	Chi            float64 `json:"chi_m,omitempty"`
-	Frequency      float64 `json:"frequency_hz,omitempty"`
-	Delta          float64 `json:"delta,omitempty"`
-	StructuralType string  `json:"structural_type,omitempty"` // user-selected type for δ per СП 20, 11.1.10
-	Gamma          float64 `json:"gamma_f"`
-	DisplayUnit    string  `json:"display_unit,omitempty"`
-	RoofRise       float64 `json:"roof_rise_m,omitempty"`    // h: pitched roof rise; H is Height
-	ProfileStep    float64 `json:"profile_step_m,omitempty"` // шаг расчётных отметок, по умолчанию 2,5 м
-	RoofSpan       float64 `json:"roof_span_m,omitempty"`    // L: полный поперечный размер здания
-	RoofLength     float64 `json:"roof_length_m,omitempty"`  // B: полная длина здания
-	RoofFlow       string  `json:"roof_flow,omitempty"`      // RIDGE or CROSS
-	RoofBranch     string  `json:"roof_branch,omitempty"`    // 1 or 2, В.3а
-	RoofPitchDeg   float64 `json:"roof_pitch_deg,omitempty"` // вычислен из h и L, не отдельный исходный норматив
+	Region          string   `json:"region"`
+	ManualW0        bool     `json:"manual_w0,omitempty"`
+	W0KPa           float64  `json:"w0_kpa,omitempty"`
+	Terrain         string   `json:"terrain"`
+	Geometry        string   `json:"geometry"` // building or tower
+	Height          float64  `json:"height_m"`
+	Depth           float64  `json:"depth_m"`
+	Z               float64  `json:"z_m"`
+	AeroTable       string   `json:"aero_table"` // В.1, В.2 or manual
+	AeroZone        string   `json:"aero_zone"`
+	ManualC         float64  `json:"manual_c,omitempty"`
+	KMode           string   `json:"k_mode"`     // table or formula
+	PulseMode       string   `json:"pulse_mode"` // mean, nonresonant, dynamic
+	Rho             float64  `json:"rho_m,omitempty"`
+	Chi             float64  `json:"chi_m,omitempty"`
+	Frequency       float64  `json:"frequency_hz,omitempty"`
+	Delta           float64  `json:"delta,omitempty"`
+	StructuralType  string   `json:"structural_type,omitempty"` // user-selected type for δ per СП 20, 11.1.10
+	Gamma           float64  `json:"gamma_f"`
+	DisplayUnit     string   `json:"display_unit,omitempty"`
+	RoofRise        float64  `json:"roof_rise_m,omitempty"`    // h: pitched roof rise; H is Height
+	ProfileStep     float64  `json:"profile_step_m,omitempty"` // шаг расчётных отметок, по умолчанию 2,5 м
+	RoofSpan        float64  `json:"roof_span_m,omitempty"`    // L: полный поперечный размер здания
+	RoofLength      float64  `json:"roof_length_m,omitempty"`  // B: полная длина здания
+	RoofFlow        string   `json:"roof_flow,omitempty"`      // RIDGE or CROSS
+	RoofBranch      string   `json:"roof_branch,omitempty"`    // 1 or 2, В.3а
+	RoofBoundaryDeg *float64 `json:"roof_boundary_degrees,omitempty"`
+	RoofPitchDeg    float64  `json:"roof_pitch_deg,omitempty"` // вычислен из h и L, не отдельный исходный норматив
 }
 type WindResult struct {
 	W0Pa        float64  `json:"w0_pa"`
@@ -322,6 +323,14 @@ func (db *windDB) interpNu(rho, chi float64) (float64, error) {
 	}
 	xs := t.Arguments["rho_m"]
 	ys := t.Arguments["chi_m"]
+	if len(xs) < 2 || len(ys) < 2 {
+		return 0, errors.New("Недостаточно узлов таблицы 11.6")
+	}
+	if rho < xs[0] || chi < ys[0] {
+		return 1, nil
+	}
+	rho = math.Min(rho, xs[len(xs)-1])
+	chi = math.Min(chi, ys[len(ys)-1])
 	i, j, ax, e := bracketAxis(xs, rho)
 	if e != nil {
 		return 0, e
@@ -600,7 +609,11 @@ func (db *windDB) calculate(in WindInput) (WindResult, error) {
 			branch = 2
 		}
 		var er error
-		out.C, er = db.roofCoefficient(in.AeroTable, in.AeroZone, in.RoofPitchDeg, branch)
+		beta := in.RoofPitchDeg
+		if in.RoofBoundaryDeg != nil {
+			beta = *in.RoofBoundaryDeg
+		}
+		out.C, er = db.roofCoefficient(in.AeroTable, in.AeroZone, beta, branch)
 		if er != nil {
 			return out, er
 		}
@@ -673,7 +686,7 @@ func (db *windDB) calculate(in WindInput) (WindResult, error) {
 			xs := tab.Arguments["rho_m"]
 			ys := tab.Arguments["chi_m"]
 			if len(xs) > 1 && len(ys) > 1 && (in.Rho < xs[0] || in.Rho > xs[len(xs)-1] || in.Chi < ys[0] || in.Chi > ys[len(ys)-1]) {
-				warn("Размеры ρ, χ за пределами табл. 11.6: использована линейная экстраполяция")
+				warn("Размеры ρ, χ за пределами табл. 11.6: при превышении верхней границы приняты крайние табличные значения; ниже нижней границы принят ν=1")
 			}
 		}
 		warn("Для табл. 11.6 принята билинейная интерполяция; СП прямо не предписывает её метод")
@@ -828,16 +841,19 @@ func windDefaultInput(region string) WindInput {
 // mathematical core. It never interpolates pressure values between calls.
 // Chart sample heights and geometric transitions are deterministic.
 func CalculateWindProfile(in WindInput) (WindCalculation, error) {
+	return wind697Profile(in, in.Height)
+}
+func wind697Profile(in WindInput, top float64) (WindCalculation, error) {
 	in.KMode = "table"
 	if in.PulseMode != "mean" {
 		in.PulseMode = "nonresonant"
 	}
-	in.Z = in.Height
+	in.Z = top
 	primary, err := CalculateWind(in)
 	if err != nil {
 		return WindCalculation{}, err
 	}
-	zs, err := WindProfileHeights(in.Height, in.ProfileStep)
+	zs, err := WindProfileHeights(top, in.ProfileStep)
 	if err != nil {
 		return WindCalculation{}, err
 	}
@@ -845,7 +861,7 @@ func CalculateWindProfile(in WindInput) (WindCalculation, error) {
 	// drawn as a discontinuity, not blended into one long diagonal.
 	if in.Geometry == "building" && in.Height > 2*in.Depth {
 		for _, edge := range []float64{in.Depth, in.Height - in.Depth} {
-			if edge > 0 && edge < in.Height {
+			if edge > 0 && edge <= top {
 				zs = append(zs, edge)
 				// A point immediately before the upper jump makes the limit
 				// visible in a height-pressure diagram.
@@ -856,8 +872,21 @@ func CalculateWindProfile(in WindInput) (WindCalculation, error) {
 		}
 	} else if in.Geometry == "building" && in.Height > in.Depth {
 		edge := in.Height - in.Depth
-		if edge > 0 && edge < in.Height {
+		if edge > 0 && edge <= top {
 			zs = append(zs, edge, math.Nextafter(edge, 0))
+		}
+	}
+	// Retain normative support heights in the variable equivalent-height band.
+	if in.Geometry == "building" && in.Height > 2*in.Depth {
+		if db, e := getWindDB(); e == nil {
+			for _, id := range []string{"11.2", "11.4"} {
+				for _, r := range db.Tables[id].Rows {
+					z, e := numberCell(r[0])
+					if e == nil && z > in.Depth && z < in.Height-in.Depth && z < top {
+						zs = append(zs, z)
+					}
+				}
+			}
 		}
 	}
 	// Sorting is deterministic and keeps exact mandatory sampling points.

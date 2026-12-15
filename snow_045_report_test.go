@@ -49,7 +49,7 @@ func TestSnow045B3WordGroups(t *testing.T) {
 		t.Fatal(e)
 	}
 	xml := readDocXML(t, path)
-	if !strings.Contains(xml, "Совместное загружение зон A, B, C") {
+	if !strings.Contains(xml, "Зоны A, B, C одного загружения действуют одновременно") {
 		t.Fatal("missing joint case")
 	}
 	if !strings.Contains(xml, "Зона B") {
@@ -80,7 +80,7 @@ func TestSnow045B2WordOmitsMirroredImage(t *testing.T) {
 	if strings.Contains(xml, "Несимметричная (зеркальная)") {
 		t.Fatal("mirror shown as variant")
 	}
-	if !strings.Contains(xml, "должна быть проверена также в зеркальном отображении") {
+	if strings.Count(xml, "следует проверить также в зеркальном отображении относительно оси свода") != 1 {
 		t.Fatal("missing note")
 	}
 }
