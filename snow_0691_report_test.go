@@ -257,12 +257,13 @@ func Test0692ReportAudit(t *testing.T) {
 			}
 		}
 	}
-	b := snow692LoadMethod(z, v)
-	if strings.Count(b, "Пример определения нагрузок:") != 1 || !strings.Contains(b, ">0</w:t>") {
-		t.Fatal("one nonzero substitution and zero load row required")
+	mu, ok := snow06912FirstMu(z, w[0].Cases[0])
+	if !ok || mu != 1 {
+		t.Fatal("first nonzero ordinate", mu)
 	}
-	if snow693EquationResult("μ=0,123456") != "μ=0,123" || snow693EquationResult("μ≤0,123456") != "μ≤0,123456" {
-		t.Fatal("display rounding")
+	b := snow06912LoadSubstitution(z, mu, snow06912SingleOrdinate(w))
+	if strings.Count(b, "Пример определения нагрузок:") != 1 || strings.Contains(b, "<w:tbl>") {
+		t.Fatal("one substitution without duplicate table")
 	}
 	numbered := snow693NumberViews(z, v)
 	kept, masks := snowCompactReport(z, numbered)

@@ -1,7 +1,19 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.11",
+    "reviewed_for":  "0.69.12",
     "files":  [
+                  {
+                      "file":  "audit_06912_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "8D28CD80A6EB8827940245DBC137AE4FF995F0283D5344130A4BF1C8D30BF3E4",
+                      "tests":  [
+                                    {
+                                        "name":  "Test06912SnowReportSequence",
+                                        "return_when":  "С-01, С-03, С-06–08: порядок расчёта, Б.9, формулы, парапет, разрыв."
+                                    }
+                                ]
+                  },
                   {
                       "file":  "audit_06911_test.go",
                       "build_tag":  "",
@@ -66,7 +78,7 @@
                       "file":  "snow_0691_report_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "2F7BCC82B97950BC540C99732092B16E2F820306C07B632DEB7D8AD8E660CC35",
+                      "sha256":  "6460B3166D44B7CEF8D5750E337C419FC71157112E34181CD45003830B4860ED",
                       "tests":  [
                                     {
                                         "name":  "Test0691DetailedSnowReports",

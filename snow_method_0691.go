@@ -264,7 +264,13 @@ func snow691FormMethod(s SnowCalc, c SnowCase, zone string) (string, bool) {
 			f("μ=1")
 		}
 	case "multi_gable", "multi_vault":
-		if local.Shape == "multi_vault" {
+		if strings.Contains(src, "Б.9") {
+			clause := "Б.5"
+			if local.Shape == "multi_vault" {
+				clause = "Б.6"
+			}
+			p("Коэффициенты принимаем по " + clause + ", рисунок Б.9 СП 20.13330.2016.")
+		} else if local.Shape == "multi_vault" {
 			p("Коэффициенты принимаем по Б.6, рисунок Б.9 СП 20.13330.2016.")
 		} else {
 			p("Коэффициенты принимаем по Б.5, рисунок Б.8 СП 20.13330.2016.")

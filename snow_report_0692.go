@@ -45,19 +45,6 @@ func snow692StepRow(steps []float64) [][]string {
 	return [][]string{{"Продольные шаги, м", strings.Join(a, "; ")}, {"Сумма продольных шагов, м", word68Number(total, 3)}}
 }
 
-// All groups of equal input coefficients share one load conversion table.
-// Values are selected from the actual stored cases, not recalculated shapes.
-type snow692Factors struct {
-	ground, ce, ct, gamma float64
-	reduced               bool
-}
-type snow692Group struct {
-	key   snow692Factors
-	calc  SnowCalc
-	mus   []float64
-	sides int
-}
-
 func snow692LoadValues(c SnowCase) []float64 {
 	var vals []float64
 	add := func(v float64) {
@@ -113,112 +100,6 @@ func snow692LoadValues(c SnowCase) []float64 {
 	}
 	return vals
 }
-func snow692LoadMethod(s SnowCalc, views []SnowLoadView) string {
-	var groups []snow692Group
-	for _, v := range views {
-		for _, c := range v.Cases {
-			local := snowCaseCalc(s, c)
-			k := snow692Factors{local.Ground, local.CE, local.CT, local.Gamma, local.ReducedApplicable()}
-			i := -1
-			for j, g := range groups {
-				if g.key == k {
-					i = j
-					break
-				}
-			}
-			if i < 0 {
-				i = len(groups)
-				groups = append(groups, snow692Group{key: k, calc: local})
-			}
-			if s.RightRoof != nil && s.RightRoof.Shape != "none" {
-				side := snowContextActive(s, c)
-				if side == 1 {
-					groups[i].sides |= 1
-				} else if side == 2 {
-					groups[i].sides |= 2
-				} else {
-					groups[i].sides |= 3
-				}
-			}
-			for _, mu := range snow692LoadValues(c) {
-				has := false
-				for _, p := range groups[i].mus {
-					if p == mu {
-						has = true
-						break
-					}
-				}
-				if !has {
-					groups[i].mus = append(groups[i].mus, mu)
-				}
-			}
-		}
-	}
-	if len(groups) == 0 {
-		return ""
-	}
-	var b strings.Builder
-	p := func(t string) { b.WriteString(snowWordParagraph(t)) }
-	f := func(t string) { b.WriteString(word68Math(t)) }
-	n := func(v float64) string { return word68Number(v, 3) }
-	t := func(v float64) string { return word68Number(v, 3) }
-	b.WriteString(snowWordHeading("Переход от коэффициентов формы к нагрузкам"))
-
-	p("По приведённым выше формулам определяем значения снеговых нагрузок.")
-	exampleShown := false
-	for _, g := range groups {
-		z := g.calc
-		sort.Float64s(g.mus)
-		heads := []string{"μ (расчёт нагрузок)", "Sн, кПа", "Sр, кПа"}
-		widths := []int{3300, 3100, 3100}
-		if z.ReducedApplicable() {
-			heads = append(heads, "Sпониж, кПа")
-			widths = []int{2800, 2200, 2200, 2300}
-		}
-		rows := [][]string{}
-		for _, mu := range g.mus {
-			if mu != 0 && !exampleShown {
-				exampleShown = true
-				p("Пример определения нагрузок:")
-				f(fmt.Sprintf("@s{S}{н}=%s·%s·%s·%s=%s кПа", n(mu), n(z.CE), n(z.CT), n(z.Ground), t(z.Q(mu))))
-				f(fmt.Sprintf("@s{S}{р}=%s·%s=%s кПа", n(z.Gamma), n(z.Q(mu)), t(z.QDesign(mu))))
-				if z.ReducedApplicable() {
-					f(fmt.Sprintf("@s{S}{пониж}=0,5·%s·%s=%s кПа", n(mu), n(z.Ground), t(z.QReduced(mu))))
-				}
-			}
-			row := []string{t(mu), t(z.Q(mu)), t(z.QDesign(mu))}
-			if z.ReducedApplicable() {
-				row = append(row, t(z.QReduced(mu)))
-			}
-			rows = append(rows, row)
-		}
-		if len(rows) > 0 {
-			title := "Значения снеговых нагрузок"
-			if len(groups) > 1 {
-				switch g.sides {
-				case 1:
-					title += " для левого пролёта"
-				case 2:
-					title += " для правого пролёта"
-				default:
-					if s.Shape == "dome" || s.Shape == "cone" {
-						title += fmt.Sprintf(" (ce=%s и ct=%s)", t(z.CE), t(z.CT))
-						if z.CE != 1 {
-							title += ", полное симметричное загружение"
-						} else {
-							title += ", без снижения от сноса"
-						}
-					} else {
-						title += fmt.Sprintf(" (ce=%s и ct=%s)", t(z.CE), t(z.CT))
-					}
-				}
-			}
-			b.WriteString(snow68Table(title, heads, rows, widths))
-		}
-	}
-	return b.String()
-}
-
 func snow692VariablePoint(s SnowCalc, c SnowCase) string {
 	if s.Shape == "dome" || s.Shape == "vault" || len(c.Polar) > 0 || len(c.PlanRegions) > 0 || len(c.Intervals) == 0 {
 		return ""

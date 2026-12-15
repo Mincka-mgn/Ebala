@@ -170,11 +170,28 @@ func snowDomeSectorImageUnits(s SnowCalc, c SnowCase, factor float64, unit strin
 	endX, endY := xy(section, r)
 	f.line(a, b, endX, endY, snowInk)
 	for _, beta := range []float64{section, section + 180} {
+		// Section letters remain outside the hatched circle. The angular
+		// caption has its own area to the left of the upper end.
 		a, b := xy(beta, r+12)
-		f.text(a-13, b-12, 3, "A", snowInk)
+		dx, dy := 8, -12
+		if a < cx-20 {
+			dx = -24
+		}
+		if b > cy {
+			dy = -14
+		}
+		// Near the vertical diameter the labels need lateral space.
+		if math.Abs(float64(a-cx)) < 30 {
+			if b > cy {
+				dx, dy = 62, -23
+			} else {
+				dx, dy = 34, -16
+			}
+		}
+		f.text(a+dx, b+dy, 3, "A", snowInk)
 	}
 	f.text(946, 18, 5, "План загружения", snowInk)
-	f.text(938, 60, 4, fmt.Sprintf("β=%g°–%g°", lo, hi), snowInk)
+	f.text(900, 60, 3, fmt.Sprintf("β=%g°–%g°", lo, hi), snowInk)
 	f.text(cx+r+8, cy-16, 4, "0°", snowInk)
 	f.text(938, 420, 3, "z от центра, радиус плана="+decimalInput(D/2, 2)+" м", snowInk)
 	return f.png()

@@ -446,7 +446,6 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 				b.WriteString(snowWordParagraph(snow692Text(line)))
 			}
 		}
-		b.WriteString(snow692LoadMethod(s, snowReportViews(s)))
 
 	}
 	resultSection := snowWordResultSection0673(mode)
@@ -471,6 +470,9 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 		b.WriteString(snowWordParagraph("В пределах ±0,5° от нормативной границы дополнительно проверены не перекрытые исходными эпюрами загружения на точном граничном угле. Это принятое инженерное правило. Загружения самостоятельны; фактическая геометрия и исходные загружения сохранены. Для оценки работы конструкций рекомендуется проверить каждое из этих загружений."))
 	}
 	intro := ""
+	if note := snow06912GapNote(s); note != "" {
+		intro += " " + note
+	}
 	if s.Shape == "skylight" || (s.RightRoof != nil && s.RightRoof.Shape == "skylight") || s.RoofAssembly != nil && len(views) > 0 && len(views[0].Zones) > 0 {
 		if !snowB7Applied(s) {
 			intro += " Зоны A, B, C одного загружения действуют одновременно. Ширина зоны A — 1,5 м по длине здания."
@@ -501,6 +503,8 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	methods := map[string]string{}
 
 	sections, partialRoot := snow693Sections(s, views, resultSection)
+	exampleShown := false
+	singleOrdinate := snow06912SingleOrdinate(views)
 	partialShown := false
 	for _, section := range sections {
 		if !partialShown && strings.HasPrefix(section.Number, partialRoot+".") {
@@ -596,6 +600,12 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 				b.WriteString(snowWordParagraph(snow692Text(c.Note)))
 			}
 
+			if !brief && !exampleShown {
+				if mu, ok := snow06912FirstMu(s, c); ok {
+					b.WriteString(snow06912LoadSubstitution(local, mu, singleOrdinate))
+					exampleShown = true
+				}
+			}
 			var values strings.Builder
 			if polar, ok := snow692PolarMeridian(s, c); ok {
 				values.WriteString(polar)

@@ -8,7 +8,7 @@
 
 | Группа | Условие включения | Число функций Test |
 |---|---|---:|
-| Штатная | go test; дополнительно go test -tags ebala_dev | 317 |
+| Штатная | go test; дополнительно go test -tags ebala_dev | 318 |
 | XLSX | ebala_test_excel: после восстановления экспорта | 103 |
 | Экспериментальные схемы | ebala_test_experimental: после утверждения соответствующей схемы | 40 |
 | Генераторы | ebala_test_artifacts: только по отдельному поручению | 23 |
@@ -109,3 +109,5 @@ Test0656AllSnowWordModes и Test0673JointCasesAndWord: раздельная пр
 0.69.10: Test06910ReportGeometry и Test06910SnowHeightLabels; Test0698WordSpacing проверяет редактируемые формулы, TestWind064ReportAcceptance учитывает новую размерную схему. TestWind062CustomerWordIsCleanAndGrouped и TestWind063DocxDiagramsNoBreakBothAxes: дополнительная исходная схема, прежние планы и эпюры сохранены.
 
 0.69.11: Test06911WindReportScope и Test06911SnowReportScope — применимость, границы, отсутствие повторов и корректность пояснений Word.
+
+0.69.12: Test06912SnowReportSequence — последовательность вычислений, отсутствие дублирующей таблицы, Б.9, нумерация формул и разрывы.

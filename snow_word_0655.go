@@ -180,10 +180,15 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		{"Угол наклона покрытия α, °", snow695Angle(s.Angle)},
 		{"Снеговой район", s.SiteLabel()},
 		{"Sg, кПа", word68Number(s.Ground, 3)},
-		{"ce / ct / γf", word68Number(s.CE, 3) + " / " + word68Number(s.CT, 3) + " / " + word68Number(s.Gamma, 3)},
+		{"Коэффициент сноса снега ce", word68Number(s.CE, 3)},
+		{"Термический коэффициент ct", word68Number(s.CT, 3)},
+		{"Коэффициент надёжности по нагрузке γf", word68Number(s.Gamma, 3)},
 	}
 	if s.JanuarySet {
 		rows = append(rows, []string{"Средняя температура января, °C", word68Number(s.JanuaryTemp, 1)})
+		if s.ClimateOrigin == "sp131" && s.ClimateReferencePlace != "" {
+			rows = append(rows, []string{"Основание температуры января", snowClimateOrigin(s)})
+		}
 	}
 	if !s.ReducedApplicable() {
 		rows = append(rows, []string{"Пониженная нормативная нагрузка", "Не определяется"})
@@ -202,7 +207,6 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 	if !brief {
 		heading("3. Методика расчёта")
 		b.WriteString(snowParapetFullMethod068(s))
-		b.WriteString(snow692LoadMethod(s, views))
 	}
 	resultSection := snowWordResultSection0673(mode)
 	if brief {
@@ -215,6 +219,8 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 	if !brief {
 		heading(resultSection + ". Результаты расчёта")
 	}
+	exampleShown := false
+	singleOrdinate := snow06912SingleOrdinate(views)
 	for _, section := range snowWordViews0673(s, views, resultSection) {
 		view := section.View
 		c := view.Cases[0]
@@ -226,6 +232,12 @@ func snowParapetWordAppend(s SnowCalc, imageCount *int, rel *strings.Builder, en
 		if !brief {
 			para("Расчёт по: " + snowNormReference(c.Source) + ".")
 			b.WriteString(snowParapetCase068(s, c))
+			if !exampleShown {
+				if mu, ok := snow06912FirstMu(s, c); ok {
+					b.WriteString(snow06912LoadSubstitution(snowCaseCalc(s, c), mu, singleOrdinate))
+					exampleShown = true
+				}
+			}
 		} else if !snowParapetWordCurrent(s, c) {
 			para("Сохранённый расчёт; для актуализации методики требуется повторный расчёт.")
 		}

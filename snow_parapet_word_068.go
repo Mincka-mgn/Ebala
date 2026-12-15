@@ -18,9 +18,6 @@ func snowParapetFullMethod068(s SnowCalc) string {
 	p(fmt.Sprintf("СП 20.13330.2016, раздел 10 и приложение Б. Согласно примечанию 2 к п. 10.4 принимаем S₀=Sg=%s кПа.", n(s.Ground)))
 
 	p(fmt.Sprintf("ce — коэффициент сноса снега (пп. 10.6–10.9), ct — термический коэффициент (п. 10.10), γf — коэффициент надёжности по нагрузке (п. 10.12). Принятые значения: ce = %s; ct = %s; γf = %s.", n(s.CE), n(s.CT), n(s.Gamma)))
-	if s.JanuarySet {
-		p("Источник температуры января: " + snowClimateOrigin(s) + ".")
-	}
 	p("Проверяем необходимость местного загружения по Б.13, перечисление б). Определяем предельную высоту парапета, при превышении которой учитываем местное снегоотложение.")
 	a, z := word68Boundary(h, sg/2, 3)
 	eq("@s{h}{кр}= @f{@s{S}{0}}{2}", fmt.Sprintf("@s{h}{кр}=@f{%s}{2}=%s м; h=%s м %s %s м", n(sg), z, a, word68Sign(h, sg/2), z))
@@ -49,11 +46,11 @@ func snowParapetFullMethod068(s SnowCalc) string {
 		}
 	}
 	p("Нагрузки на горизонтальную проекцию покрытия: μ — коэффициент формы, Sн — нормативная нагрузка на покрытие, обозначенная S0 в формуле (10.1), Sр — расчётная нагрузка (п. 10.12). Коэффициент формы каждого варианта определён ниже.")
-	f("@s{S}{0}=@s{c}{e}@s{c}{t}μ@s{S}{g}")
-	f("@s{S}{р}=@s{γ}{f}·@s{S}{н}")
+	b.WriteString(snow68MainMath("@s{S}{0}=@s{c}{e}@s{c}{t}μ@s{S}{g}"))
+	b.WriteString(snow68MainMath("@s{S}{р}=@s{γ}{f}·@s{S}{н}"))
 	if s.ReducedApplicable() {
 		p("Пониженная нормативная нагрузка по п. 10.11:")
-		f("@s{S}{пониж}=0,5·μ·@s{S}{g}")
+		b.WriteString(snow68MainMath("@s{S}{пониж}=0,5·μ·@s{S}{g}"))
 	} else {
 		p(snowJanuaryReductionReason(s))
 	}
@@ -118,7 +115,7 @@ func snowParapetB8Derivation068(s SnowCalc) string {
 		b.WriteString(snow68MainMath("b=@f{@p{μ}{*}−1+2@s{m}{2}}{@f{2h}{@s{S}{0}}−1+2@s{m}{2}}·2h"))
 		eq("@s{b}{пред}=min@d{5h;16}", fmt.Sprintf("@s{b}{пред}=min@d{5·%s;16}=%s м", n(h), n(q.widthLimit)))
 		if q.widthMethod == "nonpositive" {
-			p("Знаменатель формулы (Б.6) не положителен. При D = 0 это предельный переход, при D < 0 — согласованное инженерное продолжение. Принимаем предельную ширину.")
+			p("D — знаменатель формулы (Б.6). Он не положителен. При D = 0 это предельный переход, при D < 0 — согласованное инженерное продолжение. Принимаем предельную ширину.")
 			f(fmt.Sprintf("@f{2·%s}{%s}−1+2·%s=%s", n(h), n(sg), n(q.m2), n(q.denominator)))
 			f("b=@s{b}{пред}=" + n(q.width) + " м")
 		} else if q.widthMethod == "capped" {
@@ -138,10 +135,13 @@ func snowParapetB8Derivation068(s SnowCalc) string {
 	f(fmt.Sprintf("b=%s м %s L=%s м", a, word68Sign(q.width, l), z))
 	switch {
 	case q.width >= l:
+		p("Ширина мешка не меньше длины покрытия: применяем первую зависимость Б.8, е).")
 		eq("@s{μ}{1}=1−2@s{m}{2}", fmt.Sprintf("@s{μ}{1}=1−2·%s=%s", n(q.m2), n(q.background)))
 	case q.raw <= r2:
+		p("Ширина мешка меньше длины покрытия, предварительный коэффициент не превышает 2h/S₀; применяем зависимость для нижнего покрытия с парапетом.")
 		eq("@s{μ}{1}=1−@f{@s{m}{2}·L}{L−h}", fmt.Sprintf("@s{μ}{1}=1−@f{%s·%s}{%s−%s}=%s", n(q.m2), n(l), n(l), n(h), n(q.background)))
 	default:
+		p("Ширина мешка меньше длины покрытия, предварительный коэффициент превышает 2h/S₀; применяем зависимость с учётом ограничения фоновой ординаты 0,2.")
 		eq("@s{μ}{1}=max@d{0,2;@f{L−0,5@s{μ}{max}·b}{L−0,5b}}", fmt.Sprintf("@s{μ}{1}=max@d{0,2;@f{%s−0,5·%s·%s}{%s−0,5·%s}}=%s", n(l), n(q.peak), n(q.width), n(l), n(q.width), n(q.background)))
 	}
 	p("Координата x отсчитывается от парапета, м. В пределах мешка коэффициент изменяется линейно.")
@@ -169,14 +169,14 @@ func snowParapetCase068(s SnowCalc, c SnowCase) string {
 	} else if snowParapetLocalCase(s, c) {
 		peak := math.Min(3, 2*s.H/s.Ground)
 		width := 2 * s.H
-		p("Б.13(б), рисунок Б.16. Максимальная ордината местного мешка ограничивается значением 3.")
-		f("@s{μ}{max}=min@d{@f{2h}{@s{S}{0}};3}")
+		p("Б.13(б), рисунок Б.16. μmax — максимальный коэффициент формы местного мешка, ограниченный значением 3.")
+		b.WriteString(snow68MainMath("@s{μ}{max}=min@d{@f{2h}{@s{S}{0}};3}"))
 		f(fmt.Sprintf("@s{μ}{max}=min@d{@f{2·%s}{%s};3}=%s", n(s.H), n(s.Ground), n(peak)))
 		p("Определяем ширину зоны повышенных снегоотложений b:")
-		f("b=2h")
+		b.WriteString(snow68MainMath("b=2h"))
 		f(fmt.Sprintf("b=2·%s=%s м", n(s.H), n(width)))
 		p("Координата x отсчитывается от парапета. В пределах мешка:")
-		f("μ@d{x}=@s{μ}{max}+@d{1−@s{μ}{max}}·@f{x}{b}")
+		b.WriteString(snow68MainMath("μ@d{x}=@s{μ}{max}+@d{1−@s{μ}{max}}·@f{x}{b}"))
 		f(fmt.Sprintf("μ@d{x}=%s+@d{1−%s}·@f{x}{%s}", n(peak), n(peak), n(width)))
 		if width < s.Span {
 			p("За пределами мешка μ = 1.")
