@@ -1,6 +1,6 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.16",
+    "reviewed_for":  "0.70",
     "files":  [
                   {
                       "file":  "audit_06914_test.go",
