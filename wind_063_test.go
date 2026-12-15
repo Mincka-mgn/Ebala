@@ -141,7 +141,7 @@ func TestWind063DocxDiagramsNoBreakBothAxes(t *testing.T) {
 			raw, _ := io.ReadAll(r)
 			r.Close()
 			txt := string(raw)
-			for _, q := range []string{"План здания. Ветер вдоль конька", "План здания. Ветер поперёк конька", "Ширина", "Протяжённость"} {
+			for _, q := range []string{"Исходная размерная схема здания", "План здания. Ветер вдоль конька", "План здания. Ветер поперёк конька", "Ширина", "Протяжённость"} {
 				if !strings.Contains(txt, q) {
 					t.Errorf("missing Word text %q", q)
 				}
@@ -164,7 +164,7 @@ func TestWind063DocxDiagramsNoBreakBothAxes(t *testing.T) {
 			count++
 		}
 	}
-	want := 4
+	want := 5 // Four zoning plans plus the input dimension scheme.
 	for _, v := range c.Variants {
 		for _, z := range v.Zones {
 			if z.Surface != "roof" {

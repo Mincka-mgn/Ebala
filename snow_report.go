@@ -240,7 +240,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 			}
 		}
 	}
-	geo := [][]string{{"Тип покрытия", snowShapeTitle(s.Shape)}, {"Высота до конька H, м", decimalInput(s.RoofHeight, 3)}, {"Пролёт L / диаметр D, м", decimalInput(s.Span, 3)}}
+	geo := [][]string{{"Тип покрытия", snowShapeTitle(s.Shape)}, {snow06910HeightLabel(s.Shape, "H"), decimalInput(s.RoofHeight, 3)}, {"Пролёт L / диаметр D, м", decimalInput(s.Span, 3)}}
 	if s.Shape == "cone" || s.Shape == "dome" || s.Shape == "sphere_cone" {
 		geo[2][0] = "Диаметр D, м"
 	} else if s.Shape == "shed" {
@@ -260,7 +260,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 		}
 	}
 	if s.Shape == "cone" || s.Shape == "dome" || s.Shape == "sphere_cone" {
-		geo[1][0] = "Высота до вершины H, м"
+		geo[1][0] = snow06910HeightLabel(s.Shape, "H")
 		if s.Shape != "sphere_cone" {
 			geo = append(geo, []string{"Высота стенки H−f, м", word68Number(s.RoofHeight-s.Rise, 3)})
 		}
@@ -308,8 +308,8 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 	if paired {
 		for _, row := range geo {
 			switch row[0] {
-			case "Высота до конька H, м":
-				row[0] = "Высота до конька H1, м"
+			case snow06910HeightLabel(s.Shape, "H"):
+				row[0] = snow06910HeightLabel(s.Shape, "H₁")
 			case "Длина покрытия B, м":
 				row[0] = "Длина покрытия B1, м"
 			case "Уклон покрытия α, °", "Уклон основного покрытия α, °":
@@ -325,7 +325,7 @@ func snowWordAppendBody(s SnowCalc, imageCount *int, rel *strings.Builder, entri
 		p := *s.RightRoof
 		rightGeo = [][]string{
 			{"Тип покрытия", snowShapeTitle(p.Shape)},
-			{"Высота до конька H2, м", decimalInput(p.RoofHeight, 3)},
+			{snow06910HeightLabel(p.Shape, "H₂"), decimalInput(p.RoofHeight, 3)},
 			{"Пролёт L2, м", decimalInput(p.Span, 3)},
 			{"Длина покрытия B2, м", decimalInput(p.Width, 3)},
 			{"Уклон покрытия α2, °", snow695Angle(p.resolvedAngle())},

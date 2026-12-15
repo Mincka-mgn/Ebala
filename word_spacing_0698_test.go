@@ -19,7 +19,7 @@ func Test0698WordSpacing(t *testing.T) {
 	}
 	// Exact intermediate-height case discussed for 0.69.8.
 	height := wind697HeightCondition(WindInput{Height: 20}, 12)
-	for _, s := range []string{"12 < 20 ≤ 24", "h−d = 20−12 = 8 м", "zₑ = d = 12 м", "zₑ = h = 20 м"} {
+	for _, s := range []string{"12 м &lt; h ≤ 24 м", "h−d=20−12=8 м", "d=12 м", "h=20 м", "<m:oMath>"} {
 		if !strings.Contains(height, s) {
 			t.Fatal("height explanation", height, s)
 		}

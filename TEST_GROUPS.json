@@ -1,7 +1,23 @@
 {
     "schema":  1,
-    "reviewed_for":  "0.69.9",
+    "reviewed_for":  "0.69.10",
     "files":  [
+                  {
+                      "file":  "audit_06910_test.go",
+                      "build_tag":  "",
+                      "group":  "active",
+                      "sha256":  "442BC7B4B01638AA1047406CFA32CEEC4E5C981F9E02543DA6E5B40ED8E9F7A6",
+                      "tests":  [
+                                    {
+                                        "name":  "Test06910ReportGeometry",
+                                        "return_when":  "В-01–03/07: обозначения, ненулевые зоны и три ветви эквивалентной высоты."
+                                    },
+                                    {
+                                        "name":  "Test06910SnowHeightLabels",
+                                        "return_when":  "С-05: высоты и обозначения одиночных/парных покрытий."
+                                    }
+                                ]
+                  },
                   {
                       "file":  "audit_0699_test.go",
                       "build_tag":  "",
@@ -22,7 +38,7 @@
                       "file":  "word_spacing_0698_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "AA999EE1A5A53CFF49BC939E687DB9B3F5D7F6DE8A2835DA2BEB208171B216F5",
+                      "sha256":  "F7B9229BC9BCF2778EC5DF5806843FD5804A8B2D007AF7D97CA4758EDF039E34",
                       "tests":  [
                                     {
                                         "name":  "Test0698WordSpacing",
@@ -3766,7 +3782,7 @@
                       "file":  "wind_062_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "A846D4CDD8D861BAD7B537F85A5F9B6E520D3DE9E76045091DF12CE8DB934943",
+                      "sha256":  "8F69702965AE433451869F5D2883033563BB891E7AAF5A48A570FF1A2B4B2EA5",
                       "tests":  [
                                     {
                                         "name":  "TestWind062ZeroRoofHasNoRoofCasesInAnyOutput",
@@ -3790,7 +3806,7 @@
                       "file":  "wind_063_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "C4266924B75C1ED52AD3A3BA5635C6318C533EFC7A1C6D7709F8556AAB710549",
+                      "sha256":  "19DD2DF5CFCEC6C5F250C73F869961EDA667DA692D1AF95B66E45BC48B6E3A21",
                       "tests":  [
                                     {
                                         "name":  "TestWind063WindwardRoofZonesBelowRidgeAcrossWind",
@@ -3830,7 +3846,7 @@
                       "file":  "wind_064_test.go",
                       "build_tag":  "",
                       "group":  "active",
-                      "sha256":  "1FC3EF0A672D0139119172A7C6E6758A4E74BB3FCECDB8032010C73E080133F3",
+                      "sha256":  "8EBEC8676BE365A69287AF7BE441C21ADEDF62DDBC1806BDD0BCE394D69C9D0C",
                       "tests":  [
                                     {
                                         "name":  "TestWind064StructuralDampingReference",

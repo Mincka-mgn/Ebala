@@ -236,6 +236,9 @@ func wind696Acceptance(t *testing.T) {
 			for _, doc := range []string{sd, fd} {
 				wantEpures := 0
 				wantDiagrams := 0
+				if c.Input.Geometry == "building" && len(c.Variants) > 0 {
+					wantDiagrams++
+				}
 				if len(c.Variants) == 0 {
 					wantEpures = 1
 				} else {

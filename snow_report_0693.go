@@ -145,8 +145,13 @@ func snow693GeometryTable(title, shape string, rows [][]string, step bool, upper
 			if step {
 				symbol = "a"
 			}
-		case strings.Contains(label, "Высота до конька") || strings.Contains(label, "Высота до вершины"):
+		case strings.Contains(label, "Высота до конька") || strings.Contains(label, "Высота до вершины") || strings.Contains(label, "Высота от земли до") || strings.Contains(label, "Высота верхнего покрытия") || strings.Contains(label, "Высота верхней точки") || strings.Contains(label, "Высота до верхней кромки"):
 			symbol = "H"
+			if strings.Contains(label, "H₁") {
+				symbol = "H₁"
+			} else if strings.Contains(label, "H₂") {
+				symbol = "H₂"
+			}
 		case strings.Contains(label, "Диаметр D"):
 			symbol = "d (10.8); D (прил. Б)"
 		case strings.Contains(label, "Радиус конуса r"):

@@ -79,7 +79,7 @@ func TestWind062CustomerWordIsCleanAndGrouped(t *testing.T) {
 			t.Fatalf("customer DOCX contains developer text: %q", bad)
 		}
 	}
-	for _, want := range []string{"Ветер вдоль конька", "Ветер поперёк конька", "<m:oMath>", "Знаковый вариант 2", "Размеры участков кровли", `<w:jc w:val="center"/>`} {
+	for _, want := range []string{"Исходная размерная схема здания", "Ветер вдоль конька", "Ветер поперёк конька", "<m:oMath>", "Знаковый вариант 2", "Размеры участков кровли", `<w:jc w:val="center"/>`} {
 		if !strings.Contains(xml, want) {
 			t.Errorf("missing customer-facing item %q", want)
 		}
@@ -93,7 +93,7 @@ func TestWind062CustomerWordIsCleanAndGrouped(t *testing.T) {
 			t.Errorf("missing pressure header %q", h)
 		}
 	}
-	wantFigures := 4
+	wantFigures := 5 // Four zoning plans plus the input dimension scheme.
 	for _, v := range c.Variants {
 		for _, z := range v.Zones {
 			if z.Surface != "roof" {
